@@ -4,7 +4,13 @@ import { ChoiceGroup } from "../components/ChoiceGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
 import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 
-const languages = Object.entries(catalogues).map(([value, catalogue]) => ({ value, label: catalogue.name }));
+// Sadu speaks Arabic or English; "auto" follows the TV (any Arabic -> Arabic, else English).
+const options = [
+  { value: "auto", labelKey: "settings.language.auto" },
+  // Each language is named in itself, as the catalogue spells it.
+  { value: "ar", label: catalogues.ar.name },
+  { value: "en", label: catalogues.en.name },
+] as const;
 
 export const LanguageSettings = ({ language }: { language: string }) => {
   const { settings } = useSettingsEnvironment();
@@ -14,8 +20,8 @@ export const LanguageSettings = ({ language }: { language: string }) => {
       <ChoiceGroup
         id="language"
         label={t("settings.language.title")}
-        value={languages.some((option) => option.value === language) ? language : "auto"}
-        options={[{ value: "auto", label: t("settings.language.auto") }, ...languages]}
+        value={language === "ar" || language === "en" ? language : "auto"}
+        options={options}
         onSelect={(language) => settings.update({ language })}
       />
     </SettingsField>

@@ -27,7 +27,7 @@ export const launcherConfig: LauncherConfig = {
   // which the TV's local API knows by their store ids. getAppsInfo() returns ~470 entries;
   // everything else is firmware plumbing.
   STORE_PACKAGE: /^[A-Za-z0-9]{10}$/,
-  HIDDEN_APPS: /service|emanual|companion|dummy|widget|DclHome001/i,
+  HIDDEN_APPS: /service|emanual|companion|dummy|widget|DclHome001|SaduIdle01/i,
   // com.samsung.tv.store first: on a Tizen 9 CU7000, org.volt.apps launches to a blank screen.
   STORE_APP_IDS: ["com.samsung.tv.store", "org.volt.apps"],
   HBBTV_APP_ID: "org.tizen.hbbtv",

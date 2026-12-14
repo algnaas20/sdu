@@ -15,7 +15,8 @@ export interface Inventory {
 }
 export type Page = "home" | "apps";
 export interface HomeMenuChoice {
-  readonly action: "add" | "remove" | "move";
+  readonly action: "add" | "remove" | "move" | "close";
+  readonly disabled?: boolean;
   readonly label: MessageKey;
 }
 export interface HomeState {

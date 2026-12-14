@@ -1,0 +1,211 @@
+const STOCK_HOME_APPS = [
+  "com.samsung.tv.csfs",
+  "com.samsung.tv.homeupdateview",
+  "com.samsung.tv.quicklaunch",
+  "com.samsung.tv.home.media",
+  "com.samsung.tv.home.sidebar",
+  "com.samsung.tv.home.art",
+  "com.samsung.tv.home.game",
+  "com.samsung.tv.gamehome",
+  "com.samsung.tv.coba.plateauhome",
+  "com.samsung.tv.coba.newhome",
+  "com.samsung.tv.coba.home-notification",
+] as const;
+const REQUEST_TIMEOUT_MS = 8000;
+const CLEANUP_DELAY_MS = 500;
+const MAINTENANCE_INTERVAL_MS = 30000;
+const RETRY_DELAY_MS = 20000;
+const MAX_ATTEMPTS = 6;
+let cleanupTask: Promise<void> = Promise.resolve();
+let paused = false;
+let timer = 0;
+let saverEnabled = false;
+let idleEnabled = true;
+let idleSeconds = 60;
+let saverTask: Promise<void> = Promise.resolve();
+
+export interface SaduSystemReply {
+  error?: string;
+  exit_code?: number;
+  ok?: boolean;
+  output?: string;
+  timed_out?: boolean;
+}
+
+// webapis.network.getIp() is a synchronous native call (~80 ms on this TV); returning to Home used to pay it
+// inside visibilitychange. The address is kept until a request fails, then read again.
+let knownIp: string | undefined;
+
+export const requestSaduSystemResult = (path: string, body: unknown): Promise<SaduSystemReply | undefined> => {
+  const network = (window as Window & { webapis?: { network?: { getIp(): string } } }).webapis?.network;
+  if (!network) {
+    return Promise.resolve(undefined);
+  }
+  return new Promise((resolve, reject) => {
+    try {
+      const ip = knownIp ?? network.getIp();
+      if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
+        knownIp = undefined;
+        reject(new Error("TV network unavailable"));
+        return;
+      }
+      knownIp = ip;
+      const request = new XMLHttpRequest();
+      request.open("POST", "http://" + ip + ":9000" + path);
+      request.timeout = REQUEST_TIMEOUT_MS;
+      request.setRequestHeader("Content-Type", "application/json");
+      request.onload = () => {
+        try {
+          const result = JSON.parse(request.responseText) as SaduSystemReply;
+          if (
+            request.status !== 200 ||
+            result.ok === false ||
+            result.error ||
+            result.timed_out ||
+            (typeof result.exit_code === "number" && result.exit_code !== 0)
+          ) {
+            reject(new Error("Vetro operation failed"));
+            return;
+          }
+          resolve(result);
+        } catch {
+          reject(new Error("Invalid Vetro response"));
+        }
+      };
+      request.onerror = request.ontimeout = () => {
+        knownIp = undefined;
+        reject(new Error("Vetro unavailable"));
+      };
+      request.send(JSON.stringify(body));
+    } catch {
+      reject(new Error("Vetro network request failed"));
+    }
+  });
+};
+
+export const requestSaduSystem = (path: string, body: unknown): Promise<void> =>
+  requestSaduSystemResult(path, body).then(() => undefined);
+
+const nativeProtectionCommand = (value: number): string =>
+  "native_value=" +
+  value +
+  "\n" +
+  'if [ -f /tmp/sadu-motion-ready ] && [ -f /tmp/sadu-global-idle.lock/pid ] && kill -0 "$(cat /tmp/sadu-global-idle.lock/pid)" 2>/dev/null; then native_value=0; fi\n' +
+  'vconftool set -t int db/menu/system/auto_protection_time "$native_value" -f';
+
+export const configureSaduIdle = (enabled: boolean, minutes: number): void => {
+  idleEnabled = enabled;
+  idleSeconds = ([1, 2, 5, 10].includes(minutes) ? minutes : 1) * 60;
+  const value = enabled && saverEnabled ? 1 : 0;
+  const command =
+    "mkdir -p /opt/usr/share/sadu-home\n" +
+    "printf 'enabled=" +
+    Number(enabled) +
+    "\nseconds=" +
+    idleSeconds +
+    "\n' > /opt/usr/share/sadu-home/idle-config.tmp\n" +
+    "mv /opt/usr/share/sadu-home/idle-config.tmp /opt/usr/share/sadu-home/idle-config\n" +
+    nativeProtectionCommand(value) +
+    "\n" +
+    "enlightenment_info -scrsaver timeout " +
+    idleSeconds;
+  saverTask = saverTask
+    .then(() => requestSaduSystem("/exec", { cmd: command }))
+    .catch((error: unknown) => console.warn("Sadu idle configuration", error));
+};
+
+export const setSaduSystemScreensaver = (enabled: boolean): void => {
+  saverEnabled = enabled;
+  const value = enabled && idleEnabled ? 1 : 0;
+  saverTask = saverTask
+    .then(() => requestSaduSystem("/exec", { cmd: nativeProtectionCommand(value) }))
+    .then(() => requestSaduSystem("/exec", { cmd: "enlightenment_info -scrsaver timeout " + idleSeconds }))
+    .catch((error: unknown) => console.warn("Sadu system screensaver", error));
+};
+
+export const pauseSamsungHomeCleanup = (): Promise<void> => {
+  paused = true;
+  window.clearTimeout(timer);
+  return cleanupTask;
+};
+
+export const startSamsungHomeCleanup = (): (() => void) => {
+  let attempts = 0;
+  let disposed = false;
+  let running = false;
+  let syncedIdle = false;
+  const schedule = (delay: number) => {
+    window.clearTimeout(timer);
+    if (!disposed && !paused && !document.hidden) {
+      timer = window.setTimeout(run, delay);
+    }
+  };
+  const run = () => {
+    if (disposed || paused || document.hidden) {
+      return;
+    }
+    if (running) {
+      schedule(CLEANUP_DELAY_MS);
+      return;
+    }
+    running = true;
+    const startWatcher =
+      'nohup /bin/sh -c "$(cat /opt/usr/share/sadu-home/sadu-idle-watch.sh)" >/opt/usr/share/sadu-home/idle-watch.log 2>&1 &';
+    const command =
+      startWatcher +
+      "\n" +
+      // A native settings overlay can cover Home without hiding its web document.
+      // Read the top visible application before stopping any allowlisted Home helpers.
+      "running_apps=$(app_launcher -S)\n" +
+      "front_pid=$(enlightenment_info -topvwins 2>/dev/null | awk '$1 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && $4 > 0 && /(^|[[:space:]])(CL|DV)([[:space:]]|$)/ && !/volume-app|VirtualRemoteControl/ {print $4; exit}')\n" +
+      'front_app=$(printf \'%s\\n\' "$running_apps" | awk -v pid="$front_pid" \'$2 == "(" pid ")" {print $1; exit}\')\n' +
+      'if [ "$front_app" != DclHome001.Home ] && [ "$front_app" != SaduIdle01.Idle ]; then printf \'preserved:%s\\n\' "$front_app"; exit 0; fi\n' +
+      'printf \'%s\\n\' "$running_apps" "$(ps -eo args)" | awk -v allowed="' +
+      STOCK_HOME_APPS.join(" ") +
+      '" \'BEGIN {n=split(allowed,a," "); for(i=1;i<=n;i++) keep[a[i]]=1} {if($1 in keep) found[$1]=1; for(id in keep) for(j=1;j<=3 && j<=NF;j++) if(index($j,"/" id "/")) found[id]=1} END {for(id in found) print id}\' | while IFS= read -r id; do app_launcher -k "$id" >/dev/null 2>&1 || true; done';
+    cleanupTask = requestSaduSystem("/exec", { cmd: command })
+      .then(() => {
+        running = false;
+        attempts = 0;
+        if (!syncedIdle) {
+          syncedIdle = true;
+          configureSaduIdle(idleEnabled, idleSeconds / 60);
+        }
+        schedule(MAINTENANCE_INTERVAL_MS);
+      })
+      .catch(() => {
+        running = false;
+        attempts += 1;
+        if (attempts < MAX_ATTEMPTS) {
+          schedule(RETRY_DELAY_MS);
+        }
+      });
+  };
+  const resume = () => {
+    window.clearTimeout(timer);
+    if (!document.hidden) {
+      paused = false;
+      attempts = 0;
+      syncedIdle = false;
+      timer = window.setTimeout(run, CLEANUP_DELAY_MS);
+    }
+  };
+  document.addEventListener("visibilitychange", resume);
+  window.addEventListener("focus", resume);
+  window.addEventListener("pageshow", resume);
+  resume();
+  return () => {
+    disposed = true;
+    window.clearTimeout(timer);
+    document.removeEventListener("visibilitychange", resume);
+    window.removeEventListener("focus", resume);
+    window.removeEventListener("pageshow", resume);
+  };
+};
+
+export const configureSaduAppProfiles = (enabled: boolean): Promise<void> =>
+  requestSaduSystem("/exec", {
+    cmd: enabled
+      ? "touch /opt/usr/share/sadu-home/app-profiles-enabled"
+      : "rm -f /opt/usr/share/sadu-home/app-profiles-enabled",
+  });

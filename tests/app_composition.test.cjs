@@ -135,6 +135,21 @@ test("Home and Settings share the injected preference service", () => {
   assert.equal(h.runtime.translate, h.previousTranslate);
 });
 
+test("clock follows document visibility and pauses before starting a hidden view", () => {
+  const h = harness();
+  const active = [];
+  h.runtime.clock.setActive = (value) => active.push(value);
+  h.document.hidden = true;
+  const app = createLauncherApp(h.runtime, h.platform, h.hosts, h.views, h.updates, h.settings);
+  assert.deepEqual(active, [false]);
+  h.document.hidden = false;
+  h.events.get("visibilitychange")();
+  h.document.hidden = true;
+  h.events.get("visibilitychange")();
+  assert.deepEqual(active, [false, true, false]);
+  app.dispose();
+});
+
 test("failed view assembly releases subscriptions and already mounted Home", () => {
   const h = harness();
   h.views.settings = () => {

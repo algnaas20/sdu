@@ -15,7 +15,7 @@ interface Props<T extends string | boolean> {
 export const ChoiceGroup = <T extends string | boolean>({ id, value, options, onSelect, label }: Props<T>) => {
   const { t } = useTranslation();
   return (
-    <ControlGroup id={id} label={label}>
+    <ControlGroup id={id} label={label} columns={options.length <= 4 ? options.length : undefined}>
       {options.map((option) => (
         <ChoiceOption
           key={String(option.value)}

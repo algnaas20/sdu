@@ -7,6 +7,7 @@ import { Icon } from "../../../shared/icons/Icon/Icon";
 import text from "../../../shared/styles/text.module.css";
 import type { InputKind } from "../../presentation/inputs";
 import { getInputPresentation } from "../../presentation/inputs";
+import { inputKey } from "../../saduApps";
 import type { HomeEnvironment } from "../../types";
 import { HomeControl } from "../HomeControl/HomeControl";
 
@@ -21,25 +22,31 @@ export const InputCard = ({
   env,
   source,
   compact,
+  dock = false,
+  onHome = dock,
 }: {
   env: HomeEnvironment;
   source: InputSource;
   compact: boolean;
+  dock?: boolean;
+  onHome?: boolean;
 }) => {
   const { t } = useTranslation();
   const port = env.runtime.inputs.portName(source);
   const label = env.runtime.inputs.label(source, source.type === "TV" ? t("inputs.liveTv") : undefined);
   const { kind, status, statusLabel, disconnected } = getInputPresentation(source, label, {
     recognized: Boolean(env.runtime.inputs.hasRecognizedDevice?.(source)),
-    pinned: Boolean(env.runtime.inputs.alwaysVisible?.(source)),
+    pinned: onHome || Boolean(env.runtime.inputs.alwaysVisible?.(source)),
   });
   return (
     <HomeControl
       env={env}
-      controlKey={"input:" + source.type + ":" + source.number}
+      controlKey={inputKey(source, dock)}
       className={styles.card}
       dataAttributes={{
         "data-input-card": "",
+        "data-shortcut": dock ? "true" : "false",
+        "data-on-home": onHome ? "true" : "false",
         "data-status": status,
         "data-disconnected": disconnected ? "true" : "false",
         "data-compact": compact ? "true" : "false",

@@ -15,8 +15,8 @@
   transition: transform var(--motion-duration-focus) ease-out;
 
   &[data-focused="true"] {
-    transform: translateZ(0) scale(1.035);
-    box-shadow: var(--input-focus-shadow);
+    transform: var(--home-input-focus-transform, translateZ(0) scale(1.035));
+    box-shadow: var(--home-input-focus-shadow, var(--input-focus-shadow));
     z-index: 2;
   }
 
@@ -157,9 +157,9 @@
       z-index: 5;
       border-color: var(--input-focus-border);
       background: var(--input-focus-surface);
-      box-shadow: var(--input-focus-shadow);
+      box-shadow: var(--home-input-focus-shadow, var(--input-focus-shadow));
       /* Preserve the 3D compositing hint through CSS minification. */
-      transform: translateZ(0) translateY(-1px) scale(1.015);
+      transform: var(--home-input-focus-transform, translateZ(0) translateY(-1px) scale(1.015));
     }
 
     &[data-disconnected="true"][data-focused="true"] {
@@ -232,4 +232,90 @@
     border-radius: 50%;
     background: currentColor;
   }
+}
+
+.card[data-shortcut="true"][data-input-card] {
+  flex: 0 0 var(--app-card-size);
+  width: var(--app-card-size);
+  min-width: var(--app-card-size);
+  height: 98px;
+  padding: 0 18px;
+  border: 1px solid #edcdaf80;
+  border-radius: 24px;
+  background: linear-gradient(145deg, #747d9a, #232b49 70%);
+  justify-content: center;
+  align-items: center;
+  flex-direction: row;
+}
+
+.card[data-shortcut="true"] [data-input-part="status"],
+.card[data-shortcut="true"] [data-input-part="subtitle"] {
+  display: none;
+}
+
+.card[data-shortcut="true"] [data-input-part="icon"] {
+  position: static;
+  width: 35px;
+  height: 35px;
+  margin: 0 10px;
+}
+
+.card[data-shortcut="true"] [data-input-part="label"] {
+  position: static;
+  font-size: 22px;
+  color: #fff1da;
+}
+
+.card[data-input-card][data-on-home="true"] {
+  border-color: #dfba93;
+}
+
+/* Sadu: source cards are warm glass with a readable status chip (connected, standby, not connected). */
+[data-sadu="true"] .card[data-input-card]:not([data-shortcut="true"]) {
+  --input-icon-badge: #f4ecdc14;
+  --input-icon-text: var(--sadu-gold);
+  --input-text: var(--sadu-cream);
+  --input-subtitle-text: var(--sadu-muted);
+  --input-status-text: var(--sadu-muted);
+  --input-status-border: #e9d6bf47;
+  --input-status-surface: #0e0908a6;
+
+  border: 2px solid var(--sadu-glass-border);
+  border-radius: 24px;
+  background: var(--sadu-glass);
+  box-shadow: var(--sadu-glass-highlight);
+
+  .status {
+    display: inline-flex;
+    top: 12px;
+    right: 16px;
+    padding: 4px 12px;
+    border-radius: 16px;
+    font-size: 17px;
+    letter-spacing: 0;
+  }
+
+  &[data-status="connected"],
+  &[data-status="active"],
+  &[data-status="live"] {
+    --input-status-text: #cfe8b8;
+    --input-status-border: #a8d08a66;
+    --input-status-surface: #1e2c17b3;
+  }
+
+  &[data-status="recognized"] {
+    --input-status-text: var(--sadu-gold);
+    --input-status-border: #ffd69e59;
+    --input-status-surface: #3a2412b3;
+  }
+
+  &[data-focused="true"] {
+    border-color: var(--sadu-focus);
+    background: linear-gradient(150deg, #f4ecdc29, #f4ecdc0a 45%), #6e403dc4;
+  }
+}
+
+[dir="rtl"] [data-sadu="true"] .card[data-input-card]:not([data-shortcut="true"]) .status {
+  right: auto;
+  left: 16px;
 }

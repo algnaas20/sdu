@@ -10,18 +10,17 @@
 }
 
 .frame {
-  --settings-sidebar-width: 330px;
+  --settings-sidebar-width: 430px;
 
   position: absolute;
-  top: 112px;
+  top: 104px;
   left: 60px;
   display: flex;
-  width: 1440px;
-  height: 850px;
+  width: 1520px;
+  height: 912px;
   max-width: calc(100% - 120px);
   max-height: calc(100% - 146px);
   overflow: hidden;
-  animation: enter var(--motion-duration-enter) ease-out both;
 
   &[data-expanded="false"] {
     width: calc(var(--settings-sidebar-width) + 2px);
@@ -40,7 +39,7 @@
   flex: 0 0 var(--settings-sidebar-width);
   min-width: 0;
   height: 100%;
-  padding: 29px 13px 25px;
+  padding: 34px 18px 24px;
   line-height: var(--settings-sidebar-line-height, normal);
   background: transparent;
   border-right: 1px solid var(--border-control);
@@ -60,22 +59,33 @@
 }
 
 .head {
-  padding: 0 10px 5px 21px;
+  padding: 0 14px 8px;
+
+  /* One woven band under the title: the Sadu signature of the panel. */
+  &::after {
+    content: "";
+    display: block;
+    height: 14px;
+    margin-bottom: 10px;
+    border-radius: 3px;
+    background: var(--sadu-band-thin);
+    opacity: 0.9;
+  }
 }
 
 .kicker {
-  font-size: 12px;
-  color: var(--settings-muted);
-  letter-spacing: 2.8px;
+  font-size: 18px;
+  color: var(--sadu-gold);
   font-weight: 600;
 }
 
 .sidebarTitle {
-  font-size: 31px;
-  font-weight: 500;
+  font-family: "Sadu Kufi", "Sadu Plex", sans-serif;
+  font-size: 42px;
+  font-weight: 600;
   text-transform: var(--settings-title-transform, none);
   letter-spacing: var(--settings-title-tracking, normal);
-  margin: 7px 0 22px;
+  margin: 4px 0 18px;
 }
 
 .menu {
@@ -105,8 +115,13 @@
   min-width: 0;
   box-sizing: border-box;
   height: 100%;
-  padding: 30px 35px 36px 38px;
+  padding: 34px 40px 30px 44px;
   background: var(--settings-main-surface);
+  border-radius: 0 var(--settings-radius) var(--settings-radius) 0;
+
+  [dir="rtl"] & {
+    border-radius: var(--settings-radius) 0 0 var(--settings-radius);
+  }
 }
 
 .contentHead {
@@ -125,9 +140,10 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  width: 42px;
-  height: 42px;
-  border-radius: 12px;
+  width: 56px;
+  height: 56px;
+  border: 2px solid var(--border-control);
+  border-radius: 18px;
   font-size: 32px;
   color: var(--control-text);
   background: var(--settings-close-surface);
@@ -166,7 +182,66 @@
 .pane {
   --settings-control-focus-z-index: 2;
 
+  &:not([hidden]) {
+    animation: revealPane var(--motion-duration-sadu-panel) var(--motion-easing-sadu) backwards;
+  }
+
   &[data-section-pane="apps"] {
     --settings-section-spacing: 30px;
   }
+}
+
+@keyframes revealPane {
+  from {
+    opacity: 0.85;
+    transform: translate3d(0, 4px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+/* Transparent Sadu glass: Turaif shows through the panel; text sits on a darker plate. No blur (TV cost). */
+.frame[data-settings-drawer="frame"] {
+  --font-ui: "Sadu Plex", sans-serif;
+  --settings-surface: var(--sadu-glass);
+  --settings-border: var(--sadu-glass-border);
+  --settings-shadow: var(--sadu-glass-highlight), var(--sadu-glass-shadow);
+  --settings-radius: 36px;
+  --settings-main-surface: var(--sadu-glass-plate);
+  --settings-text: var(--sadu-cream);
+  --settings-muted: var(--sadu-muted);
+  --settings-subtitle: var(--sadu-muted);
+  --settings-kicker: var(--sadu-gold);
+  --settings-category-text: var(--sadu-cream-2);
+  --settings-divider: #e9d6bf26;
+  --settings-heading-divider: #e9d6bf38;
+  --settings-close-surface: #f4ecdc12;
+  --settings-focus-border: var(--sadu-focus);
+  --settings-focused-surface: var(--sadu-maroon);
+  --settings-sidebar-focus-surface: #6e403dc4;
+  --settings-sidebar-focus-shadow: inset 0 0 0 1px #e8c3a08c;
+  /* The content ring draws above the control: a near-clear fill keeps the gold toggle readable. */
+  --settings-content-focus-surface: #fff1dc12;
+  --selection-surface: linear-gradient(160deg, #ffe2b0, #d99a5a);
+  --selection-text: #2a1510;
+  --settings-toggle-radius: 22px;
+  --settings-toggle-off-surface: #f4ecdc10;
+  --settings-toggle-off-border: #d9c2a8a6;
+  --settings-toggle-off-thumb: #d9c2a8;
+  --settings-toggle-on-surface: linear-gradient(160deg, #ffe2b0, #e0a965);
+  --settings-toggle-on-border: var(--sadu-focus);
+  --settings-toggle-on-thumb: #2a1510;
+  --settings-toggle-thumb-shadow: 0 2px 4px #0000004d;
+  --settings-slider-track: #f4ecdc26;
+  --choice-selected-surface: linear-gradient(160deg, #ffe2b0, #d99a5a);
+  --choice-selected-border: var(--sadu-focus);
+  --choice-selected-text: #2a1510;
+  --choice-focused-surface: var(--sadu-maroon);
+  --surface-control: #f4ecdc0d;
+  --border-control: #e9d6bf33;
+  --control-text: var(--sadu-cream);
+  --control-focused-text: #fff8ee;
+  --control-radius: 18px;
 }

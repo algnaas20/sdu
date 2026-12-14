@@ -17,6 +17,8 @@ exports.loadTypeScript = (entry) => {
     cache.set(filename, module);
     const fallback = createRequire(filename);
     const requireLocal = (specifier) => {
+      // Vite turns image and font imports into URLs; the tests only need a stable string in their place.
+      if (/\.(png|jpe?g|webp|gif|svg|woff2?|ttf)(\?.*)?$/i.test(specifier)) return specifier;
       const target = path.resolve(path.dirname(filename), specifier + ".ts");
       return specifier.startsWith(".") && existsSync(target) ? load(target) : fallback(specifier);
     };

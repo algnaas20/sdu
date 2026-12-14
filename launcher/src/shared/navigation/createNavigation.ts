@@ -54,15 +54,18 @@ export const createNavigation = (onFocus: (element: HTMLElement) => void): Navig
       const measuredRows: Target[][] = [];
       keys = new Map();
       const positions = [...nodes]
-        .filter(([, node]) => node.offsetParent !== null && (!scope || scope.contains(node)))
+        .filter(([, node]) => (!scope || scope.contains(node)) && node.offsetParent !== null)
         .map(([key, node]) => {
-          const top = scope ? node.getBoundingClientRect().top : node.offsetTop;
+          // Top and bottom come from the same measure: while a panel is still scaling in (settings drop out
+          // of the gear), screen boxes are small, and mixing them with the full offsetHeight made rows overlap.
+          const box = scope ? node.getBoundingClientRect() : undefined;
+          const top = box ? box.top : node.offsetTop;
           return {
             key,
             node,
             top,
-            bottom: top + node.offsetHeight,
-            left: scope ? node.getBoundingClientRect().left : node.offsetLeft,
+            bottom: box ? box.bottom : top + node.offsetHeight,
+            left: box ? box.left : node.offsetLeft,
           };
         })
         .sort((a, b) => a.top - b.top || a.left - b.left);

@@ -4,7 +4,7 @@
   grid-gap: 16px 32px;
   align-items: center;
   min-width: 0;
-  padding: 20px 0;
+  padding: 24px 0;
   border-bottom: 1px solid var(--settings-divider);
 
   &:last-child {

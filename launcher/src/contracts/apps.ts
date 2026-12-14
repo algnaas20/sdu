@@ -28,6 +28,8 @@ export interface AppsConfig {
   readonly STORE_PACKAGE: RegExp;
 }
 
+export type AppCloseResult = "closed" | "notRunning" | "active" | "retained" | "unavailable" | "failed";
+
 export type AppFailure = (reason?: unknown, detail?: string, error?: unknown) => void;
 
 export interface AppHandoff {
@@ -39,6 +41,8 @@ export interface AppHandoff {
 
 export interface AppsPlatform {
   readonly cacheInventory: boolean;
+  canClose?(id: string): boolean;
+  close?(app: InstalledApp): Promise<AppCloseResult>;
   dispose(): void;
   launch(app: InstalledApp, refresh: () => void): void;
   openStore(): void;
@@ -48,6 +52,8 @@ export interface AppsPlatform {
 
 export interface AppsService extends Store<AppsSnapshot> {
   byId(id: string): InstalledApp | null;
+  canClose?(id: string): boolean;
+  close?(app: InstalledApp): Promise<AppCloseResult>;
   defaultHome(): string[];
   dispose(): void;
   launch(app: InstalledApp): void;

@@ -3,6 +3,8 @@ import type { InstalledApp } from "../../contracts/launcher";
 import { shortAppName } from "../../shared/apps/appNames";
 import type { Translate } from "../../shared/i18n/createTranslations";
 
+import { canCloseBackgroundApp, closeBackgroundApp } from "./closeBackgroundApp";
+
 const VIEW_OPERATION = "http://tizen.org/appcontrol/operation/view";
 const STORE_MAIN_CONTROL_DATA = [{ key: "Sub_Menu", values: ["main"] }] as const;
 
@@ -124,6 +126,8 @@ export const createAppsPlatform = (host: AppsHost): AppsPlatform => {
   };
   return {
     cacheInventory: !!application,
+    canClose: (id) => !disposed && !!application && canCloseBackgroundApp(id),
+    close: (app) => (disposed || !application ? Promise.resolve("unavailable") : closeBackgroundApp(app.id)),
     readInstalled(done) {
       if (disposed) {
         return () => {};

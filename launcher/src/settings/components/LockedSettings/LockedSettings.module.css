@@ -1,0 +1,16 @@
+.locked {
+  min-width: 0;
+  margin: 24px 0 0;
+  padding: 18px 0 0;
+  border: 0;
+  border-top: 1px solid var(--settings-border);
+}
+.reason {
+  padding: 0 0 12px;
+  color: var(--settings-muted);
+  font-size: 20px;
+  line-height: 1.6;
+}
+.locked [aria-disabled="true"] {
+  opacity: 0.6;
+}

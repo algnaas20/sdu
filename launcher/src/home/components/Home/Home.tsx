@@ -1,19 +1,33 @@
 import { ArrowUp } from "lucide-preact";
-import { useLayoutEffect } from "preact/hooks";
+import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 
-import { getHomeLayout, usesHomeAppRail } from "../../../shared/homeLayout";
+import { getHomeLayout } from "../../../shared/homeLayout";
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { Icon } from "../../../shared/icons/Icon/Icon";
 import { getHomeLayoutView } from "../../layouts/homeLayoutViews";
+import { dockInputs as getDockInputs, inputKey, libraryApps, pinnedApps, SADU_HOME_LIMIT } from "../../saduApps";
 import type { HomeEnvironment } from "../../types";
 import { AppActionsMenu } from "../AppActionsMenu/AppActionsMenu";
 import { AppGrid } from "../AppGrid/AppGrid";
 import { ContinueWatchingRow } from "../ContinueWatchingRow/ContinueWatchingRow";
 import { HomeControl } from "../HomeControl/HomeControl";
+import { HomeDockTitle } from "../HomeDockTitle";
+import { HomeFocusIndicator } from "../HomeFocusIndicator/HomeFocusIndicator";
 import { HomeHeader } from "../HomeHeader/HomeHeader";
 import { InputDock } from "../InputDock/InputDock";
+import { dashboardKeys, SaduDashboard } from "../SaduDashboard/SaduDashboard";
+import sadu from "../SaduDashboard/SaduDashboard.module.css";
 
+import {
+  type Bezier,
+  bezierToCss,
+  type CameraLeg,
+  continueEasing,
+  DEFAULT_EASING,
+  legState,
+  parseBezier,
+} from "./cameraMotion";
 import styles from "./Home.module.css";
 
 interface Props {
@@ -25,44 +39,117 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
   const { t } = useTranslation();
   const settings = useStore(env.settings);
   const page = useStoreSelector(env.state, (state) => state.page);
+  const root = useRef<HTMLDivElement>(null);
   const active = useStoreSelector(env.state, (state) => state.active);
   const appsEndOffset = useStoreSelector(env.state, (state) => state.appsEndOffset);
   const draft = useStoreSelector(env.state, (state) => state.draft);
   const scroll = useStoreSelector(env.state, (state) => state.scroll);
   const { apps, inputs, items, ready } = useStore(env.inventory);
-  const definition = getHomeLayout(settings.homeLayout);
-  const { ProgrammeFeature, Sections, rootClass, showProgrammeDetails } = getHomeLayoutView(settings.homeLayout);
+  const definition = getHomeLayout("standard");
+  const { ProgrammeFeature, Sections, rootClass, showProgrammeDetails } = getHomeLayoutView("standard");
   const onHome = page === "home";
-  const scrollMode = onHome ? definition.scroll : "offset";
-  const home = draft || (settings.homeInitialized ? settings.home : [env.runtime.config.FIREPLACE_ID]);
-  const visibleHome = home.filter(
-    (id) => id === env.runtime.config.FIREPLACE_ID || !ready || apps.some((app) => app.id === id),
-  );
-  const showContinueWatching = onHome && settings.continueWatching && items.length > 0;
-  const dockInputs =
-    onHome &&
-    definition.dockInputsWhenSpaceAllows &&
-    inputs.length > 0 &&
-    !showContinueWatching &&
-    visibleHome.length > 0 &&
-    (usesHomeAppRail(settings) || visibleHome.length <= settings.homeCardColumns);
-  const atAppsEnd = page === "apps" && scroll === appsEndOffset;
+  const camera = useRef<Animation>();
+  const cameraLeg = useRef<CameraLeg>();
+  const cameraTokens = useRef<{ performance: boolean; navigation: number; back: number; easing: Bezier }>();
   useLayoutEffect(() => {
-    const viewport = env.viewport.current;
-    if (scrollMode === "offset" && viewport?.scrollTop) {
-      viewport.scrollTop = 0;
+    const rows = env.rows.current;
+    if (!rows || typeof rows.animate !== "function") {
+      return;
     }
+    // Motion tokens change only with performance mode; reading them once avoids a style read on every key.
+    if (cameraTokens.current?.performance !== settings.performanceMode) {
+      const computed = getComputedStyle(rows);
+      const milliseconds = (name: string) => {
+        const token = computed.getPropertyValue(name).trim();
+        return parseFloat(token) * (token.endsWith("ms") ? 1 : 1000) || 0;
+      };
+      cameraTokens.current = {
+        performance: settings.performanceMode,
+        navigation: milliseconds("--motion-duration-sadu-navigation"),
+        back: milliseconds("--motion-duration-sadu-return"),
+        easing: parseBezier(computed.getPropertyValue("--motion-easing-sadu-navigation")) ?? DEFAULT_EASING,
+      };
+    }
+    const tokens = cameraTokens.current;
+    // Tizen 9 (Chromium 120) has document.timeline; older engines keep the browser's own start time.
+    // eslint-disable-next-line compat/compat
+    const timelineTime = document.timeline?.currentTime;
+    const now = timelineTime === null || timelineTime === undefined ? performance.now() : Number(timelineTime);
+    const target = -scroll;
+    const leg = cameraLeg.current;
+    const running = camera.current?.playState === "running" && leg;
+    // Continue from where the rows are and how fast they move, never from rest.
+    const current = running ? legState(leg, now) : { y: leg ? leg.to : target, v: 0 };
+    const distance = target - current.y;
+    const base = onHome ? tokens.back : tokens.navigation;
+    const duration = onHome ? Math.min(2200, Math.max(base, Math.abs(distance))) : base;
+    rows.style.transitionProperty = "opacity";
+    if (!base || !Number.isFinite(duration) || Math.abs(distance) < 1) {
+      camera.current?.cancel();
+      camera.current = undefined;
+      cameraLeg.current = { from: target, to: target, start: now, duration: 0, easing: tokens.easing };
+      return;
+    }
+    const easing = continueEasing(tokens.easing, current.v, distance, duration);
+    const next = rows.animate(
+      [{ transform: "translate3d(0," + current.y + "px,0)" }, { transform: "translate3d(0," + target + "px,0)" }],
+      { duration, easing: bezierToCss(easing) },
+    );
+    // An explicit start time keeps the leg on the shared clock, so the rows do not wait for a commit to move.
+    if (timelineTime !== null && timelineTime !== undefined) {
+      next.startTime = now;
+    }
+    camera.current?.cancel();
+    camera.current = next;
+    cameraLeg.current = { from: current.y, to: target, start: now, duration, easing };
+  }, [env, onHome, scroll, settings.performanceMode]);
+  useLayoutEffect(() => () => camera.current?.cancel(), []);
+  const [card, setCard] = useState<(typeof dashboardKeys)[number]>();
+  const closeCard = useCallback(() => {
+    setCard(undefined);
+    window.requestAnimationFrame(() => env.bridge.focus());
+  }, [env]);
+  useLayoutEffect(() => {
+    const handle = (event: Event) => {
+      const key = (event as CustomEvent<string>).detail;
+      if (dashboardKeys.includes(key as (typeof dashboardKeys)[number])) {
+        setCard(key as (typeof dashboardKeys)[number]);
+      }
+    };
+    window.addEventListener("sadu-card", handle);
+    return () => window.removeEventListener("sadu-card", handle);
+  }, []);
+  const scrollMode = onHome ? definition.scroll : "offset";
+  const visibleHome = useMemo(
+    () => draft ?? pinnedApps(apps, ready, settings, env.runtime.config.FIREPLACE_ID),
+    [apps, draft, ready, settings, env],
+  );
+  const library = useMemo(() => libraryApps(apps, visibleHome), [apps, visibleHome]);
+  const libraryIds = useMemo(() => library.map((app) => app.id), [library]);
+  const pinnedSources = useMemo(
+    () => getDockInputs(inputs, settings.saduSourcePins, SADU_HOME_LIMIT - visibleHome.length),
+    [inputs, settings.saduSourcePins, visibleHome.length],
+  );
+  const pinnedKeys = useMemo(() => pinnedSources.map((source) => inputKey(source, true)), [pinnedSources]);
+  const showContinueWatching = onHome && settings.continueWatching && items.length > 0;
+  const atAppsEnd = page === "apps" && scroll === appsEndOffset;
+  // A page change always comes from the controller's showPage, which focuses right after it publishes; focusing
+  // again here doubled the layout reads and renders on the Home <-> All apps switch.
+  useLayoutEffect(() => {
     env.bridge.focus();
   }, [
     env,
-    page,
-    scrollMode,
     apps,
     inputs,
     items,
     ready,
     settings.home,
     settings.homeInitialized,
+    settings.saduDockCustomized,
+    settings.saduSourcePins,
+    settings.showWeather,
+    settings.saduShowPrayer,
+    settings.saduShowMatches,
     draft,
     settings.homeCardColumns,
     settings.homeAppLayout,
@@ -74,19 +161,28 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
   ]);
   const homeSections = {
     apps: {
-      visible: onHome && visibleHome.length > 0,
+      visible: visibleHome.length + pinnedSources.length > 0,
       content: (
-        <AppGrid
+        <div
           key="apps"
-          env={env}
-          ids={visibleHome}
-          apps={apps}
-          settings={settings}
-          page="home"
-          shown={onHome}
-          active={active}
-          label={t("home.homeApps")}
-        />
+          class={sadu.dock}
+          hidden={!visibleHome.length && !pinnedSources.length}
+          data-library={!onHome ? "true" : undefined}
+          style={{ "--sadu-dock-count": String(visibleHome.length + pinnedSources.length) }}
+        >
+          <HomeDockTitle env={env} apps={apps} sources={pinnedSources} />
+          <AppGrid
+            env={env}
+            ids={visibleHome}
+            sources={pinnedSources}
+            apps={apps}
+            settings={settings}
+            page="home"
+            shown={true}
+            active={active}
+            label={t("home.homeApps")}
+          />
+        </div>
       ),
     },
     continueWatching: {
@@ -104,9 +200,18 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
       ),
     },
     inputs: {
-      visible: onHome && inputs.length > 0,
+      visible: inputs.length > 0,
       content: (
-        <InputDock key="inputs" env={env} inputs={inputs} visible={onHome} showHeading={settings.showInputsHeading} />
+        <InputDock
+          key="inputs"
+          env={env}
+          inputs={inputs}
+          pins={settings.saduSourcePins}
+          pinnedKeys={pinnedKeys}
+          visible={true}
+          helpVisible={!onHome}
+          showHeading={settings.showInputsHeading}
+        />
       ),
     },
   };
@@ -114,6 +219,9 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
     <div
       class={onHome && rootClass ? styles.home + " " + rootClass : styles.home}
       data-home
+      ref={root}
+      data-performance={settings.performanceMode ? "true" : "false"}
+      data-sadu="true"
       data-layout={settings.homeLayout}
       data-scroll-mode={scrollMode}
       data-expanded={settings.clockLayout === "custom" ? "true" : "false"}
@@ -121,7 +229,9 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
       {ProgrammeFeature && showContinueWatching && (
         <ProgrammeFeature env={env} items={items} onBackdropVisibilityChange={onBackdropVisibilityChange} />
       )}
+      <div class={sadu.wallpaper} data-library={!onHome ? "true" : undefined} aria-hidden="true" />
       <HomeHeader env={env} />
+      <HomeFocusIndicator env={env} container={root} header blocked={Boolean(card)} layout={visibleHome} />
       <div
         class={styles.viewport}
         data-home-viewport
@@ -129,6 +239,9 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
         data-scrolled={scroll > 0 ? "true" : "false"}
         data-at-apps-end={atAppsEnd ? "true" : "false"}
         aria-hidden={!active}
+        // Dim only when a panel takes the remote on screen. Leaving for an app also blurs Home; dimming then
+        // made the rows fade back in on return, the flash the owner saw after the Home key.
+        data-dimmed={!active && !document.hidden ? "true" : undefined}
       >
         <div class={styles.mask} data-home-mask data-scrolled={scroll > 0 && !atAppsEnd ? "true" : "false"}>
           <div
@@ -141,19 +254,26 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
               class={styles.rows}
               data-home-content
               data-page={page}
-              data-docked={dockInputs ? "true" : "false"}
+              data-docked="false"
               ref={env.rows}
-              style={{ "--home-offset": -scroll + "px", "--apps-end-offset": appsEndOffset + "px" }}
+              style={{ transform: "translate3d(0," + -scroll + "px,0)" }}
             >
-              <div class={styles.page} data-home-page data-page={page} data-docked={dockInputs ? "true" : "false"}>
+              <HomeFocusIndicator env={env} container={env.rows} blocked={Boolean(card)} layout={visibleHome} />
+              <div class={styles.page} data-home-page data-page={page} data-docked="false">
+                <SaduDashboard env={env} visible={onHome && active} card={card} onClose={closeCard} />
                 <Sections definition={definition} sections={homeSections} />
+                {
+                  <h1 class={sadu.libraryTitle}>
+                    {t("home.allApps")} <small>{library.length}</small>
+                  </h1>
+                }
                 <AppGrid
                   env={env}
-                  ids={apps.map((app) => app.id)}
-                  apps={apps}
+                  ids={libraryIds}
+                  apps={library}
                   settings={settings}
                   page="apps"
-                  shown={page === "apps"}
+                  shown={true}
                   active={active}
                   label={t("home.allApps")}
                 />
@@ -161,10 +281,12 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
                   {t("home.emptyApps")}
                 </p>
               </div>
-              {page === "apps" && apps.length > 0 && (
+              {library.length > 0 && (
                 <HomeControl
                   env={env}
                   controlKey="back-to-top"
+                  registered={page === "apps"}
+                  dataAttributes={{ "data-library": page === "apps" ? "true" : "false" }}
                   className={styles.backToTop}
                   title={t("home.backToTop")}
                   preserveSelection

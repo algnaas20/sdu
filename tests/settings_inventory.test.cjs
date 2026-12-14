@@ -12,7 +12,7 @@ test("inventory publishes immutable app and input snapshots and disposes both su
     return () => listeners.delete(listener);
   };
   const inputSources = [
-    { type: "HDMI", number: 1, editName: "Console" },
+    { type: "HDMI", number: 1, editName: "Console", connected: true },
     { type: "TV", number: 1 },
   ];
   const runtime = {
@@ -30,7 +30,7 @@ test("inventory publishes immutable app and input snapshots and disposes both su
   const unsubscribe = inventory.subscribe(() => updates++);
   [...appListeners, ...inputListeners].forEach((listener) => listener());
   assert.equal(inventory.getSnapshot(), initial, "unchanged callbacks retain snapshot identity");
-  assert.deepEqual(initial.inputs, [{ port: "HDMI 1", placeholder: "Console" }]);
+  assert.deepEqual(initial.inputs, [{ port: "HDMI 1", placeholder: "Console", connected: true }]);
   appSnapshot = Object.freeze({ all: Object.freeze([Object.freeze({ id: "one", name: "Renamed" })]) });
   [...appListeners].forEach((listener) => listener());
   const renamed = inventory.getSnapshot();

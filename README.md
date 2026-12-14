@@ -1,161 +1,170 @@
-# AeroTizen
+# SDU 1.0.0
 
-[![CI](https://github.com/helalaou/AeroTizen/actions/workflows/ci.yml/badge.svg)](https://github.com/helalaou/AeroTizen/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+SDU is a home screen for Samsung TVs, styled after Sadu, the traditional Bedouin weave
+of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/helalaou/AeroTizen)
+(MIT) and adds:
 
-AeroTizen is a home screen for Samsung TVs. It puts your favourite apps and HDMI
-inputs in one place. The `aerotizen` command-line tool installs it from your computer.
+- A Sadu glass look: woven patterns, gold and red threads, an Arabic-first right-to-left layout,
+  with English available.
+- Home cards for prayer times (computed on the TV for any of the built-in cities), weather and
+  football matches for two teams you pick. Each card grows into its details.
+- A settings panel that drops from the gear and widens smoothly.
+- A screen-saver app (`SaduIdle`) that drifts a calm card around the screen.
+- An optional native watcher that remembers picture settings per app, separately for SDR and
+  HDR, and handles motion-based idle detection.
 
-[Try the live demo](https://helalaou.github.io/AeroTizen/) in your browser. Use the
-arrow keys, Enter and Escape as the remote. The demo uses sample apps, inputs and
-programmes; it cannot control a TV.
+It was built and tested on one TV only: a Samsung S90C (Tizen 9). Other models may work through
+AeroTizen's own support, but are untested with the SDU changes.
 
-![AeroTizen Home with favourite apps, Continue Watching and inputs](docs/screenshots/home.png)
+The whole project is free and open source under the MIT licence. Change anything you like.
 
-*Browser preview with sample apps and programmes.*
+## Build
 
-## Quick Start
+Requires Node.js 20.19 or later (or 22.12 and later).
 
-The launcher requires a Samsung TV with **Tizen 5.0 or later**. Check the
-[TV compatibility table](docs/tv-compatibility.md) for your model's Home and startup results.
+```sh
+npm ci
+npm run build                          # launcher -> dist/launcher
+node sdu/idle-app/build-global-idle.mjs  # screen-saver app -> dist/global-idle
+```
 
-This guide uses CLI 3.0.0 and launcher 2.7.0. You need a Samsung account and a
-computer on the same network as the TV. The CLI includes its dependencies.
-Developer Mode is sufficient for setup.
+Checks: `npm run lint`, `npm run test:components`, `npm test`.
 
-1. **Download the CLI.** Open [GitHub Releases](https://github.com/helalaou/AeroTizen/releases).
-   Select the latest stable release whose tag starts with `cli-v`. Extract the archive
-   for macOS (Apple silicon or Intel), Windows x64, or Linux x64. Open a terminal in
-   the extracted folder.
+## Install the launcher
 
-2. **Find your TV.** Turn it on and run `./aerotizen discover` on macOS or Linux, or
-   `.\aerotizen.exe discover` in PowerShell. Note the TV's IP address. If discovery
-   finds nothing, look up the IP address in the TV's network settings.
+The short way, for anyone: [INSTALL.md](INSTALL.md) has a prompt to give an AI assistant on your
+computer, which does the steps below for you.
 
-3. **Enable Developer Mode.** On the TV, open **Apps** and enter `12345` with the
-   remote or on-screen number pad. On some TVs, enter it in **Apps → App Settings**
-   instead. Turn on Developer Mode. Set **Host PC IP** to your
-   [computer's local IP address](docs/diagnostics.md#developer-connection) and check all
-   four numbers. Disconnect power from the TV or One Connect box for 60 seconds.
-   Then reconnect power and turn the TV on.
+SDU installs the same way as an AeroTizen local build: Developer Mode on the TV, your own
+Samsung certificate, then install. Follow [AEROTIZEN.md](AEROTIZEN.md) (Quick Start) and
+[docs/manage-installation.md](docs/manage-installation.md#test-a-local-build). No signed package
+is shipped here; you sign with your own certificate.
 
-4. **Check the connection, sign in, and install.** Replace `TV_IP` below with the
-   **TV's** IP address. Run the commands in order. Check that `status` shows
-   `developerMode=1` and an `sdb banner` before you continue. Complete the Samsung
-   sign-in in your browser when `certs` opens it. Keep the certificates for updates.
+## Optional: the native picture and idle watcher (rooted TVs only)
 
-   macOS or Linux
+`sdu/watcher` is a small .NET 6 program that runs as root on the TV. It needs a TV that already
+has root access through a root shell served on port 9000. SDU adds no rooting method of its own.
+The upstream AeroTizen tree is included unchanged, and that includes AeroTizen's own optional
+root tooling (`cli/`, `docs/root-cli.md`); read upstream's notes before using it.
 
-   ```sh
-   ./aerotizen --tv TV_IP status
-   ./aerotizen --tv TV_IP certs
-   ./aerotizen --tv TV_IP install launcher
-   ```
+On every Home start, the launcher also tries the root shell at `http://<tv ip>:9000/exec` to stop
+the stock Samsung Home helpers and start the watcher script. On a TV without that shell, this
+fails quietly after a few tries and the rest of SDU works normally.
 
-   Windows PowerShell
+- Build it against the TV's own .NET 6 reference assemblies (copy them from
+  `/usr/share/dotnet/shared/Microsoft.NETCore.App/6.0.x` on the TV; they are not included here):
 
-   ```powershell
-   .\aerotizen.exe --tv TV_IP status
-   .\aerotizen.exe --tv TV_IP certs
-   .\aerotizen.exe --tv TV_IP install launcher
-   ```
+  ```powershell
+  csc -nostdlib -noconfig -target:exe -optimize+ -langversion:10 -out:sdu/watcher/bin/SaduMotionIdle.dll `
+      -r:<each reference .dll> sdu/watcher/SaduMotionIdle.cs sdu/watcher/SaduAppProfiles.cs sdu/watcher/SaduNativePicture.cs
+  ```
 
-   The CLI downloads, verifies, signs, and installs the latest stable launcher.
+  The tests (`sdu/watcher/tests/ProfileChecks.cs`, compiled the same way together with
+  `SaduAppProfiles.cs` and `SaduNativePicture.cs`) run on a PC with any .NET 6+ runtime
+  (`DOTNET_ROLL_FORWARD=Major`). `SaduMotionIdle.csproj` is provided but the tested path is the
+  `csc` command above.
+- First install (once, through the root shell): create `/opt/usr/share/sadu-home/motion/`, copy
+  `SaduMotionIdle.dll` and `SaduMotionIdle.runtimeconfig.json` into it, and copy
+  `sdu/watcher/sadu-idle-watch.sh` to `/opt/usr/share/sadu-home/sadu-idle-watch.sh`. The launcher
+  starts the script on its next Home start.
+- Updates: `SDU_TV=<tv address> python sdu/tv-tools/deploy_app_profiles.py`. It works only on a
+  TV where the watcher is already running; it keeps a backup on the TV and rolls back if the new
+  watcher does not start.
 
-5. **Open AeroTizen from Apps on your TV.** To use Native Home, start with the
-   [backup step below](#set-up-native-home) before you open AeroTizen. The gear
-   icon opens Settings.
+### Security
 
-To test before publication, [install a local build from `main`](docs/manage-installation.md#test-a-local-build).
+- A root shell on port 9000 has no password: anyone on the same network can run any command on
+  the TV. Use it only on a network you trust.
+- Rooting a TV may void its warranty and can damage it. You do this at your own risk.
+- The self-update installs, as root, whatever this repository's latest release carries. The package
+  is not signed: it is trusted because it comes over https from this repository and matches the
+  sha256 GitHub reports, and each file matches the list inside it. Anyone who can publish a release
+  here can update your TV; in automatic mode that happens without a press. A fork that changes
+  `SDU_REPOSITORY` makes that its own repository.
 
-## Choose how Home works
+## Updates
 
-- **Native Home** is preferred on compatible TVs. The TV sends Home presses directly
-  to AeroTizen. Setup also tries to open AeroTizen at power-on. Native Home is experimental
-  and requires the steps below.
-- **The watcher** is active by default. Use it if your TV does not support Native Home.
-  It reopens AeroTizen when it detects a return to Samsung Home. Some apps, including
-  YouTube and Prime Video, can leave you on Samsung Home. Use **Back** or open AeroTizen
-  from the Samsung app row.
+Home reads this repository's latest GitHub Release through the GitHub API when it starts and when
+you come back to it, at most once every six hours. A release counts when its tag `v<version>` is
+newer than `SDU_VERSION` in `launcher/src/shared/sduVersion.ts` and it carries the package
+`sdu-<version>.wgt`. A label with the new version then shows beside the gear.
 
-Both options run on the TV after setup and work without root.
+On a TV with the root shell (see below), the update installs itself, with no certificate:
 
-> **Tizen 10:** Native Home is reported not to work. Use the watcher instead.
+1. 20 seconds after Home starts, the TV downloads the package in the background (https only, at
+   most 60 MB, low priority) and checks its sha256 (GitHub's asset digest, or the release's
+   `sdu-<version>.wgt.sha256` file). A failed download is tried again on later checks, three
+   times per version; after that only a press tries again.
+2. The label says «التحديث X جاهز · اضغط موافق للتثبيت». OK on it, or «تحديث إلى X» in
+   «عن النظام» (About), installs it. In About, «تثبيت التحديثات» chooses «يدوي» (manual, the
+   default: only a press installs) or «تلقائي» (automatic: it installs by itself once Home has
+   been left alone for five minutes with nothing playing).
+3. The install unpacks the package next to the app, checks every file against the list
+   `sdu-files.sha256` inside it, gives the files the installed app's owner and SMACK label (files
+   644, folders 755),
+   then swaps the new folder in for `/opt/usr/apps/DclHome001/res/wgt` and starts Home again.
+   Tizen checks a package's signature only when `pkgcmd` installs it, not when the app starts, so
+   the TV keeps running the files. Settings are kept.
+4. The new Home tells the install job it started. Without that within 90 seconds, the previous
+   files come back and the label says the update failed; it is not tried again by itself.
 
-### Set up Native Home
+A release whose `config.xml` differs from the installed one (new privileges or services) cannot be
+installed this way: the label and About say it needs an install from a computer.
 
-Check the [TV reports](docs/tv-compatibility.md). Replace `TV_IP` with your TV's
-address. In PowerShell, use `.\aerotizen.exe` in place of `./aerotizen`.
+The previous files stay in `/opt/usr/apps/DclHome001/res/.sdu-prev` until the next update. The
+rollback runs inside the install job: if the TV loses power or restarts during those 90 seconds and
+the new version does not start, nothing puts the old files back by itself. Put them back from a
+computer through the root shell, if it still answers (it is served by the app's own Watcher):
 
-1. **Before opening AeroTizen**, run `./aerotizen --tv TV_IP home backup` to save the
-   original Home and startup settings. Keep the whole backup folder. If the backup
-   fails, use the watcher.
-2. Open AeroTizen on the TV. Preview the change with `./aerotizen home apply`, then
-   run `./aerotizen --tv TV_IP home apply --yes`. The CLI reports whether it set up
-   Home and automatic startup.
-3. Disconnect power from the TV or One Connect box for 60 seconds. Reconnect power,
-   check which app opens, then test the Home button from an app.
+```sh
+cd /opt/usr/apps/DclHome001/res && mv wgt .sdu-bad && mv .sdu-prev wgt && app_launcher -s DclHome001.Home
+```
 
-See the [Home guide](docs/home-pc-flow.md) for compatibility checks, watcher limits,
-and how to restore the original settings before uninstalling AeroTizen.
+If it does not answer, install SDU again from a computer, as the first time (INSTALL.md).
 
-## Guides
+Without the root shell the label only tells you; install the new version from a computer.
 
-- [TV compatibility and limits](docs/tv-compatibility.md)
-- [Use the launcher and Continue Watching](docs/launcher.md)
-- [Update or remove AeroTizen](docs/manage-installation.md)
-- [Set up with an AI assistant](docs/ai-setup.md)
-- [Troubleshoot and export logs](docs/diagnostics.md)
-- [Reduce ads and tracking in Samsung settings](docs/settings.md) and [DNS blocklists](dns/)
-- [Optional root setup and recovery](docs/root-cli.md)
-- [Remap or disable remote app buttons](docs/root-cli.md#change-app-buttons-on-the-remote)
+To publish a version:
 
-## Contributing
+1. Raise `SDU_VERSION`, commit, then `npm run build` and
+   `python sdu/tv-tools/build_release_asset.py`. It writes `dist/release/sdu-<version>.wgt` and
+   `sdu-<version>.wgt.sha256`, unsigned. It refuses a build that holds signature files or file
+   names the TV would not unpack.
+2. Push a tag `v<version>` and make a GitHub Release for it (not a draft, not a pre-release) with
+   both files attached.
 
-[Report what works on your TV](https://github.com/helalaou/AeroTizen/issues/new?template=model_report.yml)
-or see [CONTRIBUTING.md](CONTRIBUTING.md) for development and testing.
+`launcher/version.txt` is the app version the TV installs; keep it as is (3.6.0) so the TV never
+sees a downgrade. A fork changes `SDU_REPOSITORY` in `sduVersion.ts` to its own repository.
 
-<!-- contributors:start -->
-<table>
-  <tr>
-    <td align="center"><a href="https://github.com/helalaou"><img src="https://github.com/helalaou.png?size=100" width="64" height="64" alt="helalaou"><br><sub>helalaou</sub></a></td>
-    <td align="center"><a href="https://github.com/metacurb"><img src="https://github.com/metacurb.png?size=100" width="64" height="64" alt="metacurb"><br><sub>metacurb</sub></a></td>
-    <td align="center"><a href="https://github.com/oflarcade"><img src="https://github.com/oflarcade.png?size=100" width="64" height="64" alt="oflarcade"><br><sub>oflarcade</sub></a></td>
-    <td align="center"><a href="https://github.com/motorgrid-ita"><img src="https://github.com/motorgrid-ita.png?size=100" width="64" height="64" alt="motorgrid-ita"><br><sub>motorgrid-ita</sub></a></td>
-    <td align="center"><a href="https://github.com/cvvspb"><img src="https://github.com/cvvspb.png?size=100" width="64" height="64" alt="cvvspb"><br><sub>cvvspb</sub></a></td>
-    <td align="center"><a href="https://github.com/tjmcleod8"><img src="https://github.com/tjmcleod8.png?size=100" width="64" height="64" alt="tjmcleod8"><br><sub>tjmcleod8</sub></a></td>
-    <td align="center"><a href="https://github.com/jamesmcnicholas"><img src="https://github.com/jamesmcnicholas.png?size=100" width="64" height="64" alt="jamesmcnicholas"><br><sub>jamesmcnicholas</sub></a></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="https://github.com/cheack"><img src="https://github.com/cheack.png?size=100" width="64" height="64" alt="cheack"><br><sub>cheack</sub></a></td>
-    <td align="center"><a href="https://github.com/gabriel1larocca"><img src="https://github.com/gabriel1larocca.png?size=100" width="64" height="64" alt="gabriel1larocca"><br><sub>gabriel1larocca</sub></a></td>
-    <td align="center"><a href="https://github.com/DdotCDotP2015"><img src="https://github.com/DdotCDotP2015.png?size=100" width="64" height="64" alt="DdotCDotP2015"><br><sub>DdotCDotP2015</sub></a></td>
-    <td align="center"><a href="https://github.com/DmzTheo"><img src="https://github.com/DmzTheo.png?size=100" width="64" height="64" alt="DmzTheo"><br><sub>DmzTheo</sub></a></td>
-    <td align="center"><a href="https://github.com/twomore"><img src="https://github.com/twomore.png?size=100" width="64" height="64" alt="twomore"><br><sub>twomore</sub></a></td>
-    <td align="center"><a href="https://github.com/dbdefault"><img src="https://github.com/dbdefault.png?size=100" width="64" height="64" alt="dbdefault"><br><sub>dbdefault</sub></a></td>
-    <td align="center"><a href="https://github.com/sambbaaer"><img src="https://github.com/sambbaaer.png?size=100" width="64" height="64" alt="sambbaaer"><br><sub>sambbaaer</sub></a></td>
-  </tr>
-  <tr>
-    <td align="center"><a href="https://github.com/minecraft8472025"><img src="https://github.com/minecraft8472025.png?size=100" width="64" height="64" alt="minecraft8472025"><br><sub>minecraft8472025</sub></a></td>
-    <td align="center"><a href="https://github.com/NyiriOwner"><img src="https://github.com/NyiriOwner.png?size=100" width="64" height="64" alt="NyiriOwner"><br><sub>NyiriOwner</sub></a></td>
-    <td align="center"><a href="https://github.com/Estavaringo"><img src="https://github.com/Estavaringo.png?size=100" width="64" height="64" alt="Estavaringo"><br><sub>Estavaringo</sub></a></td>
-    <td align="center"><a href="https://github.com/sailingrotevista"><img src="https://github.com/sailingrotevista.png?size=100" width="64" height="64" alt="sailingrotevista"><br><sub>sailingrotevista</sub></a></td>
-  </tr>
-</table>
-<!-- contributors:end -->
+## App logos
 
-## Credits
+The app logos in `launcher/src/home/dock-icons/` belong to the owners of those apps and are not
+under the MIT licence. SDU shows each one only on the Home tile of its own app, to make that tile
+look better. See [NOTICE.md](NOTICE.md#app-logos).
 
-- [LTvLauncher](https://github.com/leanbitlab-org/LtvLauncher), which the layout is based on
-- [Apps2Samsung](https://github.com/Apps2Samsung/Apps2Samsung) and [tizen-sdb](https://github.com/PatrickSt1991/tizen-sdb), for how the developer connection, certificates and signing work
-- [samsung-tizen-tv-debloat](https://github.com/ardazeytin/samsung-tizen-tv-debloat), for which packages are safe to remove
-- App artwork is read from Samsung's cache on each TV; none is bundled or downloaded. Fallback logos
-  are from [Simple Icons](https://simpleicons.org). Artwork and trademarks belong to their owners
-- Cinema looks up backdrop artwork through [Cinemeta](https://v3-cinemeta.strem.io/manifest.json), Stremio's catalogue. MetaHub serves the images.
-- Weather and location search from [Open-Meteo](https://open-meteo.com), automatic location from [ipapi](https://ipapi.co)
+## Trademarks
 
-This project isn't affiliated with Samsung. Use it at your own risk.
+SDU is not affiliated with, endorsed by, or sponsored by Samsung. Samsung, Tizen and the names of
+apps mentioned in the code are trademarks of their owners. See [NOTICE.md](NOTICE.md).
+
+## العربية
+
+نظام SDU واجهة رئيسية لتلفزيونات سامسونج بتصميم السدو: نقشة السدو وخيوط ذهبية وحمراء، والواجهة
+عربية من اليمين لليسار وفيها الإنجليزي. فيه بطاقات الصلاة والطقس والمباريات، وإعدادات تنزل من
+الترس، وشاشة سكون، ومراقب اختياري يحفظ إعدادات الصورة لكل برنامج، للعادي ولـHDR كل واحد لحاله.
+جُرّب على تلفزيون سامسونج S90C فقط. المشروع مفتوح المصدر برخصة MIT، وتقدر تعدّل عليه بحرية.
+
+شعارات البرامج في `launcher/src/home/dock-icons/` ملك أصحابها، وما تدخل في رخصة MIT. نستخدم كل
+شعار بس على خانة برنامجه نفسه في الرئيسية، عشان يتحسن شكلها.
+
+إذا نزلت نسخة أحدث في المستودع (إصدار GitHub مثل `v1.1.0` فيه الحزمة `sdu-1.1.0.wgt`)، يطلع جنب
+الترس تنبيه فيه رقم النسخة. وإذا التلفاز فيه صلاحية الروت، ينزّل التحديث بنفسه في الخلفية بدون أي
+شهادة. بعدها تضغط موافق على التنبيه أو «تحديث إلى X» في «عن النظام»، فيثبّته التلفاز ويرجع يفتح
+الرئيسية، وإعداداتك تبقى مثل ما هي. وفي «عن النظام» تختار «تثبيت التحديثات»: يدوي (بضغطة منك)،
+أو تلقائي (يثبّت لحاله بعد خمس دقايق ما تلمس فيها الريموت وما فيه شي يشتغل). وإذا الرئيسية
+الجديدة ما اشتغلت خلال 90 ثانية، يرجع التلفاز النسخة القديمة لحاله. بس لو انطفى التلفاز أو انقطعت
+الكهربا في هالـ90 ثانية والنسخة الجديدة فيها خلل، ما يرجع لحاله: ثبّته من الكمبيوتر مثل أول مرة.
 
 ## License
 
-[MIT](LICENSE)
+MIT. See [LICENSE](LICENSE) and [NOTICE.md](NOTICE.md).

@@ -16,10 +16,6 @@
   /* Keep focused cards and reorder controls clear of the header and fade. */
   margin: 24px 0 40px;
 
-  &[data-page="home"] {
-    margin-bottom: 0;
-  }
-
   &[data-columns="3"] {
     --app-card-size: var(--app-card-very-large);
     --app-columns: 3;
@@ -74,12 +70,224 @@
       --app-card-very-large: 312px;
     }
   }
+}
 
-  &[data-page="apps"] {
-    /* Fill each row inside the TV safe margins, independently of Home and its clock. */
-    --app-card-size: calc(
-      (var(--launcher-width) - 2 * var(--home-side-padding) - (var(--app-columns) - 1) * var(--app-column-gap)) /
-        var(--app-columns)
-    );
-  }
+.grid[data-page="home"] {
+  --app-card-tiny: 141px;
+  --app-card-very-small: 156px;
+  --app-card-small: 172px;
+  --app-card-medium: 181px;
+  --app-card-large: 194px;
+  --app-card-very-large: 210px;
+  --app-card-height: 98px;
+  --app-column-gap: 22px;
+
+  margin: 0;
+  grid-template-columns: repeat(var(--app-columns), var(--app-card-size));
+  justify-content: center;
+}
+
+.grid[data-page="home"][data-scroll="true"] {
+  grid-template-columns: none;
+  justify-content: start;
+}
+
+.grid[data-page="apps"] {
+  --app-card-size: calc(
+    (var(--launcher-width) - 2 * var(--home-side-padding) - (var(--app-columns) - 1) * var(--app-column-gap)) /
+      var(--app-columns)
+  );
+  --app-column-gap: 22px;
+  --app-card-height: 185px;
+  --home-card-radius: 24px;
+  --app-placeholder-surface: #191a27;
+  --home-card-sheen: none;
+  --home-card-focus-shadow: 0 0 0 3px #f5dac0, 0 15px 35px #04040dbb;
+  --home-card-focus-transform: scale(1);
+
+  grid-row-gap: 24px;
+  margin-top: 14px;
+}
+
+.libraryTile {
+  --home-card-focus-shadow: none;
+  --home-card-focus-shadow-top: none;
+  --home-card-move-shadow: none;
+  flex-direction: column;
+  justify-content: flex-start;
+  border: 1px solid #f1d7bc4d;
+  background: linear-gradient(151deg, #dbbdb235, #15192bc2 82%);
+}
+
+.libraryTile > [data-app-artwork-kind] {
+  height: 121px;
+  margin-top: 5px;
+}
+
+.libraryTile [data-app-artwork] {
+  max-width: 72%;
+  max-height: 90px;
+  top: 13px;
+  left: 14%;
+  border-radius: 13px;
+}
+
+.libraryName {
+  display: block;
+  max-width: 86%;
+  overflow: hidden;
+  font:
+    26px "Sadu Plex",
+    sans-serif;
+  color: #fff0db;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.libraryTile [data-app-fallback] {
+  display: none;
+}
+
+.libraryMark {
+  position: absolute;
+  top: 33px;
+  left: calc(50% - 31px);
+  width: 62px;
+  height: 62px;
+  box-sizing: border-box;
+  padding-bottom: 8px;
+  border: 1px solid #ffe4b866;
+  border-radius: 15px;
+  /* No logo: the first letter on dark wool with a woven selvedge, instead of a bare initial. */
+  background:
+    var(--sadu-weave-dhurus) 0 100% / 16px 10px repeat-x,
+    linear-gradient(160deg, #5a2f26, #1d110e);
+  color: var(--sadu-gold);
+  text-align: center;
+  font:
+    600 32px/52px "Sadu Kufi",
+    sans-serif;
+}
+
+[data-app-artwork-loaded="true"] + .libraryMark {
+  display: none;
+}
+
+.libraryTile,
+.dockTile {
+  --home-card-focus-transform: scale(1);
+  overflow: visible;
+  border: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.libraryTile > [data-app-artwork-kind],
+.localLogo,
+.dockTile > [data-app-artwork-kind] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  overflow: hidden;
+  margin: 0;
+  border: 1px solid var(--sadu-glass-border);
+  border-radius: 24px;
+  background: var(--sadu-glass);
+  box-shadow: var(--sadu-glass-highlight);
+}
+
+.libraryTile > [data-app-artwork-kind],
+.libraryTile .localLogo {
+  height: 132px;
+}
+
+.dockTile > [data-app-artwork-kind],
+.dockTile .localLogo {
+  height: 98px;
+}
+
+.localLogo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.localLogo img {
+  display: block;
+  width: calc(100% - 20px);
+  height: calc(100% - 12px);
+  object-fit: contain;
+}
+
+[data-id="9Ur5IzDKqV.TizenYouTube"] .localLogo,
+[data-id="org.tizen.netflix-app"] .localLogo {
+  background: #fff;
+}
+
+[data-id="org.tizen.browser"] .localLogo {
+  background: #3637a2;
+}
+
+[data-id="3TVGToDHoQ.ZeroPlayer"] .localLogo,
+[data-id="SL8B277PEZ.Thmanyah"] .localLogo,
+[data-id="vYmY3ACVaa.emby"] .localLogo {
+  background: #0b0a10;
+}
+
+.libraryTile .libraryName,
+.dockTile .libraryName {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: block;
+  max-width: 100%;
+  margin: 0 8px;
+  text-align: center;
+}
+
+.libraryTile .libraryName {
+  top: 145px;
+  font-size: 25px;
+}
+
+.dockTile .libraryName {
+  top: 104px;
+  color: #f3d9b9;
+  font-size: 20px;
+}
+
+.libraryTile[data-focused="true"],
+.dockTile[data-focused="true"] {
+  box-shadow: none;
+}
+
+.libraryTile[data-focused="true"] > [data-app-artwork-kind],
+.dockTile[data-focused="true"] > [data-app-artwork-kind],
+.libraryTile[data-focused="true"] .localLogo,
+.dockTile[data-focused="true"] .localLogo {
+  border-color: #f3d9bd4c;
+  box-shadow: none;
+}
+
+.dockTile .libraryMark {
+  top: 18px;
+}
+
+[data-page="apps"] .libraryTile,
+[data-page="apps"] .libraryTile[data-focused="true"],
+[data-page="home"] .dockTile {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+[data-page="apps"] .libraryTile::after,
+[data-page="home"] .dockTile::after {
+  display: none;
+}
+
+.grid[data-page="apps"][data-scroll="false"][data-columns="6"] > .libraryTile[data-focused="true"] {
+  box-shadow: none;
+  outline: none;
 }

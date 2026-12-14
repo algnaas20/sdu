@@ -1,4 +1,10 @@
+/* No full-screen backdrop of its own: a layer that appears with a fade over the whole screen makes the TV
+   re-raster on the CPU (~150 ms). The home fades the rows behind the panel instead; the photo stays lit. */
 .overlay {
+  --motion-duration-focus: var(--motion-duration-sadu-focus);
+  --motion-duration-shape: var(--motion-duration-sadu-focus);
+  --settings-focus-border: #ffe4b8;
+  --settings-content-focus-shadow: 0 0 0 1px #23120dbb;
   position: fixed;
   top: 0;
   right: 0;
@@ -6,9 +12,16 @@
   left: 0;
   padding: 0;
   margin: 0;
-  background: var(--settings-overlay);
+  background: transparent;
   overflow: hidden;
   z-index: 100;
+
+  /* Closed settings stay laid out but unseen, so opening only shows them: from display none the TV spent
+     ~50 ms laying the panel out on the press. */
+  &[data-resting="true"] {
+    visibility: hidden;
+    pointer-events: none;
+  }
 
   &[data-colour-picker-open="true"] {
     background: transparent;

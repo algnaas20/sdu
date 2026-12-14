@@ -104,3 +104,12 @@
   font-size: var(--store-subtitle-size);
   font-weight: 400;
 }
+
+/* Sadu home: the "add apps" tile is warm glass with a stitched edge, like a loom waiting for a new thread. */
+[data-sadu="true"] .large {
+  border: 2px dashed #ffe4b873;
+  border-radius: 24px;
+  background: var(--sadu-glass);
+  box-shadow: var(--sadu-glass-highlight);
+  color: var(--sadu-cream);
+}

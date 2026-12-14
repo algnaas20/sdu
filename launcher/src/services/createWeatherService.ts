@@ -279,7 +279,9 @@ export const createWeatherService = ({
       return requestJSON(
         "https://geocoding-api.open-meteo.com/v1/search?name=" +
           encodeURIComponent(text) +
-          "&count=5&language=en&format=json",
+          "&count=5&language=" +
+          (/[\u0600-\u06ff]/.test(text) ? "ar" : "en") +
+          "&format=json",
         (value) => {
           const data = record(value);
           if (!data || data.error || (data.results && !Array.isArray(data.results))) {

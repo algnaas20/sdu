@@ -53,3 +53,9 @@
   height: var(--app-icon-size);
   margin-bottom: var(--app-icon-gap);
 }
+
+[data-app-grid][data-page="home"] .home {
+  --app-icon-size: 53px;
+  --app-icon-padding: 6px;
+  --app-icon-gap: 2px;
+}

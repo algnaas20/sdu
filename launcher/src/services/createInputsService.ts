@@ -74,6 +74,7 @@ export const createInputsService = ({
       !preferences.hideDisconnectedHdmi ||
       source.connected === true ||
       hasRecognizedDevice(source) ||
+      preferences.saduSourcePins["HDMI " + source.number] === true ||
       alwaysVisible(source)
     );
   };

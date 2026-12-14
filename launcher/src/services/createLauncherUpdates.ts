@@ -1,49 +1,44 @@
-import type { LauncherUpdateCheck, LauncherUpdateNotice, LauncherUpdateSnapshot } from "../contracts/updates";
+import type {
+  LauncherUpdateCheck,
+  LauncherUpdateInstall,
+  LauncherUpdateNotice,
+  LauncherUpdateSnapshot,
+  SduUpdateInstaller,
+} from "../contracts/updates";
+import { SDU_REPOSITORY } from "../shared/sduVersion";
 import { createStore } from "../shared/state/createStore";
 
-const RELEASES = "https://api.github.com/repos/helalaou/AeroTizen/releases?per_page=100";
-const CACHE_KEY = "aerotizen.launcherUpdate.check";
-const ACKNOWLEDGEMENT_KEY = "aerotizen.launcherUpdate.acknowledgement";
+// The newest published (not draft, not pre-release) GitHub Release of SDU. It counts as an update only when its
+// tag is a plain vX.Y.Z newer than SDU_VERSION and it carries the unsigned package sdu-X.Y.Z.wgt.
+export const SDU_LATEST_URL = "https://api.github.com/repos/" + SDU_REPOSITORY + "/releases/latest";
+// New keys: the old AeroTizen cache held launcher versions (3.x) that would read as an SDU update over 1.0.0.
+const CACHE_KEY = "sdu.update.check";
+const ACKNOWLEDGEMENT_KEY = "sdu.update.acknowledgement";
+const FAILURES_KEY = "sdu.update.failures";
 // A few requests a day stay far below GitHub's anonymous limit of 60 an hour per address.
 const CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000;
 // Keeps repeated presses of "Check for updates" from spending that limit.
 const MANUAL_INTERVAL_MS = 60 * 1000;
 const TIMEOUT_MS = 8000;
 const HTTP_OK = 200;
-const CHECK_FAILED = "Could not check launcher releases";
+const HTTP_NOT_FOUND = 404;
+// The download waits a little after Home starts, so it never competes with the first frames.
+const FETCH_DELAY_MS = 20000;
+const POLL_MS = 3000;
+// After this many failed downloads of one version only a press in Home or Settings tries again.
+const MAX_AUTO_FETCHES = 3;
+// Automatic mode installs only after Home has been left alone this long with nothing playing.
+const AUTO_IDLE_MS = 5 * 60 * 1000;
+// The start confirmation the install job waits for (90 s): tries at 3, 8, 15, 25, 40 and 60 s after start, while
+// the root shell comes back with the restarted Watcher.
+const CONFIRM_DELAYS_MS = [3000, 5000, 7000, 10000, 15000, 20000];
+// An install that failed at one of these stages is not tried again by itself (no new download, no automatic
+// install): only a press does. Without this a rolled-back release would restart Home again and again.
+const FINAL_STAGES = ["space", "unpack", "check", "label", "swap", "rollback", "pc", "interrupted"];
+const CHECK_FAILED = "Could not check SDU releases";
 const VERSION = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
-const MAX_NOTES = 4;
-const MAX_NOTE_LENGTH = 120;
-
-const readNotes = (value: unknown): string[] => {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return (value as unknown[])
-    .filter((note): note is string => typeof note === "string" && note.trim().length > 0)
-    .slice(0, MAX_NOTES)
-    .map((note) => (note.length > MAX_NOTE_LENGTH ? note.slice(0, MAX_NOTE_LENGTH - 1).trim() + "…" : note));
-};
-
-const releaseNotes = (body: unknown) => {
-  if (typeof body !== "string") {
-    return [];
-  }
-  // Release Please writes one bullet per change, with optional scope and GitHub references.
-  const bullets = body.match(/^[*+-] .+$/gm) || [];
-  return readNotes(
-    bullets.map((bullet) =>
-      bullet
-        .slice(2)
-        .replace(/^\*\*[^*]+:\*\*\s*/, "")
-        .replace(/\s*\(\[[^\]]+\]\(https:\/\/github\.com\/[^)]+\)\)/g, "")
-        .replace(/,?\s+(?:closes|fixes|resolves)\s+\[#[0-9]+\]\(https:\/\/github\.com\/[^)]+\).*$/i, "")
-        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
-        .replace(/\*\*([^*]+)\*\*|`([^`]+)`/g, "$1$2")
-        .trim(),
-    ),
-  );
-};
+const DIGEST = /^sha256:([0-9a-f]{64})$/;
+const HEX = /^[0-9a-f]{64}$/;
 
 const isVersion = (value: unknown): value is string => typeof value === "string" && VERSION.test(value);
 
@@ -71,25 +66,64 @@ const saveStored = (key: string, value: object) => {
   }
 };
 
+interface Release {
+  sha256: string;
+  version: string;
+}
+
+// The package name the release must carry (platform/tizen/saduUpdate.ts downloads it by this name).
+export const releaseAssetName = (version: string) => "sdu-" + version + ".wgt";
+
+export const readRelease = (value: unknown): Release | null => {
+  if (
+    !value ||
+    typeof value !== "object" ||
+    !("tag_name" in value) ||
+    typeof value.tag_name !== "string" ||
+    !value.tag_name.startsWith("v") ||
+    ("draft" in value && value.draft !== false) ||
+    ("prerelease" in value && value.prerelease !== false) ||
+    !("assets" in value) ||
+    !Array.isArray(value.assets)
+  ) {
+    return null;
+  }
+  const version = value.tag_name.slice(1);
+  if (!isVersion(version)) {
+    return null;
+  }
+  const asset = (value.assets as unknown[]).find(
+    (item): item is { digest?: unknown; name: string } =>
+      !!item && typeof item === "object" && "name" in item && item.name === releaseAssetName(version),
+  );
+  if (!asset) {
+    return null;
+  }
+  // GitHub reports "sha256:<hex>" for release assets; without it the TV reads the .sha256 file of the release.
+  const digest = asset.digest;
+  const match = typeof digest === "string" ? DIGEST.exec(digest) : null;
+  return { version, sha256: match ? match[1] : "" };
+};
+
 const createReleaseRequest = () => {
   // Chromium 63 can cancel XMLHttpRequest but has no AbortController for fetch.
   const request = new XMLHttpRequest();
   return {
-    readPage: (page: number, timeoutMs: number) =>
-      new Promise<{ hasNext: boolean; releases: unknown[] }>((resolve, reject) => {
+    read: () =>
+      new Promise<Release | null>((resolve, reject) => {
         const fail = () => reject(new Error(CHECK_FAILED));
-        request.open("GET", RELEASES + "&page=" + page);
-        request.timeout = timeoutMs;
+        request.open("GET", SDU_LATEST_URL);
+        request.timeout = TIMEOUT_MS;
         request.responseType = "json";
         request.onload = () => {
-          const releases: unknown = request.response;
-          if (request.status !== HTTP_OK || !Array.isArray(releases)) {
+          // A repository without any release answers 404: there is no update, the check itself worked.
+          if (request.status === HTTP_NOT_FOUND) {
+            resolve(null);
+          } else if (request.status === HTTP_OK) {
+            resolve(readRelease(request.response));
+          } else {
             fail();
-            return;
           }
-          // Read only exposed headers. A cross-origin response may omit Link.
-          const hasNext = /^link:[^\r\n]*;[ \t]*rel="next"/im.test(request.getAllResponseHeaders());
-          resolve({ releases, hasNext });
         };
         request.onerror = request.ontimeout = request.onabort = fail;
         request.send();
@@ -100,52 +134,38 @@ const createReleaseRequest = () => {
 
 type ReleaseRequest = ReturnType<typeof createReleaseRequest>;
 
-const findLatestLauncher = async (request: ReleaseRequest) => {
-  // Share one timeout across the paginated check.
-  const deadline = performance.now() + TIMEOUT_MS;
-  let latest: { version: string; body: unknown } | null = null;
-  // CLI and launcher releases share this feed. Compare launcher versions across pages.
-  for (let page = 1; ; page++) {
-    const remainingMs = Math.ceil(deadline - performance.now());
-    if (remainingMs <= 0) {
-      throw new Error(CHECK_FAILED);
-    }
-    const { hasNext, releases } = await request.readPage(page, remainingMs);
-    for (const item of releases) {
-      if (
-        !item ||
-        typeof item !== "object" ||
-        !("tag_name" in item) ||
-        typeof item.tag_name !== "string" ||
-        !item.tag_name.startsWith("launcher-v") ||
-        !("draft" in item) ||
-        item.draft !== false ||
-        !("prerelease" in item) ||
-        item.prerelease !== false
-      ) {
-        continue;
-      }
-      const version = item.tag_name.slice("launcher-v".length);
-      if (isVersion(version) && (latest === null || isNewer(version, latest.version))) {
-        latest = { version, body: "body" in item ? item.body : null };
-      }
-    }
-    if (!hasNext) {
-      return latest;
-    }
-  }
-};
-
 export interface LauncherUpdates extends LauncherUpdateNotice {
   check(): Promise<void>;
+  // Called once this Home is up: tells a running install job that the new version started.
+  confirmStarted(): void;
   dispose(): void;
 }
 
-export const createLauncherUpdates = (installedVersion: string): LauncherUpdates => {
+export interface LauncherUpdateOptions {
+  // True when the owner chose automatic installs in About.
+  auto(): boolean;
+  // True while something plays inside Home (HDMI preview, Fireplace, a video).
+  playing(): boolean;
+}
+
+const MANUAL_ONLY: LauncherUpdateOptions = { auto: () => false, playing: () => false };
+
+export const createLauncherUpdates = (
+  installedVersion: string,
+  installer?: SduUpdateInstaller,
+  options: LauncherUpdateOptions = MANUAL_ONLY,
+): LauncherUpdates => {
   const cached = readStored(CACHE_KEY);
   const storedAck = readStored(ACKNOWLEDGEMENT_KEY);
-  let latest = cached && "latest" in cached && isVersion(cached.latest) ? cached.latest : null;
-  let notes = readNotes(cached && "notes" in cached ? cached.notes : null);
+  const storedFailures = readStored(FAILURES_KEY);
+  let latest: Release | null =
+    cached && "latest" in cached && isVersion(cached.latest)
+      ? {
+          version: cached.latest,
+          // A digest that is not plain hex is dropped; the TV then reads the release's .sha256 file.
+          sha256: "sha256" in cached && typeof cached.sha256 === "string" && HEX.test(cached.sha256) ? cached.sha256 : "",
+        }
+      : null;
   let attemptedAt =
     cached && "attemptedAt" in cached && typeof cached.attemptedAt === "number" ? cached.attemptedAt : 0;
   let acknowledged =
@@ -156,27 +176,214 @@ export const createLauncherUpdates = (installedVersion: string): LauncherUpdates
     isVersion(storedAck.latestVersion)
       ? { installedVersion: storedAck.installedVersion, latestVersion: storedAck.latestVersion }
       : null;
+  let failures =
+    storedFailures &&
+    "version" in storedFailures &&
+    isVersion(storedFailures.version) &&
+    "count" in storedFailures &&
+    typeof storedFailures.count === "number"
+      ? { version: storedFailures.version, count: storedFailures.count }
+      : { version: "", count: 0 };
   let request: ReleaseRequest | undefined;
   let disposed = false;
   let manual: LauncherUpdateCheck = "idle";
+  let install: LauncherUpdateInstall = "none";
+  let installAfterFetch = false;
+  let fetchTimer = 0;
+  let pollTimer = 0;
+  let autoTimer = 0;
+  let autoArmed = false;
+  let confirmTimer = 0;
+  let syncing = false;
 
+  const latestVersion = () =>
+    latest && isVersion(installedVersion) && isNewer(latest.version, installedVersion) ? latest.version : null;
   const snapshot = (): LauncherUpdateSnapshot => {
-    const latestVersion = latest && isVersion(installedVersion) && isNewer(latest, installedVersion) ? latest : null;
-    const unread = Boolean(
-      latestVersion &&
-      (!acknowledged ||
-        (isNewer(installedVersion, acknowledged.installedVersion) &&
-          isNewer(latestVersion, acknowledged.latestVersion))),
-    );
-    return { check: manual, installedVersion, latestVersion, releaseNotes: latestVersion ? notes : [], unread };
+    const version = latestVersion();
+    // Reading one update in About does not silence a later one: any tag newer than the read one shows again.
+    const unread = Boolean(version && (!acknowledged || isNewer(version, acknowledged.latestVersion)));
+    return {
+      check: manual,
+      install: version ? install : "none",
+      installedVersion,
+      latestVersion: version,
+      releaseNotes: [],
+      unread,
+    };
   };
   const store = createStore(snapshot());
+  const refresh = () => {
+    const next = snapshot();
+    const current = store.getSnapshot();
+    // An unchanged result does not re-render the header or Settings.
+    if (
+      next.check !== current.check ||
+      next.install !== current.install ||
+      next.latestVersion !== current.latestVersion ||
+      next.unread !== current.unread
+    ) {
+      store.set(next);
+    }
+  };
   const publish = (check: LauncherUpdateCheck) => {
     manual = check;
-    store.set(snapshot());
+    refresh();
+  };
+  const setInstall = (next: LauncherUpdateInstall) => {
+    install = next;
+    if (next !== "ready") {
+      disarmAuto();
+    }
+    refresh();
+  };
+  // Automatic mode: while a download waits, any key, touch or return to Home starts the quiet time again.
+  const autoReset = () => {
+    window.clearTimeout(autoTimer);
+    autoTimer = window.setTimeout(autoFire, AUTO_IDLE_MS);
+  };
+  const disarmAuto = () => {
+    window.clearTimeout(autoTimer);
+    autoTimer = 0;
+    if (autoArmed) {
+      autoArmed = false;
+      window.removeEventListener("keydown", autoReset, true);
+      window.removeEventListener("pointerdown", autoReset, true);
+      document.removeEventListener("visibilitychange", autoReset);
+    }
+  };
+  const armAuto = () => {
+    if (autoArmed || disposed) {
+      return;
+    }
+    autoArmed = true;
+    window.addEventListener("keydown", autoReset, true);
+    window.addEventListener("pointerdown", autoReset, true);
+    document.addEventListener("visibilitychange", autoReset);
+    autoReset();
+  };
+  function autoFire() {
+    autoTimer = 0;
+    const release = latest;
+    if (disposed || install !== "ready" || !release || !latestVersion()) {
+      disarmAuto();
+    } else if (!options.auto() || document.hidden || options.playing()) {
+      autoReset();
+    } else {
+      startInstall(release.version);
+    }
+  }
+  const failuresFor = (version: string) => (failures.version === version ? failures.count : 0);
+  const countFailure = (version: string) => {
+    failures = { version, count: failuresFor(version) + 1 };
+    saveStored(FAILURES_KEY, failures);
+  };
+  const clearTimers = () => {
+    window.clearTimeout(fetchTimer);
+    window.clearTimeout(pollTimer);
+    fetchTimer = pollTimer = 0;
+    disarmAuto();
+  };
+  const poll = () => {
+    window.clearTimeout(pollTimer);
+    // Only while Home is on screen: a hidden Home reads the state again when it comes back.
+    pollTimer = window.setTimeout(() => {
+      pollTimer = 0;
+      if (!document.hidden) {
+        void sync();
+      }
+    }, POLL_MS);
+  };
+  const startFetch = (release: Release) => {
+    if (!installer || disposed) {
+      return;
+    }
+    setInstall("downloading");
+    const failed = () => {
+      installAfterFetch = false;
+      setInstall("unavailable");
+    };
+    try {
+      installer.fetch(release.version, release.sha256).then(poll, failed);
+    } catch {
+      failed();
+    }
+  };
+  const startInstall = (version: string) => {
+    if (!installer || disposed) {
+      return;
+    }
+    installAfterFetch = false;
+    setInstall("installing");
+    try {
+      installer.install(version).then(poll, () => setInstall("unavailable"));
+    } catch {
+      setInstall("unavailable");
+    }
+  };
+  // Reads what the TV holds for the newest version and moves the download or the install on.
+  const sync = async (freshCheck = false) => {
+    const release = latest;
+    if (!installer || disposed || syncing || !release || !latestVersion()) {
+      return;
+    }
+    syncing = true;
+    let status;
+    try {
+      status = await installer.status();
+    } catch {
+      status = undefined;
+    } finally {
+      syncing = false;
+    }
+    if (disposed || latest !== release) {
+      return;
+    }
+    if (status === undefined) {
+      setInstall("unavailable");
+      return;
+    }
+    const own = status && status.version === release.version ? status : null;
+    if (!own && (status?.state === "downloading" || status?.state === "installing")) {
+      // A job for another version still runs and holds the lock: wait for it instead of starting one that
+      // would only find the lock taken.
+      poll();
+    } else if (own?.state === "downloading" || own?.state === "installing") {
+      setInstall(own.state);
+      poll();
+    } else if (own?.state === "ready") {
+      if (installAfterFetch) {
+        startInstall(release.version);
+      } else {
+        setInstall("ready");
+        armAuto();
+      }
+    } else if (own?.state === "failed" && own.stage === "pc") {
+      installAfterFetch = false;
+      setInstall("pconly");
+    } else if (own?.state === "failed" || own?.state === "installed") {
+      // "installed" while this Home still runs the old version means the new one did not take.
+      if (install === "downloading" || install === "installing") {
+        countFailure(release.version);
+      }
+      installAfterFetch = false;
+      setInstall("failed");
+      // A failed download is tried again once per real check, a few times per version; a failed install is not.
+      const final = own.state === "installed" || FINAL_STAGES.includes(own.stage);
+      if (freshCheck && !final && failuresFor(release.version) < MAX_AUTO_FETCHES) {
+        startFetch(release);
+      }
+    } else if (failuresFor(release.version) < MAX_AUTO_FETCHES && !fetchTimer) {
+      setInstall("none");
+      fetchTimer = window.setTimeout(() => {
+        fetchTimer = 0;
+        startFetch(release);
+      }, FETCH_DELAY_MS);
+    } else if (failuresFor(release.version) >= MAX_AUTO_FETCHES) {
+      setInstall("failed");
+    }
   };
   // After a check from Settings, an update shows its own notice; otherwise confirm the version is current.
-  const settledCheck = (): LauncherUpdateCheck => (snapshot().latestVersion ? "idle" : "current");
+  const settledCheck = (): LauncherUpdateCheck => (latestVersion() ? "idle" : "current");
   const run = async (intervalMs: number, fromSettings: boolean) => {
     const now = Date.now();
     if (disposed || request || !isVersion(installedVersion)) {
@@ -187,20 +394,26 @@ export const createLauncherUpdates = (installedVersion: string): LauncherUpdates
         // Checked moments ago. Report that result instead of asking GitHub again.
         publish(settledCheck());
       }
+      await sync();
       return;
     }
     if (fromSettings) {
       publish("checking");
     }
     attemptedAt = now;
-    saveStored(CACHE_KEY, { latest, notes, attemptedAt });
+    saveStored(CACHE_KEY, { latest: latest?.version ?? null, sha256: latest?.sha256 ?? "", attemptedAt });
     try {
       request = createReleaseRequest();
-      const found = await findLatestLauncher(request);
+      const found = await request.read();
       if (!disposed) {
-        latest = found?.version ?? null;
-        notes = releaseNotes(found?.body);
-        saveStored(CACHE_KEY, { latest, notes, attemptedAt });
+        if (found?.version !== latest?.version) {
+          // A press for one version never installs another without a new press.
+          clearTimers();
+          install = "none";
+          installAfterFetch = false;
+        }
+        latest = found;
+        saveStored(CACHE_KEY, { latest: latest?.version ?? null, sha256: latest?.sha256 ?? "", attemptedAt });
         publish(manual === "checking" ? settledCheck() : manual);
       }
     } catch {
@@ -211,19 +424,45 @@ export const createLauncherUpdates = (installedVersion: string): LauncherUpdates
     } finally {
       request = undefined;
     }
+    await sync(true);
   };
   return {
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
     acknowledge() {
-      const { latestVersion, unread } = store.getSnapshot();
-      if (latestVersion && unread) {
-        acknowledged = { installedVersion, latestVersion };
+      const { latestVersion: version, unread } = store.getSnapshot();
+      if (version && unread) {
+        acknowledged = { installedVersion, latestVersion: version };
         saveStored(ACKNOWLEDGEMENT_KEY, acknowledged);
         store.set(snapshot());
       }
     },
     check: () => run(CHECK_INTERVAL_MS, false),
+    confirmStarted() {
+      if (!installer || !isVersion(installedVersion)) {
+        return;
+      }
+      const attempt = (index: number) => {
+        confirmTimer = window.setTimeout(() => {
+          confirmTimer = 0;
+          if (disposed) {
+            return;
+          }
+          const retry = () => {
+            if (index + 1 < CONFIRM_DELAYS_MS.length) {
+              attempt(index + 1);
+            }
+          };
+          try {
+            installer.confirm(installedVersion).catch(retry);
+          } catch {
+            retry();
+          }
+        }, CONFIRM_DELAYS_MS[index]);
+      };
+      window.clearTimeout(confirmTimer);
+      attempt(0);
+    },
     checkNow() {
       if (request) {
         // A background check is already running. Show its result when it finishes.
@@ -232,8 +471,27 @@ export const createLauncherUpdates = (installedVersion: string): LauncherUpdates
       }
       void run(MANUAL_INTERVAL_MS, true);
     },
+    install() {
+      const release = latest;
+      if (!release || !latestVersion() || !installer) {
+        return;
+      }
+      if (install === "ready") {
+        startInstall(release.version);
+      } else if (install === "none" || install === "failed") {
+        // A press always tries again, also after the automatic attempts ran out.
+        window.clearTimeout(fetchTimer);
+        fetchTimer = 0;
+        installAfterFetch = true;
+        startFetch(release);
+      }
+    },
     dispose() {
       disposed = true;
+      clearTimers();
+      // The start confirmation outlives a version change (a newer release found by the first check): only
+      // disposing this Home stops it.
+      window.clearTimeout(confirmTimer);
       request?.abort();
     },
   };

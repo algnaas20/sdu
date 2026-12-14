@@ -1,13 +1,12 @@
 import type { RefObject } from "preact";
 import { useLayoutEffect, useState } from "preact/hooks";
 
+import { FocusOutline } from "../../../shared/components/FocusOutline/FocusOutline";
 import { useStore } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
 
 import styles from "./SettingsFocusIndicator.module.css";
-
-const FOCUS_SIZE_TOLERANCE_PX = 1;
 
 interface FocusPlate {
   key: string | undefined;
@@ -22,11 +21,6 @@ interface FocusPlate {
   };
   visible: boolean;
 }
-
-// Equal grid tracks can differ by a fraction of a CSS pixel after layout rounding.
-const sameControlSize = (first: FocusPlate["style"], second: FocusPlate["style"]) =>
-  Math.abs(parseFloat(first.width) - parseFloat(second.width)) < FOCUS_SIZE_TOLERANCE_PX &&
-  Math.abs(parseFloat(first.height) - parseFloat(second.height)) < FOCUS_SIZE_TOLERANCE_PX;
 
 export const SettingsFocusIndicator = ({
   container,
@@ -80,15 +74,18 @@ export const SettingsFocusIndicator = ({
       }
       const rect = target.getBoundingClientRect();
       const parent = host.getBoundingClientRect();
+      // The plate lives inside the host and scales with it. While the panel is still growing out of the gear,
+      // screen boxes are scaled too: divide that scale out so the plate fits from the first frame.
+      const scale = host.offsetWidth && parent.width ? parent.width / host.offsetWidth : 1;
       const style = {
         transform:
           "translate3d(" +
-          (rect.left - parent.left + host.scrollLeft - host.clientLeft) +
+          ((rect.left - parent.left) / scale + host.scrollLeft - host.clientLeft) +
           "px," +
-          (rect.top - parent.top + host.scrollTop - host.clientTop) +
+          ((rect.top - parent.top) / scale + host.scrollTop - host.clientTop) +
           "px,0)",
-        width: rect.width + "px",
-        height: rect.height + "px",
+        width: rect.width / scale + "px",
+        height: rect.height / scale + "px",
         borderRadius: getComputedStyle(target).borderRadius,
       };
       const visible = Boolean(rect.width && rect.height && target.dataset.settingsFocusOwner !== "control");
@@ -106,13 +103,7 @@ export const SettingsFocusIndicator = ({
         ) {
           return previous;
         }
-        const motion =
-          sidebar ||
-          (allowMotion &&
-            previous.visible &&
-            previous.key !== key &&
-            previous.scope === scope &&
-            sameControlSize(previous.style, style));
+        const motion = sidebar || (allowMotion && previous.visible && previous.key !== key && previous.scope === scope);
         return { key, scope, selected, style, visible, motion };
       });
     };
@@ -136,7 +127,9 @@ export const SettingsFocusIndicator = ({
     if (!resize) {
       window.addEventListener("resize", reflow);
     }
+    host.addEventListener("animationend", reflow, true);
     // Focus stores can update before their sibling components have committed the new layout.
+    measure(true);
     schedule(true);
     return () => {
       if (frame !== undefined) {
@@ -144,6 +137,7 @@ export const SettingsFocusIndicator = ({
       }
       resize?.disconnect();
       mutations.disconnect();
+      host.removeEventListener("animationend", reflow, true);
       if (!resize) {
         window.removeEventListener("resize", reflow);
       }
@@ -158,6 +152,13 @@ export const SettingsFocusIndicator = ({
       data-selected={plate.selected ? "true" : undefined}
       data-motion={sidebar || plate.motion ? "true" : "false"}
       style={plate.style}
-    />
+    >
+      <FocusOutline
+        width={parseFloat(plate.style.width)}
+        height={parseFloat(plate.style.height)}
+        radius={parseFloat(plate.style.borderRadius)}
+        motion={sidebar || plate.motion}
+      />
+    </div>
   );
 };

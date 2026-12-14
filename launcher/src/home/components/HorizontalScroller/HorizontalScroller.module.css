@@ -14,7 +14,7 @@
     grid-auto-flow: column;
     grid-auto-columns: max-content;
     justify-content: start;
-    transition: transform var(--motion-duration-scroll) ease-out;
+    transition: transform var(--motion-duration-scroll) var(--motion-easing-sadu, ease-out);
     will-change: transform;
   }
 }

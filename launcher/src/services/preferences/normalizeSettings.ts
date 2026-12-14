@@ -1,6 +1,6 @@
 import { normalizeColour } from "../../backgrounds/colours";
 import { normalizeGradient } from "../../backgrounds/gradients";
-import type { SettingsDefaults, SettingsPreferences, WeatherLocation } from "../../contracts/preferences";
+import type { SaduTeam, SettingsDefaults, SettingsPreferences, WeatherLocation } from "../../contracts/preferences";
 import { HOME_LAYOUT_IDS } from "../../shared/homeLayout";
 
 const record = (value: unknown): Record<string, unknown> =>
@@ -23,7 +23,7 @@ const dictionary = <T extends string | boolean>(value: unknown, kind: "string" |
     {},
   );
 
-const location = (value: unknown): WeatherLocation | null => {
+export const normalizeWeatherLocation = (value: unknown): WeatherLocation | null => {
   const item = record(value);
   if (
     typeof item.name !== "string" ||
@@ -45,6 +45,22 @@ const location = (value: unknown): WeatherLocation | null => {
     ...(typeof item.country_code === "string" ? { country_code: item.country_code } : {}),
     ...(typeof item.timezone === "string" && item.timezone ? { timezone: item.timezone } : {}),
   };
+};
+
+const team = (value: unknown): SaduTeam | null => {
+  const item = record(value);
+  return typeof item.id === "number" &&
+    Number.isInteger(item.id) &&
+    item.id > 0 &&
+    typeof item.ar === "string" &&
+    typeof item.en === "string"
+    ? { id: item.id, ar: item.ar.slice(0, 60), en: item.en.slice(0, 60) }
+    : null;
+};
+// Exactly two slots; a damaged slot falls back to its default team.
+export const normalizeSaduTeams = (value: unknown, fallback: readonly SaduTeam[]): SaduTeam[] => {
+  const list = Array.isArray(value) ? value : [];
+  return fallback.map((slot, index) => team(list[index]) ?? { ...slot });
 };
 
 // Validate current-schema values before publishing a snapshot or writing storage.
@@ -85,7 +101,7 @@ export const normalizeSettings = (
     showNetwork: boolean(data.showNetwork, defaults.showNetwork),
     tempUnit: data.tempUnit === "C" || data.tempUnit === "F" ? data.tempUnit : defaults.tempUnit || locale.tempUnit(),
     timeZone: choice(data.timeZone, ["tv", "weather"] as const, defaults.timeZone),
-    weatherLocation: location(data.weatherLocation),
+    weatherLocation: normalizeWeatherLocation(data.weatherLocation),
     weatherShowLocation: boolean(data.weatherShowLocation, defaults.weatherShowLocation),
     dateFormat: choice(
       data.dateFormat,
@@ -110,5 +126,18 @@ export const normalizeSettings = (
     hideDisconnectedHdmi: boolean(data.hideDisconnectedHdmi, defaults.hideDisconnectedHdmi),
     hdmiKeepVisible: dictionary<boolean>(data.hdmiKeepVisible, "boolean"),
     inputNames: dictionary<string>(data.inputNames, "string"),
+    saduIdleEnabled: boolean(data.saduIdleEnabled, defaults.saduIdleEnabled),
+    saduIdleMinutes:
+      typeof data.saduIdleMinutes === "number" && [1, 2, 5, 10].includes(data.saduIdleMinutes)
+        ? data.saduIdleMinutes
+        : defaults.saduIdleMinutes,
+    saduAppProfilesEnabled: boolean(data.saduAppProfilesEnabled, defaults.saduAppProfilesEnabled),
+    saduDockCustomized: boolean(data.saduDockCustomized, false),
+    saduSourcePins: dictionary<boolean>(data.saduSourcePins, "boolean"),
+    saduCity: normalizeWeatherLocation(data.saduCity),
+    saduShowMatches: boolean(data.saduShowMatches, defaults.saduShowMatches),
+    saduShowPrayer: boolean(data.saduShowPrayer, defaults.saduShowPrayer),
+    saduUpdateMode: choice(data.saduUpdateMode, ["manual", "auto"], defaults.saduUpdateMode),
+    saduTeams: normalizeSaduTeams(data.saduTeams, defaults.saduTeams),
   };
 };

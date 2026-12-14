@@ -9,12 +9,13 @@ import type { SettingsInventorySnapshot } from "../types";
 
 import { useSettingsEnvironment } from "./useSettingsEnvironment";
 
-interface Layout extends SettingsInventorySnapshot {
+export interface SettingsNavigationLayout extends SettingsInventorySnapshot {
   animated: boolean;
   continueEnabled: boolean;
   dateEnabled: boolean;
   hdmiExceptionsEnabled: boolean;
   locationLabel?: string;
+  matchesEnabled?: boolean;
   timeEnabled: boolean;
   weatherEnabled: boolean;
 }
@@ -36,7 +37,8 @@ export const useSettingsNavigation = (
     timeEnabled,
     dateEnabled,
     hdmiExceptionsEnabled,
-  }: Layout,
+    matchesEnabled,
+  }: SettingsNavigationLayout,
 ) => {
   const { language } = useTranslation();
   const { navigation, bridge, services, settings, root, drawer, categoryMenu, categoryContent, categoryScroll, panes } =
@@ -85,6 +87,7 @@ export const useSettingsNavigation = (
     timeEnabled,
     dateEnabled,
     hdmiExceptionsEnabled,
+    matchesEnabled,
     language,
     navigation,
     settings,

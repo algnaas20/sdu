@@ -1,0 +1,36 @@
+.surface {
+  position: absolute;
+  box-sizing: border-box;
+  pointer-events: none;
+  transform-origin: 0 0;
+  will-change: transform;
+  backdrop-filter: var(--expansion-filter, none);
+
+  /* While it scales, the surface drops its gradient: on the TV a scaled layer with a gradient is re-rastered
+     at every step (about 85 ms per frame when the Settings panel widens). The gradient returns at rest. */
+  [data-expansion="moving"] > & {
+    backdrop-filter: none;
+    background-image: none !important;
+    box-shadow: none !important;
+  }
+  [data-motion-kind="panel"] > & {
+    backdrop-filter: none;
+    box-shadow: inset 0 1px #ecd9c822 !important;
+  }
+}
+.contentClip,
+.content {
+  position: relative;
+  z-index: 1;
+  display: inherit;
+  flex-direction: inherit;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  transform-origin: 0 0;
+}
+.contentClip {
+  [data-expansion="moving"] > & {
+    overflow: hidden;
+  }
+}

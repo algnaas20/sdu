@@ -1,76 +1,73 @@
-import { APP_CARD_SIZE_OPTIONS } from "../../shared/apps/appCardSizes";
-import { getHomeLayout, HOME_LAYOUT_OPTIONS } from "../../shared/homeLayout";
 import { useTranslation } from "../../shared/i18n/useTranslation";
 import { ChoiceGroup } from "../components/ChoiceGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
 import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
 import type { SettingsSectionProps } from "../types";
 
-const APPEARANCE_OPTIONS = [
-  { value: "classic", labelKey: "appearance.classic" },
-  { value: "glass", labelKey: "appearance.glass" },
-  { value: "pop", labelKey: "appearance.pop" },
-  { value: "frost", labelKey: "appearance.frost" },
-  { value: "gloss", labelKey: "appearance.gloss" },
-  { value: "amethyst", labelKey: "appearance.amethyst" },
-  { value: "mint", labelKey: "appearance.mint" },
-  { value: "halo", labelKey: "appearance.halo" },
+import { SaduCityField } from "./home/SaduCityField";
+import { SaduTeamField } from "./home/SaduTeamField";
+
+const HOURS = [
+  { value: "12", labelKey: "sadu.clock12" },
+  { value: "24", labelKey: "sadu.clock24" },
 ] as const;
 
-const HOME_APP_LAYOUT_OPTIONS = [
-  { value: "grid", labelKey: "appearance.grid" },
-  { value: "scroll", labelKey: "appearance.scroll" },
-] as const;
-
-export const AppearanceSettings = ({ settings, actions }: SettingsSectionProps) => {
+export const AppearanceSettings = ({ settings, actions, active }: SettingsSectionProps & { active: boolean }) => {
   const { t } = useTranslation();
-  const appArrangement = getHomeLayout(settings.homeLayout).appArrangement;
   return (
     <>
-      <SettingsField title={t("appearance.launcherLayout")}>
-        <ChoiceGroup
-          id="home-layout"
-          label={t("appearance.launcherLayout")}
-          value={settings.homeLayout}
-          options={HOME_LAYOUT_OPTIONS}
-          onSelect={actions.setHomeLayout}
-        />
-      </SettingsField>
-      <SettingsField title={t("appearance.title")} topAligned>
-        <ChoiceGroup
-          id="settings-appearance"
-          label={t("appearance.title")}
-          value={settings.theme}
-          options={APPEARANCE_OPTIONS}
-          onSelect={actions.setTheme}
-        />
-      </SettingsField>
-      <SettingsField title={t("appearance.size")}>
-        <ChoiceGroup
-          id="home-card-columns"
-          label={t("appearance.size")}
-          value={String(settings.homeCardColumns)}
-          options={APP_CARD_SIZE_OPTIONS}
-          onSelect={(value) => actions.setHomeCardColumns(Number(value))}
-        />
-      </SettingsField>
-      <SettingsField title={t("appearance.homeLayout")} hidden={appArrangement !== "preference"}>
-        <ChoiceGroup
-          id="home-app-layout"
-          label={t("appearance.homeLayout")}
-          value={settings.homeAppLayout}
-          options={HOME_APP_LAYOUT_OPTIONS}
-          onSelect={actions.setHomeAppLayout}
-        />
-      </SettingsField>
-      <SettingsField title={t("appearance.performanceMode")} description={t("appearance.performanceHint")}>
+      <SettingsField title={t("sadu.homeTime")}>
         <SettingsToggle
-          focusKey="performance-mode"
-          label={t("appearance.performanceMode")}
-          checked={settings.performanceMode}
-          onChange={actions.setPerformanceMode}
+          focusKey="home-time"
+          label={t("sadu.homeTime")}
+          checked={settings.showTime}
+          onChange={actions.setTimeVisible}
         />
       </SettingsField>
+      <SettingsField title={t("sadu.clockHours")} hidden={!settings.showTime}>
+        <ChoiceGroup
+          id="sadu-clock-hours"
+          label={t("sadu.clockHours")}
+          value={settings.timeFormat}
+          options={HOURS}
+          onSelect={(format) => actions.setTimeFormat(format)}
+        />
+      </SettingsField>
+      <SettingsField title={t("sadu.homeDates")}>
+        <SettingsToggle
+          focusKey="home-dates"
+          label={t("sadu.homeDates")}
+          checked={settings.showDate}
+          onChange={actions.setDateVisible}
+        />
+      </SettingsField>
+      <SettingsField title={t("sadu.homeWeather")}>
+        <SettingsToggle
+          focusKey="home-weather"
+          label={t("sadu.homeWeather")}
+          checked={settings.showWeather}
+          onChange={actions.setWeatherVisible}
+        />
+      </SettingsField>
+      <SettingsField title={t("sadu.homePrayer")}>
+        <SettingsToggle
+          focusKey="home-prayer"
+          label={t("sadu.homePrayer")}
+          checked={settings.saduShowPrayer}
+          onChange={actions.setSaduShowPrayer}
+        />
+      </SettingsField>
+      <SaduCityField settings={settings} actions={actions} active={active} />
+      <SettingsField title={t("sadu.homeMatches")}>
+        <SettingsToggle
+          focusKey="home-matches"
+          label={t("sadu.homeMatches")}
+          checked={settings.saduShowMatches}
+          onChange={actions.setSaduShowMatches}
+        />
+      </SettingsField>
+      <SaduTeamField slot={0} settings={settings} actions={actions} active={active} />
+      <SaduTeamField slot={1} settings={settings} actions={actions} active={active} />
     </>
   );
 };

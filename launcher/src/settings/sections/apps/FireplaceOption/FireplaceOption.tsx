@@ -5,7 +5,17 @@ import { SettingsControl } from "../../../components/SettingsControl/SettingsCon
 
 import styles from "./FireplaceOption.module.css";
 
-export const FireplaceOption = ({ id, selected, onSelect }: { id: string; selected: boolean; onSelect(): void }) => {
+export const FireplaceOption = ({
+  id,
+  selected,
+  onSelect,
+  disabled = false,
+}: {
+  id: string;
+  selected: boolean;
+  onSelect(): void;
+  disabled?: boolean;
+}) => {
   const { t } = useTranslation();
   return (
     <AppCard
@@ -19,7 +29,12 @@ export const FireplaceOption = ({ id, selected, onSelect }: { id: string; select
           data-settings-card="favourite"
           focusKey={"app:" + id}
           aria-label={t("common.fireplace")}
-          onClick={onSelect}
+          aria-disabled={disabled}
+          onClick={() => {
+            if (!disabled) {
+              onSelect();
+            }
+          }}
         >
           {children}
         </SettingsControl>

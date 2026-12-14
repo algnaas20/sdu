@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0</TargetFramework>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblyName>SaduMotionIdle</AssemblyName>
+    <RollForward>LatestMinor</RollForward>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="SaduMotionIdle.cs" />
+    <Compile Include="SaduAppProfiles.cs" />
+    <Compile Include="SaduNativePicture.cs" />
+  </ItemGroup>
+</Project>

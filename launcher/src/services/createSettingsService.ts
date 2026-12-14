@@ -18,6 +18,10 @@ export interface SettingsServiceOptions {
   storageKey: string;
 }
 
+// The Sadu fields hold small nested values (team objects, a city): compare them by content so an update that
+// changes nothing keeps the same snapshot and does not re-render Home.
+const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+
 const snapshot = (values: SettingsPreferences, previous?: SettingsSnapshot): SettingsSnapshot => {
   const next = Object.freeze({
     ...values,
@@ -46,6 +50,18 @@ const snapshot = (values: SettingsPreferences, previous?: SettingsSnapshot): Set
       previous && equalRecord(previous.weatherLocation || {}, values.weatherLocation || {})
         ? previous.weatherLocation
         : values.weatherLocation && Object.freeze({ ...values.weatherLocation }),
+    saduCity:
+      previous && sameValue(previous.saduCity, values.saduCity)
+        ? previous.saduCity
+        : values.saduCity && Object.freeze({ ...values.saduCity }),
+    saduSourcePins:
+      previous && sameValue(previous.saduSourcePins, values.saduSourcePins)
+        ? previous.saduSourcePins
+        : Object.freeze({ ...values.saduSourcePins }),
+    saduTeams:
+      previous && sameValue(previous.saduTeams, values.saduTeams)
+        ? previous.saduTeams
+        : Object.freeze(values.saduTeams.map((team) => Object.freeze({ ...team }))),
   });
   return previous && equalRecord(previous, next) ? previous : next;
 };

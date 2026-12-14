@@ -1,4 +1,5 @@
 .backdrop {
+  animation: menuBackdropReveal var(--motion-duration-backdrop) var(--motion-easing-sadu);
   position: fixed;
   top: 0;
   right: 0;
@@ -27,6 +28,7 @@
   background: var(--menu-surface);
   box-shadow: var(--menu-shadow);
   opacity: 1;
+  animation: menuReveal var(--motion-duration-menu) var(--motion-easing-sadu);
   transform: translate3d(0, 0, 0);
   transition:
     opacity var(--motion-duration-menu) ease-out,
@@ -100,4 +102,69 @@
   min-width: 0;
   flex: 1;
   white-space: nowrap;
+}
+
+.option[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
+@keyframes menuReveal {
+  from {
+    opacity: 0.86;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes menuBackdropReveal {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* Sadu: the long-press menu wears the same warm glass as the dashboard cards and settings: a flat dark
+   surface (no large blur shadow, which the TV paints slowly), a thin woven band on top, gold focus. */
+[data-sadu="true"] .menu {
+  padding-top: 20px;
+  color: var(--sadu-cream);
+  border-color: var(--sadu-glass-border);
+  background: #1d1411f5;
+  box-shadow: var(--sadu-glass-highlight);
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 22px;
+    right: 22px;
+    height: 6px;
+    border-radius: 0 0 3px 3px;
+    background: var(--sadu-band-thin);
+  }
+}
+
+[data-sadu="true"] .focus {
+  top: 20px;
+  border-color: var(--sadu-focus);
+  background: #7a3d2c8c;
+}
+
+[data-sadu="true"] .option {
+  color: var(--sadu-muted);
+
+  &[aria-selected="true"] {
+    color: var(--sadu-cream);
+  }
+
+  > .icon {
+    color: var(--sadu-gold);
+  }
+}
+
+[data-sadu="true"] .backdrop {
+  background: #0b0710a6;
 }

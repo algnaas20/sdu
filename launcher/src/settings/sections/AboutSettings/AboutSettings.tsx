@@ -1,31 +1,54 @@
 import { useEffect } from "preact/hooks";
 
-import type { LauncherUpdateCheck } from "../../../contracts/updates";
+import type { LauncherUpdateCheck, LauncherUpdateInstall } from "../../../contracts/updates";
 import { useStore } from "../../../shared/hooks/useStore";
 import type { MessageKey } from "../../../shared/i18n/catalogues";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { SDU_REPOSITORY } from "../../../shared/sduVersion";
+import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { ChoiceOption } from "../../components/ChoiceOption/ChoiceOption";
 import { ControlGroup } from "../../components/ControlGroup/ControlGroup";
 import { SettingsField } from "../../components/SettingsField/SettingsField";
 import { SettingsHint } from "../../components/SettingsHint/SettingsHint";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
+import { LanguageSettings } from "../LanguageSettings";
 
 import styles from "./AboutSettings.module.css";
 
-const updateCommand = "aerotizen update launcher";
-const projectUrl = "github.com/helalaou/AeroTizen";
+const projectUrl = "github.com/" + SDU_REPOSITORY;
+
+const MODES = [
+  { value: "manual", labelKey: "sadu.updateModeManual" },
+  { value: "auto", labelKey: "sadu.updateModeAuto" },
+] as const;
+
 const CHECK_MESSAGES: Readonly<Record<LauncherUpdateCheck, MessageKey | null>> = {
   idle: null,
   checking: "settings.about.checking",
   current: "settings.about.upToDate",
   failed: "settings.about.checkFailed",
 };
+const INSTALL_MESSAGES: Readonly<Record<LauncherUpdateInstall, MessageKey | null>> = {
+  none: null,
+  ready: null,
+  unavailable: "sadu.updateUnavailable",
+  downloading: "sadu.updateDownloading",
+  installing: "sadu.updateInstalling",
+  failed: "sadu.updateFailed",
+  pconly: "sadu.updateNeedsPcHint",
+};
 
+// SDU version, its repository and one update button: «البحث عن تحديثات», or «تحديث إلى X» once a newer release
+// is known (it downloads if needed, then installs on the TV), and the choice of manual or automatic installs. Opening this page marks the update as
+// read, which clears the gear dot on Home; the Home label stays until the update is installed.
 export const AboutSettings = ({ active }: { active: boolean }) => {
-  const { updates, drawer } = useSettingsEnvironment();
+  const { updates, drawer, settings } = useSettingsEnvironment();
+  const { language, saduUpdateMode } = useStore(settings);
   const { t } = useTranslation();
-  const { check, installedVersion, latestVersion, releaseNotes, unread } = useStore(updates);
-  const checkMessage = CHECK_MESSAGES[check];
+  const { check, install, installedVersion, latestVersion, unread } = useStore(updates);
+  const installable = Boolean(latestVersion) && install !== "unavailable" && install !== "pconly";
+  const busy = check === "checking" || install === "downloading" || install === "installing";
+  const message = latestVersion ? INSTALL_MESSAGES[install] : CHECK_MESSAGES[check];
   const state = useStore(drawer);
   useEffect(() => {
     // Reopening Settings can collapse the drawer before this effect runs.
@@ -35,65 +58,62 @@ export const AboutSettings = ({ active }: { active: boolean }) => {
   }, [active, drawer, state, unread, updates]);
   return (
     <>
+      <LanguageSettings language={language} />
       <SettingsField
-        title={t("settings.about.installedVersion", { version: installedVersion })}
-        detailsHidden={!checkMessage}
+        title={t("sadu.aboutVersion") + " " + installedVersion}
+        detailsHidden={!message}
         details={
-          <SettingsHint class={styles.checkStatus} role="status" data-update-check={check} hidden={!checkMessage}>
-            {checkMessage && t(checkMessage)}
+          <SettingsHint class={styles.checkStatus} role="status" data-update-install={install} hidden={!message}>
+            {message && t(message, { version: latestVersion ?? "" })}
           </SettingsHint>
         }
       >
         <ControlGroup id="about-update-actions">
           <ChoiceOption
-            id="about:check-updates"
+            id="about:update"
             fill
             inline
-            busy={check === "checking"}
-            disabled={check === "checking"}
-            onSelect={updates.checkNow}
+            busy={busy}
+            disabled={busy}
+            onSelect={installable ? updates.install : updates.checkNow}
           >
-            {t("settings.about.checkForUpdates")}
+            {installable
+              ? t("sadu.updateInstall", { version: latestVersion ?? "" })
+              : t("settings.about.checkForUpdates")}
           </ChoiceOption>
         </ControlGroup>
       </SettingsField>
-      {latestVersion && (
-        <div class={styles.update} data-launcher-update>
-          <h4 class={styles.updateTitle}>{t("settings.about.updateVersion", { version: latestVersion })}</h4>
-          {releaseNotes.length > 0 && (
-            <div class={styles.releaseNotes} data-release-notes>
-              <h5 class={styles.notesTitle}>{t("settings.about.whatsNew")}</h5>
-              <ul class={styles.list}>
-                {releaseNotes.map((note, index) => (
-                  <li key={index} class={styles.listItem}>
-                    {note}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          <SettingsHint class={styles.command} data-update-command>
-            {t("settings.about.runOnComputer")}
-            <code>{updateCommand}</code>
-          </SettingsHint>
-        </div>
-      )}
+      <SettingsField title={t("sadu.updateMode")} description={t("sadu.updateModeHint")} topAligned>
+        <ChoiceGroup
+          id="update-mode"
+          label={t("sadu.updateMode")}
+          value={saduUpdateMode}
+          options={MODES}
+          onSelect={(mode) => settings.update({ saduUpdateMode: mode })}
+        />
+      </SettingsField>
       <div class={styles.info}>
-        <p class={styles.paragraph + " " + styles.lead}>{t("settings.about.tagline")}</p>
-        <p class={styles.paragraph}>{t("settings.about.summary")}</p>
+        <p class={styles.paragraph + " " + styles.lead}>{t("sadu.aboutLead")}</p>
         <dl class={styles.facts} data-about-facts>
-          <dt class={styles.term}>{t("settings.about.licenseLabel")}</dt>
-          <dd class={styles.definition}>{t("settings.about.licenseValue")}</dd>
-          <dt class={styles.term}>{t("settings.about.madeByLabel")}</dt>
-          <dd class={styles.definition}>{t("settings.about.madeByValue")}</dd>
-          <dt class={styles.term}>{t("settings.about.project")}</dt>
+          <dt class={styles.term}>{t("sadu.aboutVersion")}</dt>
+          <dd class={styles.definition}>
+            <bdi>{installedVersion}</bdi>
+          </dd>
+          {latestVersion && (
+            <>
+              <dt class={styles.term}>{t("settings.about.updateAvailable")}</dt>
+              <dd class={styles.definition} data-about-update>
+                <bdi>{latestVersion}</bdi>
+              </dd>
+            </>
+          )}
+          <dt class={styles.term}>{t("sadu.aboutBase")}</dt>
           <dd class={styles.definition}>
             <code>{projectUrl}</code>
           </dd>
-          <dt class={styles.term}>{t("settings.about.feedbackLabel")}</dt>
-          <dd class={styles.definition}>{t("settings.about.feedbackValue")}</dd>
+          <dt class={styles.term}>{t("settings.about.licenseLabel")}</dt>
+          <dd class={styles.definition}>{t("settings.about.licenseValue")}</dd>
         </dl>
-        <p class={styles.paragraph + " " + styles.community}>{t("settings.about.community")}</p>
       </div>
     </>
   );

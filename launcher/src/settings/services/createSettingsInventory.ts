@@ -1,5 +1,6 @@
 import type { InputOption } from "../../contracts/launcher";
 import type { LauncherRuntime } from "../../platform/tizen/launcherRuntime";
+import { hasRecognizedDevice } from "../../shared/inputs/inputSources";
 import { createStore } from "../../shared/state/createStore";
 import { snapshotList } from "../../shared/state/snapshotList";
 import type { SettingsInventory, SettingsInventorySnapshot } from "../types";
@@ -17,6 +18,7 @@ export const createSettingsInventory = (
         .map((source) => ({
           port: runtime.inputs.portName(source),
           placeholder: source.editName,
+          connected: source.connected === true || source.active === true || hasRecognizedDevice(source),
         })),
       previous?.inputs,
     );

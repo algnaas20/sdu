@@ -1,5 +1,3 @@
-import version from "../version.txt?raw";
-
 import { bindLauncherKeys } from "./app/bindLauncherKeys";
 import { createLauncherApp } from "./app/createLauncherApp";
 import { createLauncherInputScopes } from "./app/createLauncherInputScopes";
@@ -32,6 +30,7 @@ import { createSamsungContinueWatchingProvider } from "./platform/tizen/createSa
 import { createStremioContinueWatchingProvider } from "./platform/tizen/createStremioContinueWatchingProvider";
 import { createWeatherPlatform } from "./platform/tizen/createWeatherPlatform";
 import { defaultTemperatureUnit } from "./platform/tizen/defaultTemperatureUnit";
+import { createSaduUpdateInstaller } from "./platform/tizen/saduUpdate";
 import { createCinemetaArtworkLookup } from "./services/continueWatching/createCinemetaArtworkLookup";
 import { createAppsService } from "./services/createAppsService";
 import { createClockService } from "./services/createClockService";
@@ -44,6 +43,8 @@ import { createSettingsService } from "./services/createSettingsService";
 import { createWeatherService } from "./services/createWeatherService";
 import { mountSettings } from "./settings/index";
 import { appCatalog } from "./shared/apps/appCatalog";
+import { isMediaPlaying } from "./shared/mediaPlaying";
+import { SDU_VERSION } from "./shared/sduVersion";
 
 const createPlatform = <Platform>(create: () => Platform, override?: (platform: Platform) => Platform) => {
   const platform = create();
@@ -215,6 +216,8 @@ const backgrounds = mountBackgrounds(
   runtime,
   weather,
   hotData && hotData.backgrounds,
+  // Sadu supplies its own wallpaper; do not animate an invisible scene behind it.
+  true,
 );
 window.Backgrounds = backgrounds.bridge;
 const platform = { backgrounds: backgrounds.bridge, previewBackground: backgrounds.previewBackground };
@@ -242,6 +245,10 @@ const dispose = () => {
   backgrounds.dispose();
 };
 
+const updates = createLauncherUpdates(SDU_VERSION, createSaduUpdateInstaller(), {
+  auto: () => settings.getSnapshot().saduUpdateMode === "auto",
+  playing: () => isMediaPlaying(inputs.getSnapshot().playback),
+});
 let disposeApp: (() => void) | undefined;
 let unbindKeys: (() => void) | undefined;
 try {
@@ -253,7 +260,7 @@ try {
       home: (...args) => mountHome(...args, backgrounds.setCinemaBackdropVisible),
       settings: mountSettings,
     },
-    createLauncherUpdates(version.trim()),
+    updates,
     settings,
   );
   disposeApp = app.dispose;
@@ -264,6 +271,8 @@ try {
     settings: app.settings,
   });
   unbindKeys = bindLauncherKeys(document, runtime.config.KEY, inputScopes);
+  // Home is up: a running update install keeps these files (platform/tizen/saduUpdate.ts).
+  updates.confirmStarted();
   const stopBoot = hotData?.stopBoot ?? startLauncherBoot(window, runtime, window.AeroStartup);
   if (import.meta.hot && hotData) {
     if (hotData.backgrounds) {

@@ -1,10 +1,11 @@
 import type { JSX } from "preact";
 import { flushSync } from "preact/compat";
-import { useCallback, useLayoutEffect, useRef } from "preact/hooks";
+import { useCallback, useContext, useLayoutEffect, useRef } from "preact/hooks";
 
 import { useStoreSelector } from "../../../shared/hooks/useStore";
 import { focusControl } from "../../../shared/navigation/focusControl";
 import { useSettingsNavigationOwner } from "../../hooks/useSettingsNavigationOwner";
+import { SettingsLocked } from "../LockedSettings/context";
 
 import styles from "./SettingsControl.module.css";
 
@@ -15,6 +16,7 @@ interface Props extends Omit<JSX.HTMLAttributes<HTMLDivElement>, "class" | "ref"
 
 // Focus is rendered from state. Refs supply nodes for measurement and browser focus.
 export const SettingsControl = ({ focusKey, class: className = "", onClick, onFocusCapture, ...props }: Props) => {
+  const locked = useContext(SettingsLocked);
   const navigation = useSettingsNavigationOwner();
   const focused = useStoreSelector(navigation, (key) => key === focusKey);
   const ref = useRef<HTMLDivElement>(null);
@@ -34,13 +36,18 @@ export const SettingsControl = ({ focusKey, class: className = "", onClick, onFo
   return (
     <div
       {...props}
+      aria-disabled={locked || props["aria-disabled"]}
       ref={register}
       data-key={focusKey}
       data-focused={focused ? "true" : undefined}
       tabIndex={focused ? 0 : -1}
       onClick={(event) => {
-        select();
-        onClick?.(event);
+        flushSync(() => {
+          navigation.select(focusKey);
+          if (!locked) {
+            onClick?.(event);
+          }
+        });
       }}
       onFocusCapture={(event) => {
         select();

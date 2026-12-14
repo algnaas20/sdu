@@ -57,7 +57,9 @@ test("compiled launcher uses the production page, local scripts and the Preact l
     assert.ok(!scripts.includes(file), `${file} is replaced by the shared TypeScript entry`);
     assert.equal(existsSync(path.join(output, file)), false);
   }
-  for (const file of scripts) {
+  // $WEBAPIS/... is the Samsung platform library; the TV serves it, so it is not part of the package.
+  assert.ok(scripts.includes("$WEBAPIS/webapis/webapis.js"), "the Samsung platform library loads before the UI");
+  for (const file of scripts.filter((name) => !name.startsWith("$WEBAPIS/"))) {
     assert.ok(existsSync(path.join(output, file)), file);
     parse(read(output, file), { ecmaVersion: 2018, sourceType: "script" });
   }

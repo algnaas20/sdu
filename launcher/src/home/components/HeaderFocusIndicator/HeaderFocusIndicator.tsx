@@ -9,7 +9,7 @@ import styles from "./HeaderFocusIndicator.module.css";
 
 const GROUP_KEYS: Record<"tabs" | "shortcuts", readonly string[]> = {
   tabs: ["home-tab", "apps-tab"],
-  shortcuts: ["gear", "samsung-home-shortcut"],
+  shortcuts: ["gear", "sdu-update", "samsung-home-shortcut"],
 };
 
 interface PlateBox {

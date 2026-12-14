@@ -1,4 +1,5 @@
 .home {
+  position: relative;
   --home-content-padding: 8px;
   --home-side-padding: 64px;
   --home-bottom-fade: 80px;
@@ -95,9 +96,10 @@
 }
 
 .rows {
+  position: relative;
   padding: var(--home-content-padding) var(--home-side-padding) 0;
   will-change: transform;
-  transform: translate3d(0, var(--home-offset), 0);
+  transform: translate3d(0, 0, 0);
   transition: transform var(--motion-duration-viewport) cubic-bezier(0.2, 0.72, 0.25, 1);
 
   &[data-page="apps"],
@@ -183,4 +185,100 @@
     opacity: 1;
     transform: none;
   }
+}
+
+.home[data-sadu="true"] {
+  --fg: #f3e9d7;
+  --muted: #d9cbb5;
+  --focus: #f3e9d7;
+  --card: #38241eaf;
+  --header-tab-border: #f3e9d744;
+  --header-tab-surface: linear-gradient(155deg, #f4ecdc2b, #321b13a6);
+  --header-focus-surface: #a3301f90;
+  --home-card-radius: 26px;
+  --home-card-sheen: linear-gradient(145deg, #f4ecdc28, transparent 58%);
+  --input-card-radius: 23px;
+  --header-tab-radius: 20px;
+  --home-card-focus-shadow: 0 0 0 3px #f3e9d7, 0 18px 38px #10080580;
+}
+
+.home[data-sadu="true"] .page[data-page="home"] > [id="continue-section"] {
+  margin-top: 108px;
+}
+
+.home[data-performance="true"] {
+  --motion-duration-page: 0ms;
+  --motion-duration-viewport: 0ms;
+  --motion-duration-focus: 0ms;
+}
+
+.home[data-performance="true"] [role="dialog"] {
+  backdrop-filter: none;
+}
+
+.home[data-performance="true"] .mask,
+.home[data-performance="true"] .rows {
+  will-change: auto;
+}
+
+.home[data-sadu="true"][data-performance] {
+  --motion-duration-viewport: var(--motion-duration-sadu-navigation);
+  --motion-duration-focus: var(--motion-duration-sadu-focus);
+  --motion-duration-scroll: var(--motion-duration-sadu-focus);
+  --home-card-focus-transform: scale(1);
+  --home-card-focus-shadow: none;
+  --home-input-focus-transform: translateZ(0);
+  --home-input-focus-shadow: none;
+  --continue-card-rest-scale: 1;
+  --continue-card-focus-transform: translateZ(0);
+  --continue-card-focus-shadow: none;
+  --motion-duration-page: 0s;
+}
+.home[data-sadu="true"] .mask,
+.home[data-sadu="true"] .maskContent {
+  height: 100%;
+  mask-image: none;
+  transform: none;
+  transition: none;
+}
+.home[data-sadu="true"] .viewport {
+  mask-image: none;
+}
+.home[data-sadu="true"] .viewport::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 64px;
+  z-index: 15;
+  pointer-events: none;
+  background: linear-gradient(transparent, #030610d9);
+}
+.home[data-sadu="true"] .page {
+  animation: none;
+  height: auto;
+}
+/* Settings or a menu took the remote: fade the (already layered) rows so the glass panel reads alone.
+   Only opacity transitions here; the camera moves the rows with WAAPI. */
+.home[data-sadu="true"] .rows {
+  height: auto;
+  transition: opacity var(--motion-duration-sadu-panel) var(--motion-easing-sadu);
+}
+.home[data-sadu="true"] .viewport[data-dimmed="true"] .rows {
+  opacity: 0.04;
+}
+.home[data-sadu="true"] .backToTop {
+  position: relative;
+  left: auto;
+  bottom: auto;
+  transform: none;
+  margin: 22px auto;
+}
+.home[data-sadu="true"] .page > [data-home-section="inputs"] {
+  margin-top: 66px;
+}
+
+.home[data-sadu="true"] .backToTop[data-library="false"] {
+  visibility: hidden;
 }

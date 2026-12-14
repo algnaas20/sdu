@@ -1,0 +1,130 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Diagnostics;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
+using System.Threading;
+
+// Samples remain in RAM. No image, key code, network request or viewing log is stored.
+public static class SaduMotionIdle {
+ const string Root="/opt/usr/share/sadu-home/";
+ const string Idle="SaduIdle01.Idle";
+ [DllImport("libdisplay-capture-api.so.0",EntryPoint="_Z10ppicaptureP13RequestedDataPhS1_i",CallingConvention=CallingConvention.Cdecl)] static extern int Capture(IntPtr request,IntPtr luma,IntPtr chroma,int capacity);
+ [DllImport("libc.so.6",SetLastError=true)] static extern int open(string path,int flags);
+ [DllImport("libc.so.6")] static extern int read(int fd,byte[] data,int size);
+ [DllImport("libc.so.6")] static extern int close(int fd);
+ static readonly Stopwatch Clock=Stopwatch.StartNew();
+ static readonly Dictionary<string,int> Inputs=new();
+ static readonly byte[] EventBuffer=new byte[16*64]; // ARM32 struct input_event
+ static double activity=0,motion=0,lastReadable=0; static string captureState="";
+ static string idlePid="";
+ static bool IdleRunning(){try{return idlePid!="" && File.ReadAllText("/proc/"+idlePid+"/comm").Trim()==Idle;}catch{return false;}}
+ static string IdlePid(){var match=Regex.Match(Shell("app_launcher -S"),@"(?m)^\s*SaduIdle01\.Idle\s+\((\d+)\)");return match.Success?match.Groups[1].Value:"";}
+ static bool ConsumeWake(){bool requested=false;foreach(string path in Directory.GetFiles("/home/owner/apps_rw/SaduIdle01/data","wake-request",SearchOption.AllDirectories)){requested=true;File.Delete(path);}return requested;}
+ static string Shell(string command) {
+  using var p=new Process {StartInfo=new ProcessStartInfo("/bin/sh") {UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true}};
+  p.StartInfo.ArgumentList.Add("-c");p.StartInfo.ArgumentList.Add(command);p.Start();
+  string result=p.StandardOutput.ReadToEnd();p.StandardError.ReadToEnd();
+  if(!p.WaitForExit(5000)){p.Kill();throw new IOException("system command timeout");}return result;
+ }
+ static HashSet<string> Processes(){var names=new HashSet<string>();foreach(string dir in Directory.EnumerateDirectories("/proc")){if(char.IsDigit(Path.GetFileName(dir)[0])){try{names.Add(File.ReadAllText(dir+"/comm").Trim());}catch{}}}return names;}
+ static void ReadKeys(){foreach(int fd in Inputs.Values){int count;while((count=read(fd,EventBuffer,EventBuffer.Length))>0){for(int offset=0;offset+16<=count;offset+=16)if(BitConverter.ToUInt16(EventBuffer,offset+8)==1 && BitConverter.ToInt32(EventBuffer,offset+12)!=0)activity=Clock.Elapsed.TotalSeconds;}}}
+ static void OpenInputs(){foreach(string path in Directory.GetFiles("/dev/input","event*"))if(!Inputs.ContainsKey(path)){int fd=open(path,0x800);if(fd>=0)Inputs.Add(path,fd);}}
+ static bool Sample(IntPtr req,IntPtr y,IntPtr uv,out byte[] sample){
+  sample=null;Marshal.Copy(new byte[512],0,req,512);Marshal.WriteInt32(req,0,960);Marshal.WriteInt32(req,4,540);Marshal.WriteInt32(req,0x24,2);Marshal.WriteInt32(req,0x28,6);
+  int result=Capture(req,y,uv,960*540);captureState="result="+result;if(result!=0)return false;
+  int width=Marshal.ReadInt32(req,0),height=Marshal.ReadInt32(req,4);
+  if(width<64||height<36||width*height>960*540)return false;
+  IntPtr data=Marshal.ReadIntPtr(req,0x14);if(data==IntPtr.Zero)return false;
+  sample=new byte[64*36];int sum=0,min=255,max=0;
+  for(int row=0;row<36;row++)for(int col=0;col<64;col++) {byte value=Marshal.ReadByte(data,(row*height/36)*width+col*width/64);sample[row*64+col]=value;sum+=value;min=Math.Min(min,value);max=Math.Max(max,value);}
+  // Black / unreadable protected output must never be interpreted as paused video.
+  captureState+=" range="+min+":"+max+" mean="+(sum/sample.Length)+" size="+width+"x"+height;return max-min>=8 && sum/sample.Length>=8;
+ }
+ static bool Changed(byte[] before,byte[] after){int changed=0,total=0;for(int i=0;i<after.Length;i++){int delta=Math.Abs(after[i]-before[i]);total+=delta;if(delta>=8)changed++;}return changed>=8||total>=after.Length;}
+ static string Foreground(string windows){
+  foreach(string line in windows.Split('\n')) {var fields=Regex.Split(line.Trim(),@"\s+");
+   if(fields.Length<18||!Regex.IsMatch(fields[0],@"^\d+$")||fields[1].Length<3)continue;
+   if(!int.TryParse(fields[3],out int pid)||pid<=0)continue;
+   if(!Regex.IsMatch(line,@"\b1920\s+1080\b")||!Regex.IsMatch(line,@"\b(?:DV|CL)\b"))continue;
+   if(line.Contains("ScreenSaver")||line.Contains("SaduIdle")||line.Contains("directvideosink"))continue;
+   string apps=Shell("app_launcher -S");
+   var match=Regex.Match(apps,@"(?m)^\s*([^\s]+)\s+\("+pid+@"\)\s*$");
+   return match.Success?match.Groups[1].Value:"";
+  }return "";
+ }
+ public static int Main(){
+  IntPtr request=Marshal.AllocHGlobal(512),y=Marshal.AllocHGlobal(960*540),uv=Marshal.AllocHGlobal(960*540);
+  bool enabled=true,active=false,ownsVisual=false;int seconds=60,tick=0;string previous="";byte[] baseline=null;
+  var appProfiles=new SaduAppProfiles(Root.TrimEnd('/'),new SaduAppProfiles.NativeBackend());
+  try {
+   OpenInputs();idlePid=IdlePid();active=IdleRunning();
+   while(true){
+    ReadKeys();double now=Clock.Elapsed.TotalSeconds;
+    if(active && !IdleRunning()){
+     if(ConsumeWake() && Regex.IsMatch(previous,@"^[A-Za-z0-9_.-]+$"))Shell("app_launcher -s "+previous);
+     previous=idlePid="";motion=activity=now;baseline=null;active=false;
+    }
+    if(tick%8==0){
+     try {
+      bool profilesEnabled=File.Exists(Root+"app-profiles-enabled");
+      string profileApp="";
+      if(profilesEnabled&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible.Contains("Display State: On"))profileApp=Foreground(visible);}
+      string result=appProfiles.Observe(profileApp,profilesEnabled);
+      File.WriteAllText("/tmp/sadu-app-profile-status",result);
+     }catch{}
+    }
+    if(tick%20==0){
+     try{string config=File.ReadAllText(Root+"idle-config");bool nextEnabled=config.Contains("enabled=1");var duration=Regex.Match(config,@"seconds=(60|120|300|600)\b");int nextSeconds=duration.Success?int.Parse(duration.Groups[1].Value):60;
+      if(nextEnabled!=enabled||nextSeconds!=seconds){motion=activity=now;baseline=null;}enabled=nextEnabled;seconds=nextSeconds;
+     }catch{}
+     var running=Processes();
+     if(running.Contains("hbbtv_app") && Shell("vconftool get db/menu/system/data-service").Contains("value = 19 "))Shell("app_launcher -k org.tizen.hbbtv >/dev/null 2>&1");
+     if(active){if(!enabled)Shell("app_launcher -k "+Idle);}
+     else if(!enabled){motion=activity=now;baseline=null;}
+     else {
+      bool native=running.Contains("DN_ver-launcher")||running.Contains("DN_spotlight-ss");
+      byte[] frame=null;
+      bool readable=!native && Sample(request,y,uv,out frame);
+      File.WriteAllText("/tmp/sadu-motion-status", captureState+" readable="+readable+" motionAge="+(int)(now-motion)+" inputAge="+(int)(now-activity)+" seconds="+seconds);
+      if(readable){
+       lastReadable=now;
+       if(!ownsVisual){Shell("vconftool set -t int db/menu/system/auto_protection_time 0 -f >/dev/null 2>&1");File.WriteAllText("/tmp/sadu-motion-ready","ready");ownsVisual=true;}
+       if(baseline==null||Changed(baseline,frame)){baseline=frame;motion=now;}
+      }else if(!native){
+       baseline=null;motion=now;
+       if(now-lastReadable>=20){
+        string visible=Foreground(Shell("enlightenment_info -topvwins"));
+        if(visible=="DclHome001.Home"){
+         // Our deliberately black local idle card is valid, not a capture failure.
+         if(!ownsVisual){Shell("vconftool set -t int db/menu/system/auto_protection_time 0 -f >/dev/null 2>&1");File.WriteAllText("/tmp/sadu-motion-ready","ready");ownsVisual=true;}
+        }else if(ownsVisual){File.Delete("/tmp/sadu-motion-ready");Shell("vconftool set -t int db/menu/system/auto_protection_time 1 -f >/dev/null 2>&1");ownsVisual=false;}
+       }
+      }
+      if(native || (readable && now-Math.Max(motion,activity)>=seconds)){
+       string windows=Shell("enlightenment_info -topvwins");string app=Foreground(windows);
+       if(!windows.Contains("Display State: On")||app==""||app=="DclHome001.Home"){
+        if(app=="DclHome001.Home" && native){
+         Shell("app_launcher -k com.samsung.tv.glscreensaver-launcher >/dev/null 2>&1; app_launcher -k com.samsung.tv.spotlight-ss >/dev/null 2>&1; vconftool set -t int db/menu/system/auto_protection_time 0 -f >/dev/null 2>&1");
+         File.WriteAllText("/tmp/sadu-motion-ready","ready");ownsVisual=true;
+        }
+        motion=now;File.AppendAllText("/tmp/sadu-motion-status"," skipped="+app);
+       }
+       else {
+        if(native)Shell("app_launcher -k com.samsung.tv.glscreensaver-launcher >/dev/null 2>&1; app_launcher -k com.samsung.tv.spotlight-ss >/dev/null 2>&1");
+        ConsumeWake();previous=app;Shell("app_launcher -s "+Idle+" >/dev/null 2>&1");Thread.Sleep(500);
+        idlePid=IdlePid();active=IdleRunning();
+        if(active){Shell("vconftool set -t int db/menu/system/auto_protection_time 0 -f >/dev/null 2>&1");Console.WriteLine("idle");}
+        else{motion=now;previous="";File.Delete("/tmp/sadu-motion-ready");ownsVisual=false;Shell("vconftool set -t int db/menu/system/auto_protection_time 1 -f >/dev/null 2>&1");}
+       }
+      }
+     }
+    }
+    if(tick%120==0)OpenInputs();tick++;Thread.Sleep(250);
+   }
+  }catch(Exception error){Console.WriteLine(error.GetType().Name);return 1;}
+  finally{File.Delete("/tmp/sadu-motion-ready");foreach(int fd in Inputs.Values)close(fd);Marshal.FreeHGlobal(request);Marshal.FreeHGlobal(y);Marshal.FreeHGlobal(uv);Shell("vconftool set -t int db/menu/system/auto_protection_time "+(enabled?"1":"0")+" -f >/dev/null 2>&1");}
+ }
+}

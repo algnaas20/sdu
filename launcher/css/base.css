@@ -40,11 +40,16 @@ body.tv [data-home-content] {
 body.tv [data-home-header] {
   visibility: hidden;
 }
+/* Only opacity, which children do not inherit: an inherited property here (visibility, pointer-events) made
+   the TV restyle every Home element on the settings press (~35 ms). The open settings overlay already takes
+   the pointer; visibility only has to come back over native TV. */
 body.editing [data-home-header],
 body.editing [data-home-content] {
-  visibility: visible;
   opacity: 0.48;
-  pointer-events: none;
+}
+body.tv.editing [data-home-header],
+body.tv.editing [data-home-content] {
+  visibility: visible;
 }
 body {
   width: var(--launcher-width);

@@ -8,6 +8,16 @@
   --motion-duration-continue-focus: 0.17s;
   --motion-duration-scroll: 0.22s;
   --motion-duration-viewport: 0.32s;
+  --motion-duration-sadu-navigation: 0.52s;
+  --motion-easing-sadu-navigation: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --motion-duration-sadu-return: 0.68s;
+  --motion-duration-sadu-expansion: 0.56s;
+  --motion-duration-sadu-panel: 0.28s;
+  --motion-duration-sadu-grow: 0.46s;
+  --motion-easing-sadu-grow: cubic-bezier(0.2, 1.08, 0.32, 1);
+  --motion-duration-sadu-reveal: 0.14s;
+  --motion-duration-sadu-focus: 0.2s;
+  --motion-easing-sadu: cubic-bezier(0.215, 0.61, 0.355, 1);
   --motion-duration-page: 0.24s;
   --motion-duration-backdrop: 0.13s;
   --motion-duration-menu: 0.14s;
@@ -33,6 +43,13 @@
 
 @media (prefers-reduced-motion: reduce) {
   :root {
+    --motion-duration-sadu-navigation: 0s;
+    --motion-duration-sadu-return: 0s;
+    --motion-duration-sadu-focus: 0s;
+    --motion-duration-sadu-expansion: 0s;
+    --motion-duration-sadu-panel: 0s;
+    --motion-duration-sadu-grow: 0s;
+    --motion-duration-sadu-reveal: 0s;
     --motion-duration-feedback: 0s;
     --motion-duration-focus: 0s;
     --motion-duration-shape: 0s;

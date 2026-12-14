@@ -1,15 +1,29 @@
-import { getAppGridColumns } from "../../shared/apps/appCardSizes";
-import { getHomeLayout, usesHomeAppRail } from "../../shared/homeLayout";
+import type { AppCloseResult } from "../../contracts/apps";
+import { pauseSamsungHomeCleanup } from "../../platform/tizen/saduSystem";
+import { getHomeLayout } from "../../shared/homeLayout";
+import type { MessageKey } from "../../shared/i18n/catalogues";
 import { createInputScope } from "../../shared/input/createInputScope";
 import { focusControl } from "../../shared/navigation/focusControl";
 import { createStore } from "../../shared/state/createStore";
 import { ADD_APPS_KEY } from "../homeControls";
+import {
+  dockInputs,
+  inputKey,
+  inputOnHome,
+  LIBRARY_COLUMNS,
+  libraryApps,
+  pinnedApps,
+  SADU_HOME_LIMIT,
+  sourcePin,
+} from "../saduApps";
 import type { HomeEnvironment, HomeMenuChoice, HomeState, Page } from "../types";
 
 import { revealHorizontalItem } from "./horizontalScroll";
 
-const HEADER_KEYS = ["gear", "samsung-home-shortcut", "home-tab", "apps-tab"] as const;
-const CLOCK_FIRST_HEADER_KEYS = ["home-tab", "apps-tab", "gear", "samsung-home-shortcut"] as const;
+const HEADER_KEYS = ["gear", "samsung-home-shortcut"] as const;
+// The update label sits between the gear and the Samsung button and joins the row only while it can be pressed.
+const UPDATE_KEY = "sdu-update";
+const PRAYER_LEFT_SOURCES = new Set(["sadu-hilal", "sadu-nassr", "samsung-home-shortcut"]);
 // Reserve 16px for the focus outline beyond the 112px top and 80px bottom fades.
 const TOP_SCROLL_CLEARANCE = 128;
 const BOTTOM_SCROLL_CLEARANCE = 96;
@@ -23,6 +37,15 @@ const APP_MENU_CHOICES = {
   remove: { action: "remove", label: "home.removeFromHome" },
 } as const;
 
+const CLOSE_MESSAGES: Record<AppCloseResult, MessageKey> = {
+  active: "home.closeActive",
+  closed: "home.closeDone",
+  failed: "home.closeFailed",
+  notRunning: "home.closeNotRunning",
+  retained: "home.closeRetained",
+  unavailable: "home.closeUnavailable",
+};
+
 type Rows = readonly (readonly string[])[];
 
 const getSelectedKey = (rows: Rows, selected: string, started: boolean) => {
@@ -33,7 +56,7 @@ const getSelectedKey = (rows: Rows, selected: string, started: boolean) => {
   if (rows.some((row) => row.includes(selected))) {
     return selected;
   }
-  return first || "home-tab";
+  return first || "gear";
 };
 
 const getScrollOffset = ({
@@ -142,6 +165,16 @@ export const createHomeController = (
   let enterDown = false;
   let started = false;
   let navigated = false;
+  let saduFocusSet = false;
+  // The right column of the Sadu home, top to bottom, without the cards the owner hid.
+  const rightCards = () => {
+    const preferences = settings.getSnapshot();
+    return [
+      ...(preferences.showWeather ? ["sadu-weather"] : []),
+      ...(preferences.saduShowMatches ? ["sadu-hilal", "sadu-nassr"] : []),
+    ];
+  };
+  let prayerReturn = "sadu-weather";
   const cancelPress = () => {
     if (timer !== undefined) {
       window.clearTimeout(timer);
@@ -157,17 +190,22 @@ export const createHomeController = (
       }
     });
   const homeIds = () => {
-    const saved =
-      state.getSnapshot().draft ||
-      (settings.getSnapshot().homeInitialized ? settings.getSnapshot().home : [runtime.config.FIREPLACE_ID]);
-    // Movement must address the same visible IDs as the grid, not stale saved apps.
-    return saved.filter(
-      (id) => id === runtime.config.FIREPLACE_ID || !inventory.getSnapshot().ready || runtime.apps.byId(id),
-    );
+    const { apps, ready } = inventory.getSnapshot();
+    return state.getSnapshot().draft ?? pinnedApps(apps, ready, settings.getSnapshot(), runtime.config.FIREPLACE_ID);
   };
   const ids = () =>
-    state.getSnapshot().page === "home" ? homeIds() : inventory.getSnapshot().apps.map((app) => app.id);
-  const scrollApps = () => state.getSnapshot().page === "home" && usesHomeAppRail(settings.getSnapshot());
+    state.getSnapshot().page === "home"
+      ? homeIds()
+      : libraryApps(inventory.getSnapshot().apps, homeIds()).map((app) => app.id);
+  const dockKeys = () => [
+    ...homeIds().map((id) => "app:" + id),
+    ...dockInputs(
+      inventory.getSnapshot().inputs,
+      settings.getSnapshot().saduSourcePins,
+      SADU_HOME_LIMIT - homeIds().length,
+    ).map((source) => inputKey(source, true)),
+  ];
+  const scrollApps = () => state.getSnapshot().page === "home";
   const getScroller = (key: string) => {
     if (key.startsWith("continue:")) {
       return {
@@ -176,37 +214,53 @@ export const createHomeController = (
         offset: "continueOffset",
       } as const;
     }
-    if (key.startsWith("app:") && scrollApps()) {
+    if (dockKeys().includes(key)) {
       return { track: env.appItems.current, viewport: env.appViewport.current, offset: "appOffset" } as const;
     }
     return null;
   };
-  const sourceKey = (source: { type: string; number?: number }) => "input:" + source.type + ":" + source.number;
   const rows = () => {
     const preferences = settings.getSnapshot();
     const { page } = state.getSnapshot();
-    const columns = getAppGridColumns(preferences.homeCardColumns, page);
+    const columns = LIBRARY_COLUMNS;
     const appKeys = ids().map((id) => "app:" + id);
     const all = page === "apps" ? [ADD_APPS_KEY, ...appKeys] : appKeys;
     const rowLength = scrollApps() ? Math.max(1, all.length) : columns;
     const appRows = Array.from({ length: Math.ceil(all.length / rowLength) }, (_, index) =>
       all.slice(index * rowLength, (index + 1) * rowLength),
     );
-    const clockFirst = preferences.clockPosition === "start";
-    const allRows: (readonly string[])[] = [clockFirst ? CLOCK_FIRST_HEADER_KEYS : HEADER_KEYS];
+    const allRows: (readonly string[])[] = [nodes.has(UPDATE_KEY) ? [...HEADER_KEYS, UPDATE_KEY] : HEADER_KEYS];
     if (page === "apps") {
+      const dock = dockKeys();
+      if (dock.length) {
+        allRows.push(dock);
+      }
+      const inputKeys = inventory.getSnapshot().inputs.map((source) => inputKey(source));
+      if (inputKeys.length) {
+        allRows.push(inputKeys);
+      }
       allRows.push(...appRows);
       if (appKeys.length) {
         allRows.push(["back-to-top"]);
       }
       return { allRows, scroll: "offset" as const };
     }
-    const { items, inputs } = inventory.getSnapshot();
+    // The owner can hide the prayer and the matches cards; hidden cards are not in any row.
+    const saduRows = [
+      [...(preferences.saduShowPrayer ? ["sadu-prayer"] : []), ...(preferences.showWeather ? ["sadu-weather"] : [])],
+      ...(preferences.saduShowMatches ? [["sadu-hilal"], ["sadu-nassr"]] : []),
+    ].filter((row) => row.length > 0);
+    if (document.documentElement.dir === "rtl") {
+      saduRows.forEach((row) => row.reverse());
+    }
+    allRows.push(...saduRows);
+    const { items } = inventory.getSnapshot();
     const continueRows =
       preferences.continueWatching && items.length ? [items.map((item) => "continue:" + item.key)] : [];
-    const inputRows = inputs.length ? [inputs.map(sourceKey)] : [];
-    const layout = getHomeLayout(preferences.homeLayout);
-    const sectionRows = { apps: appRows, continueWatching: continueRows, inputs: inputRows };
+
+    const layout = getHomeLayout("standard");
+    const dock = dockKeys();
+    const sectionRows = { apps: dock.length ? [dock] : [], continueWatching: continueRows, inputs: [] };
     for (const section of [...layout.main, ...layout.belowFold]) {
       allRows.push(...sectionRows[section]);
     }
@@ -230,7 +284,15 @@ export const createHomeController = (
     const { allRows: list, scroll: scrollMode } = rows();
     const old = state.getSnapshot().selected;
     // Allow a higher-priority rail to load after the initial Home render, until the user takes focus.
-    const selected = getSelectedKey(list, old, started && (scrollMode !== "native" || navigated));
+    const initialDock =
+      pending.page === "home" && !navigated && !saduFocusSet && inventory.getSnapshot().ready
+        ? dockKeys()[0]
+        : undefined;
+    if (initialDock) {
+      saduFocusSet = true;
+    }
+    const selected =
+      initialDock ?? getSelectedKey(list, old, saduFocusSet || (started && (scrollMode !== "native" || navigated)));
     if (list[1]?.length) {
       started = true;
     }
@@ -270,25 +332,38 @@ export const createHomeController = (
       return;
     }
     // Home's header and first row always use the top position. Avoid style/layout reads for each horizontal move.
-    if (pending.page === "home" && (list[0].includes(selected) || list[1]?.includes(selected))) {
+    if (pending.page === "home" && (selected.startsWith("sadu-") || list[0].includes(selected))) {
       update({ appsEndOffset: 0, scroll: 0 });
       return;
     }
     const mainTop = main.getBoundingClientRect().top;
-    const apps = inventory.getSnapshot().apps;
+    const apps = libraryApps(inventory.getSnapshot().apps, homeIds());
     const lastCardKey = apps.length ? "app:" + apps[apps.length - 1].id : ADD_APPS_KEY;
     const lastAppRow = pending.page === "apps" ? list.find((row) => row.includes(lastCardKey)) : undefined;
     const lastApp = lastAppRow && nodes.get(lastAppRow[0]);
     const grid = lastApp?.parentElement;
     // The grid edge stays fixed while the last app's focus scale animates.
     const lastRowTop = lastApp && grid ? grid.getBoundingClientRect().bottom - lastApp.offsetHeight - mainTop : 0;
+    const viewportBounds = env.viewport.current?.getBoundingClientRect();
+    if (pending.page === "apps" && !list[0].includes(selected)) {
+      const rect = node.getBoundingClientRect();
+      const centerLine = (document.documentElement.clientHeight || 1080) / 2 - (viewportBounds?.top || 0);
+      const back = nodes.get("back-to-top")?.getBoundingClientRect();
+      const lastCenter = lastRowTop + (lastApp?.offsetHeight || rect.height) / 2;
+      const end = Math.max(
+        0,
+        Math.round(Math.max(lastCenter, back ? back.top - mainTop + back.height / 2 : 0) - centerLine),
+      );
+      const centered = Math.max(0, Math.round(rect.top - mainTop + rect.height / 2 - centerLine));
+      update({ appsEndOffset: end, scroll: Math.min(end, centered) });
+      return;
+    }
     const appsEndOffset = Math.max(0, Math.round(lastRowTop - APPS_END_CLEARANCE));
     if (selected === "back-to-top" || (pending.scroll === pending.appsEndOffset && lastAppRow?.includes(selected))) {
       update({ appsEndOffset, scroll: appsEndOffset });
       return;
     }
     const rect = node.getBoundingClientRect();
-    const viewportBounds = main.parentElement?.getBoundingClientRect();
     const origin = viewportBounds?.top || 0;
     const scroll = getScrollOffset({
       selected,
@@ -312,7 +387,7 @@ export const createHomeController = (
   const endMove = () => {
     const draft = state.getSnapshot().draft;
     if (draft) {
-      settings.update({ home: [...homeIds()] });
+      settings.update({ home: [...homeIds()], saduDockCustomized: true });
     }
     update({ moving: null, draft: null });
     runtime.hideToast();
@@ -321,25 +396,39 @@ export const createHomeController = (
     update({ menu: null });
     focus();
   };
-  const showPage = (page: Page) => {
+  const showPage = (page: Page, libraryEntry = false, fromDock?: string) => {
     navigated = true;
     cancelPress();
     endMove();
-    update({ page, appsEndOffset: 0, scroll: 0, menu: null, selected: page === "home" ? "home-tab" : "apps-tab" });
+    const firstApp = libraryApps(inventory.getSnapshot().apps, homeIds())[0];
+    const firstDock = dockKeys()[0];
+    const firstSource = inventory.getSnapshot().inputs[0];
+    const homeKey = fromDock ?? firstDock ?? "gear";
+    let selected = homeKey;
+    if (libraryEntry && firstSource) {
+      selected = inputKey(firstSource);
+    } else if (libraryEntry && firstApp) {
+      selected = "app:" + firstApp.id;
+    }
+    update({ page, appsEndOffset: 0, scroll: 0, menu: null, selected });
     focus();
   };
   const activate = (key: string) => {
-    if (key === "gear") {
+    if (key.startsWith("sadu-")) {
+      window.dispatchEvent(new CustomEvent("sadu-card", { detail: key }));
+    } else if (key === "gear") {
       endMove();
       runtime.settingsUi?.open();
+    } else if (key === UPDATE_KEY) {
+      window.dispatchEvent(new CustomEvent("sdu-update-install"));
     } else if (key === "samsung-home-shortcut") {
-      if (runtime.homewatch.openSamsungHome) {
-        runtime.homewatch.openSamsungHome();
-      } else {
-        runtime.homewatch.useSamsungHome();
-      }
-    } else if (key === "home-tab" || key === "apps-tab") {
-      showPage(key === "home-tab" ? "home" : "apps");
+      void pauseSamsungHomeCleanup().then(() => {
+        if (runtime.homewatch.openSamsungHome) {
+          runtime.homewatch.openSamsungHome();
+        } else {
+          runtime.homewatch.useSamsungHome();
+        }
+      });
     } else if (key === "back-to-top") {
       select(ADD_APPS_KEY);
     } else if (key === ADD_APPS_KEY) {
@@ -359,26 +448,48 @@ export const createHomeController = (
         runtime.continueWatching.open(item);
       }
     } else {
-      const source = inventory.getSnapshot().inputs.find((source) => sourceKey(source) === key);
+      const source = inventory
+        .getSnapshot()
+        .inputs.find((source) => inputKey(source) === key || inputKey(source, true) === key);
       if (source) {
         runtime.inputs.show(source);
       }
     }
   };
   const menuChoices = (): readonly HomeMenuChoice[] => {
+    const close: HomeMenuChoice = {
+      action: "close",
+      label: "home.closeBackground",
+      disabled: !runtime.apps.canClose?.(state.getSnapshot().menu?.id || ""),
+    };
     if (state.getSnapshot().page === "home") {
-      return HOME_MENU_CHOICES;
+      return [...HOME_MENU_CHOICES, close];
     }
     const selected = homeIds().includes(state.getSnapshot().menu?.id || "");
-    return [selected ? APP_MENU_CHOICES.remove : APP_MENU_CHOICES.add];
+    return [
+      selected ? APP_MENU_CHOICES.remove : { ...APP_MENU_CHOICES.add, disabled: dockKeys().length >= SADU_HOME_LIMIT },
+      close,
+    ];
   };
   const choose = (index: number) => {
     const menu = state.getSnapshot().menu;
     const choice = menuChoices()[index];
-    if (!menu || !choice) {
+    if (!menu || !choice || choice.disabled) {
       return;
     }
     update({ menu: null });
+    if (choice.action === "close") {
+      const app = runtime.apps.byId(menu.id);
+      focus();
+      if (app && runtime.apps.close) {
+        void runtime.apps.close(app).then((result) => {
+          if (state.getSnapshot().active && !document.hidden) {
+            runtime.toast(runtime.translate(CLOSE_MESSAGES[result], { name: app.name }));
+          }
+        });
+      }
+      return;
+    }
     if (choice.action === "move") {
       update({ moving: menu.id, draft: [...homeIds()] });
       env.showMoveInstructions();
@@ -389,13 +500,14 @@ export const createHomeController = (
     const at = before.indexOf(menu.id);
     const home = [...homeIds()];
     settings.update({
+      saduDockCustomized: true,
       home: choice.action === "add" ? [...home, menu.id] : home.filter((id) => id !== menu.id),
     });
     if (state.getSnapshot().page === "home") {
       const after = ids();
       const nextApp = after[Math.min(Math.max(at, 0), after.length - 1)];
       const firstInput = inventory.getSnapshot().inputs[0];
-      const fallback = firstInput ? sourceKey(firstInput) : "home-tab";
+      const fallback = firstInput ? inputKey(firstInput, true) : "gear";
       update({ selected: nextApp ? "app:" + nextApp : fallback });
     }
     focus();
@@ -439,7 +551,23 @@ export const createHomeController = (
         const selected = current.selected;
         timer = window.setTimeout(() => {
           timer = undefined;
-          if (enterDown && selected.startsWith("app:")) {
+          if (!enterDown) {
+            return;
+          }
+          const source = inventory
+            .getSnapshot()
+            .inputs.find((entry) => inputKey(entry) === selected || inputKey(entry, true) === selected);
+          if (source) {
+            const pins = settings.getSnapshot().saduSourcePins;
+            if (!dockKeys().includes(inputKey(source, true)) && dockKeys().length >= SADU_HOME_LIMIT) {
+              runtime.toast(runtime.translate("sadu.homeFull"));
+              return;
+            }
+            settings.update({ saduSourcePins: { ...pins, [sourcePin(source)]: !inputOnHome(source, pins) } });
+            focus();
+            return;
+          }
+          if (selected.startsWith("app:")) {
             update({ menu: { id: selected.slice(4) } });
           }
         }, runtime.config.LONG_PRESS_MS);
@@ -457,23 +585,84 @@ export const createHomeController = (
         focus();
         return;
       }
+      if (code === K.LEFT && PRAYER_LEFT_SOURCES.has(current.selected) && settings.getSnapshot().saduShowPrayer) {
+        prayerReturn = current.selected;
+        if (current.page === "apps") {
+          showPage("home", false, "sadu-prayer");
+        } else {
+          select("sadu-prayer", true);
+        }
+        return;
+      }
+      if (current.page === "home" && current.selected === "sadu-prayer" && code === K.RIGHT) {
+        const right = rightCards();
+        const back = right.includes(prayerReturn) || prayerReturn === "samsung-home-shortcut" ? prayerReturn : right[0];
+        if (back) {
+          select(back, true);
+        }
+        return;
+      }
       const horizontal = code === K.LEFT || code === K.RIGHT;
-      const target = horizontal ? row : row + delta;
+      if (horizontal) {
+        const from = nodes.get(current.selected)?.getBoundingClientRect();
+        if (!from) {
+          return;
+        }
+        const center = from.left + from.width / 2;
+        const direction = code === K.RIGHT ? 1 : -1;
+        let distance = Infinity;
+        let next = "";
+        for (const key of all[row]) {
+          if (key === current.selected) {
+            continue;
+          }
+          const rect = nodes.get(key)?.getBoundingClientRect();
+          if (!rect) {
+            continue;
+          }
+          const step = direction * (rect.left + rect.width / 2 - center);
+          if (step > 2 && step < distance) {
+            next = key;
+            distance = step;
+          }
+        }
+        if (next) {
+          select(next, true);
+        }
+        return;
+      }
+      if (current.page === "home" && dockKeys().includes(current.selected) && code === K.DOWN) {
+        showPage("apps", true);
+        return;
+      }
+      if (current.page === "apps" && code === K.UP && dockKeys().includes(current.selected)) {
+        const right = rightCards();
+        showPage(
+          "home",
+          false,
+          right[right.length - 1] ?? (settings.getSnapshot().saduShowPrayer ? "sadu-prayer" : "gear"),
+        );
+        return;
+      }
+      const target = row + delta;
       if (target < 0 || target >= all.length) {
         return;
       }
-      const column = horizontal
-        ? all[row].indexOf(current.selected) + delta
-        : getVerticalColumn({
-            rows: all,
-            row,
-            target,
-            selected: current.selected,
-            page: current.page,
-            nodes,
-            getViewport: (key) => getScroller(key)?.viewport || null,
-          });
-      select(all[target][Math.max(0, Math.min(all[target].length - 1, column))], horizontal);
+      const column = getVerticalColumn({
+        rows: all,
+        row,
+        target,
+        selected: current.selected,
+        page: current.page,
+        nodes,
+        getViewport: (key) => getScroller(key)?.viewport || null,
+      });
+      const next = all[target][Math.max(0, Math.min(all[target].length - 1, column))];
+      if (current.page === "apps" && code === K.UP && dockKeys().includes(next)) {
+        showPage("home", false, next);
+      } else {
+        select(next);
+      }
     });
   const keyup = (code: number) => {
     if (code !== K.ENTER) {

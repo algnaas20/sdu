@@ -1,6 +1,7 @@
 import { colourToChannels, normalizeColour } from "../../backgrounds/colours";
 import { normalizeGradient } from "../../backgrounds/gradients";
 import type { SettingsStore, SettingsValues } from "../../contracts/preferences";
+import { SADU_HOME_LIMIT, saduAppOrder } from "../../home/saduApps";
 import { DEFAULT_SETTINGS } from "../../services/preferences/defaults";
 import type { MutableStore } from "../../shared/state/createStore";
 import type { SettingsActions, SettingsServices, ViewState } from "../types";
@@ -18,7 +19,20 @@ export const createSettingsActions = (
       settings.update(patch);
       after?.();
     });
+  const selection = () =>
+    services.dockSelection?.() ?? { apps: saduAppOrder(settings.getSnapshot()).slice(0, SADU_HOME_LIMIT), ports: [] };
   return {
+    setSaduAppProfilesEnabled: (saduAppProfilesEnabled) => commit({ saduAppProfilesEnabled }),
+    setSaduCity: (saduCity) => commit({ saduCity }),
+    setSaduShowMatches: (saduShowMatches) => commit({ saduShowMatches }),
+    setSaduShowPrayer: (saduShowPrayer) => commit({ saduShowPrayer }),
+    setSaduTeam(slot, team) {
+      const next = settings.getSnapshot().saduTeams.slice();
+      next[slot] = team;
+      commit({ saduTeams: next });
+    },
+    setSaduIdleEnabled: (saduIdleEnabled) => commit({ saduIdleEnabled }),
+    setSaduIdleMinutes: (saduIdleMinutes) => commit({ saduIdleMinutes }),
     openColourPicker() {
       const hex = normalizeColour(settings.getSnapshot().customColour);
       transaction(() =>
@@ -121,6 +135,13 @@ export const createSettingsActions = (
     setHomeAppLayout: (homeAppLayout) => commit({ homeAppLayout }, services.applyCardSize),
     setHomeLayout: (homeLayout) => commit({ homeLayout }),
     setHdmiVisibility: (hideDisconnectedHdmi) => commit({ hideDisconnectedHdmi }),
+    setSaduSourcePin(port, pinned) {
+      const current = selection();
+      if (pinned && !current.ports.includes(port) && current.apps.length + current.ports.length >= SADU_HOME_LIMIT) {
+        return;
+      }
+      commit({ saduSourcePins: { ...settings.getSnapshot().saduSourcePins, [port]: pinned } });
+    },
     setHdmiKeepVisible: (port, keep) =>
       commit({ hdmiKeepVisible: { ...settings.getSnapshot().hdmiKeepVisible, [port]: keep } }),
     setTimeFormat: (format) =>
@@ -143,8 +164,15 @@ export const createSettingsActions = (
       commit({ inputNames });
     },
     toggleApp(id) {
-      const home = settings.getSnapshot().home;
-      commit({ home: home.includes(id) ? home.filter((item) => item !== id) : [...home, id] });
+      const current = selection();
+      const home = current.apps;
+      if (!home.includes(id) && home.length + current.ports.length >= SADU_HOME_LIMIT) {
+        return;
+      }
+      commit({
+        saduDockCustomized: true,
+        home: home.includes(id) ? home.filter((item) => item !== id) : [...home, id],
+      });
     },
     openStore: services.openStore,
     useSamsungHome: services.useSamsungHome,

@@ -1,4 +1,4 @@
-import { Move, SquareMinus, SquarePlus } from "lucide-preact";
+import { Move, SquareMinus, SquarePlus, X } from "lucide-preact";
 import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { useStoreSelector } from "../../../shared/hooks/useStore";
@@ -10,7 +10,7 @@ import styles from "./AppActionsMenu.module.css";
 import { useAppActionsMenuInput } from "./useAppActionsMenuInput";
 const MENU_ITEM_STEP_PX = 64;
 const MENU_ITEM_ID_PREFIX = "home-menu:";
-const ACTION_ICONS = { add: SquarePlus, move: Move, remove: SquareMinus } as const;
+const ACTION_ICONS = { add: SquarePlus, close: X, move: Move, remove: SquareMinus } as const;
 
 export const AppActionsMenu = ({ env }: { env: HomeEnvironment }) => {
   const { t } = useTranslation();
@@ -61,6 +61,7 @@ export const AppActionsMenu = ({ env }: { env: HomeEnvironment }) => {
             role="menuitem"
             id={MENU_ITEM_ID_PREFIX + choice.action}
             aria-selected={selected === i}
+            aria-disabled={choice.disabled}
             onClick={() => env.choose(i)}
           >
             <span class={styles.icon} aria-hidden="true">

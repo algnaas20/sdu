@@ -4,6 +4,7 @@ import { expect, test, vi } from "vitest";
 import english from "../../../shared/i18n/en.json";
 import { createNavigation } from "../../../shared/navigation/createNavigation";
 import { renderWithEnglish } from "../../../test/renderWithEnglish";
+import { SettingsLocked } from "../LockedSettings/context";
 
 import { SettingsToggle } from "./SettingsToggle";
 
@@ -41,5 +42,19 @@ test("exposes disabled state without changing its saved value", () => {
   const control = screen.getByRole("switch", { name: "Show weather", checked: true });
   expect(control.getAttribute("aria-disabled")).toBe("true");
   fireEvent.click(control);
+  expect(onChange).not.toHaveBeenCalled();
+});
+
+test("locked section keeps its controls focusable while blocking activation", () => {
+  const onChange = vi.fn();
+  renderWithEnglish(
+    <SettingsLocked.Provider value={true}>
+      <SettingsToggle focusKey="locked-weather" label={english["weather.show"]} checked onChange={onChange} />
+    </SettingsLocked.Provider>,
+  );
+  const control = screen.getByRole("switch", { name: "Show weather" });
+  expect(control.getAttribute("aria-disabled")).toBe("true");
+  fireEvent.click(control);
+  expect(document.activeElement).toBe(control);
   expect(onChange).not.toHaveBeenCalled();
 });

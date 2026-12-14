@@ -101,11 +101,6 @@
   }
 }
 
-.nativeShortcut {
-  border: 2px solid transparent;
-  transition: color var(--motion-duration-feedback) linear;
-}
-
 .notice {
   position: absolute;
   top: 5px;
@@ -115,6 +110,49 @@
   border-radius: 50%;
   background: var(--update-notice);
   box-shadow: 0 0 0 2px var(--bg);
+}
+
+/* Sadu update label: a still plate in the shortcut row, gold thread colours on the header glass. */
+/* The update label: a plain status while it only tells, a header stop (focus plate behind it) once OK installs. */
+.updateNotice {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  height: 52px;
+  margin-right: 18px;
+  padding: 0 20px 0 16px;
+  border: 1px solid #f3c58f8c;
+  border-radius: 24px;
+  background: linear-gradient(155deg, #c18d5752, #56241991);
+  color: #ffe6c2;
+  font:
+    500 23px "Sadu Plex",
+    sans-serif;
+  white-space: nowrap;
+  outline: none;
+
+  &[role="status"] {
+    pointer-events: none;
+  }
+
+  > svg {
+    width: 28px;
+    height: 28px;
+    margin-right: 10px;
+    color: #f3c58f;
+  }
+}
+
+[dir="rtl"] .updateNotice {
+  direction: rtl;
+  padding: 0 16px 0 20px;
+
+  > svg {
+    margin-right: 0;
+    margin-left: 10px;
+  }
 }
 
 .tabs {
@@ -172,4 +210,126 @@
   [data-header-focus="tabs"]:not([data-focused="true"]) ~ &[aria-pressed="true"] {
     color: var(--header-tab-plate-text, var(--fg));
   }
+}
+
+.nativeShortcut {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 150px;
+  border-radius: 24px;
+  padding: 0 16px;
+
+  border: 1px solid #f3e9d755;
+  background: linear-gradient(155deg, #f4ecdc29, #56241991);
+  font-size: 24px;
+
+  > span {
+    margin: 0 7px;
+  }
+}
+
+.header[data-sadu-home="true"] {
+  direction: ltr;
+  flex-direction: row;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 0;
+  height: 116px;
+  padding: 0 84px;
+  --header-tab-surface: linear-gradient(145deg, #e9d5c226, #3522218c);
+  --header-tab-border: #f0d9bf4d;
+  --header-tab-plate-surface: #633b357d;
+  --header-tab-plate-text: #f5e6d5;
+}
+
+.header[data-sadu-home="true"] .shortcuts {
+  flex: 0 0 auto;
+  flex-direction: row-reverse;
+  margin: 0 14px 0 0;
+}
+
+.header[data-sadu-home="true"] .shortcut {
+  border: 1px solid #f4e7d230;
+  border-radius: 24px;
+  background: linear-gradient(155deg, #e9d5c22c, #2e192575);
+}
+
+.header[data-sadu-home="true"] .shortcut[data-focused="true"] {
+  border-color: #f4e7d230;
+  box-shadow: none;
+}
+
+.header[data-sadu-home="true"] .tabs {
+  align-self: center;
+  flex-direction: row-reverse;
+  margin: 0;
+}
+
+/* While settings are open the gear glows and turns: the panel has just dropped out of it. */
+.shortcut > svg {
+  transition: transform var(--motion-duration-sadu-grow) var(--motion-easing-sadu-grow);
+}
+
+.shortcut[data-settings-open="true"] {
+  border-color: #f3c58f;
+  color: #ffe6c2;
+  background: #c18d5740;
+  box-shadow:
+    0 0 0 4px #f3c58f2e,
+    0 0 26px #f3b26a80;
+}
+
+.shortcut[data-settings-open="true"] > svg {
+  transform: rotate(60deg);
+}
+
+/* Sadu clock: the header's top-left corner, its left edge in line with the prayer card below (x 106). */
+.saduClock {
+  position: absolute;
+  top: 34px;
+  left: 106px;
+  display: flex;
+  align-items: center;
+  direction: ltr;
+  color: #fff1dc;
+  font:
+    28px "Sadu Plex",
+    sans-serif;
+  pointer-events: none;
+}
+
+.saduClock strong {
+  display: flex;
+  align-items: baseline;
+  font-size: 84px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+
+.saduClock small {
+  margin-left: 12px;
+  font-size: 28px;
+  font-weight: 500;
+  color: #f0b387;
+}
+
+.saduDates {
+  display: flex;
+  flex-direction: column;
+  font-size: 24px;
+  white-space: nowrap;
+  color: #f3e9d7;
+}
+
+/* The divider and offset only follow the time; dates alone start at the card's edge. */
+.saduClock strong + .saduDates {
+  margin-left: 25px;
+  padding-left: 24px;
+  border-left: 1px solid #f6ddbc45;
+}
+
+.saduDates span + span {
+  margin-top: 3px;
+  color: #f0b387;
 }

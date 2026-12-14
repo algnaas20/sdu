@@ -1,9 +1,10 @@
 import type { InputOption } from "../../../contracts/launcher";
+import { SADU_HOME_LIMIT } from "../../../home/saduApps";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { LockedSettings } from "../../components/LockedSettings/LockedSettings";
 import { SettingsField } from "../../components/SettingsField/SettingsField";
 import { SettingsSection } from "../../components/SettingsSection/SettingsSection";
 import { SettingsToggle } from "../../components/SettingsToggle/SettingsToggle";
-import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../../types";
 
 import { InputName } from "./InputName";
@@ -11,11 +12,12 @@ import { IpControlProbe } from "./IpControlProbe";
 
 interface Props extends SettingsSectionProps {
   inputs: readonly InputOption[];
+  selectedPorts?: readonly string[];
+  slotsUsed?: number;
 }
 
-export const InputSettings = ({ settings, actions, inputs }: Props) => {
+export const InputSettings = ({ settings, actions, inputs, selectedPorts, slotsUsed = 0 }: Props) => {
   const { t } = useTranslation();
-  const { services } = useSettingsEnvironment();
   return (
     <>
       <SettingsField title={t("inputs.liveTv")} description={t("inputs.liveTvHint")}>
@@ -65,6 +67,23 @@ export const InputSettings = ({ settings, actions, inputs }: Props) => {
             })}
         </div>
       </SettingsSection>
+      <SettingsSection title={t("sadu.sourcePins")} description={t("sadu.sourcePinsHint")}>
+        {inputs.map((input) => (
+          <SettingsField key={input.port} title={settings.inputNames[input.port] || input.placeholder || input.port}>
+            <SettingsToggle
+              focusKey={"sadu-pin:" + input.port}
+              label={t("sadu.pinSource", { port: input.port })}
+              checked={
+                selectedPorts
+                  ? selectedPorts.includes(input.port)
+                  : (settings.saduSourcePins[input.port] ?? input.connected ?? false)
+              }
+              disabled={Boolean(selectedPorts && !selectedPorts.includes(input.port) && slotsUsed >= SADU_HOME_LIMIT)}
+              onChange={(value) => actions.setSaduSourcePin(input.port, value)}
+            />
+          </SettingsField>
+        ))}
+      </SettingsSection>
       <SettingsSection title={t("inputs.names")}>
         <div id="input-names">
           {inputs.map((input) => (
@@ -72,7 +91,9 @@ export const InputSettings = ({ settings, actions, inputs }: Props) => {
           ))}
         </div>
       </SettingsSection>
-      {services.canLearnIpControlInput() && <IpControlProbe />}
+      <LockedSettings>
+        <IpControlProbe />
+      </LockedSettings>
     </>
   );
 };

@@ -18,6 +18,7 @@ export const AppArtworkContent = ({
   return (
     <div
       class={styles.content + " " + styles[variant] + (compact ? " " + styles.compact : "")}
+      data-app-artwork-loaded={artwork.loaded ? "true" : "false"}
       data-app-artwork-kind={compact ? "icon" : "artwork"}
     >
       {artwork.src ? (

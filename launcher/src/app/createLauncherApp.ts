@@ -4,9 +4,10 @@ import type { StatusStores } from "../contracts/status";
 import type { LauncherUpdateNotice } from "../contracts/updates";
 import type { LauncherPlatform, LauncherRuntime } from "../platform/tizen/launcherRuntime";
 import type { LauncherUpdates } from "../services/createLauncherUpdates";
-import { catalogues, resolveLanguage } from "../shared/i18n/catalogues";
+import { catalogues } from "../shared/i18n/catalogues";
 import type { Translations } from "../shared/i18n/createTranslations";
 import { createTranslations } from "../shared/i18n/createTranslations";
+import { resolveSaduLanguage } from "../shared/i18n/resolveSaduLanguage";
 
 export interface MountedView<Bridge> {
   bridge: Bridge;
@@ -53,7 +54,7 @@ export const createLauncherApp = (
   const language = () => {
     const navigator = window?.navigator;
     const languages = navigator?.languages;
-    return resolveLanguage(
+    return resolveSaduLanguage(
       settings.getSnapshot().language,
       languages?.length ? languages : [navigator?.language || ""],
     );
@@ -78,6 +79,7 @@ export const createLauncherApp = (
   let editor: MountedView<SettingsBridge> | undefined;
   let disposed = false;
   const visibility = () => {
+    runtime.clock.setActive?.(!document.hidden);
     if (document.hidden) {
       home?.bridge.blur();
     } else {
@@ -115,6 +117,7 @@ export const createLauncherApp = (
     editor = views.settings(runtime, platform, settings, hosts.settings, translations, updates);
     runtime.settingsUi = editor.bridge;
     document.addEventListener("visibilitychange", visibility);
+    runtime.clock.setActive?.(!document.hidden);
     if (!document.hidden) {
       void updates.check();
     }

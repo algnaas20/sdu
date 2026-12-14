@@ -1,7 +1,7 @@
-import { House, X } from "lucide-preact";
+import { X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
+import { useRef } from "preact/hooks";
 
-import { FIXED_NAMES } from "../../../shared/fixedNames";
 import { useStore } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { Icon } from "../../../shared/icons/Icon/Icon";
@@ -9,80 +9,73 @@ import { SettingsControl } from "../../components/SettingsControl/SettingsContro
 import { SettingsHeading } from "../../components/SettingsHeading/SettingsHeading";
 import { SettingsPanel } from "../../components/SettingsPanel/SettingsPanel";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
-import type { Category } from "../categories";
+import type { VisibleCategory } from "../categories";
 import { categories } from "../categories";
 import { SettingsCategory } from "../SettingsCategory/SettingsCategory";
 import { SettingsFocusIndicator } from "../SettingsFocusIndicator/SettingsFocusIndicator";
 import { SettingsHelp } from "../SettingsHelp/SettingsHelp";
 
 import styles from "./SettingsDrawer.module.css";
+import { useWidenFromSidebar } from "./useDropFromGear";
 
 // Categories and remote behaviour are shared by both appearance themes.
-export const SettingsDrawer = ({ panes }: { panes: Record<Category, ComponentChildren> }) => {
+export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, ComponentChildren> }) => {
   const {
     drawer,
     categoryMenu,
     categoryContent,
     categoryScroll,
     bridge,
-    actions,
-    updates,
     panes: paneRefs,
+    root,
   } = useSettingsEnvironment();
   const state = useStore(drawer);
-  const { unread } = useStore(updates);
   const { t } = useTranslation();
   const active = categories.find((category) => category.id === state.category);
   const expanded = state.expanded ? "true" : "false";
+  const visited = useRef(new Set<VisibleCategory>());
+  useWidenFromSidebar(root, state.expanded);
+  if (state.expanded && active) {
+    visited.current.add(active.id);
+  }
   return (
-    <SettingsPanel class={styles.frame} data-settings-drawer="frame" data-expanded={expanded}>
+    <SettingsPanel
+      class={styles.frame}
+      data-settings-drawer="frame"
+      data-expanded={expanded}
+      expandFrom={document.getElementById("gear")}
+      expansionKey={expanded}
+    >
       <aside class={styles.sidebar} data-settings-drawer="sidebar" data-expanded={expanded}>
         <div class={styles.head}>
           <div class={styles.kicker} data-product-name>
-            {FIXED_NAMES.appName.toUpperCase()}
+            {t("sadu.brand")}
           </div>
           <h2 class={styles.sidebarTitle}>{t("common.settings")}</h2>
         </div>
         <div class={styles.menu} data-settings-drawer="menu" ref={categoryMenu}>
           <SettingsFocusIndicator container={categoryMenu} sidebar />
           {categories.map((category) => {
-            const hasUpdate = category.id === "about" && unread;
             const current = state.category === category.id;
             return (
               <SettingsCategory
                 key={category.id}
                 focusKey={"section:" + category.id}
-                accessibleLabel={t(hasUpdate ? "settings.about.sectionNotice" : category.title)}
+                accessibleLabel={t(category.title)}
                 expanded={current && state.expanded}
                 current={current}
                 icon={category.icon}
                 label={t(category.title)}
-                hint={t(hasUpdate ? "settings.about.updateAvailable" : category.hint)}
-                notice={hasUpdate}
+                hint={t(category.hint)}
                 onSelect={() => drawer.set({ category: category.id, expanded: true })}
               />
             );
           })}
-          <div class={styles.return}>
-            <SettingsCategory
-              id="escape"
-              focusKey="escape"
-              variant="return"
-              icon={House}
-              label={t("common.samsungHome")}
-              onSelect={actions.useSamsungHome}
-            />
-          </div>
         </div>
         <SettingsHelp />
       </aside>
       <div class={styles.main} data-settings-drawer="main" ref={categoryContent} hidden={!state.expanded}>
-        <SettingsHeading
-          class={styles.contentHead}
-          kicker={state.category === "about" ? FIXED_NAMES.appName.toUpperCase() : t("settings.drawer.customisation")}
-          title={active ? t(active.title) : ""}
-          data-settings-title
-        >
+        <SettingsHeading class={styles.contentHead} title={active ? t(active.title) : ""} data-settings-title>
           <SettingsControl
             class={styles.close}
             focusKey="settings-close"
@@ -109,7 +102,7 @@ export const SettingsDrawer = ({ panes }: { panes: Record<Category, ComponentChi
               }}
               hidden={category.id !== state.category}
             >
-              {panes[category.id]}
+              {visited.current.has(category.id) ? panes[category.id] : null}
             </section>
           ))}
         </div>

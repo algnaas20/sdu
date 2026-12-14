@@ -1,6 +1,8 @@
 import type { HomeAppArrangement, HomeLayoutId } from "../shared/homeLayout";
 import type { Store } from "../shared/state/createStore";
 
+import type { SduUpdateMode } from "./updates";
+
 export type TimeFormat = "12" | "24";
 export type TemperatureUnit = "C" | "F";
 export type DateFormat = "compact" | "short" | "long" | "numeric-short" | "numeric" | "iso" | "none";
@@ -11,6 +13,12 @@ export interface CustomGradient {
   readonly angle: number;
   readonly end: string;
   readonly start: string;
+}
+/** A team chosen for one of the two Sadu match slots (ESPN team id). */
+export interface SaduTeam {
+  readonly ar: string;
+  readonly en: string;
+  readonly id: number;
 }
 export interface WeatherLocation {
   readonly country_code?: string;
@@ -41,6 +49,17 @@ export interface SettingsValues {
   language: string;
   numerals: "latn" | "arab";
   performanceMode: boolean;
+  saduAppProfilesEnabled: boolean;
+  /** Prayer, weather and clock city of the Sadu home; null keeps Riyadh. */
+  saduCity: WeatherLocation | null;
+  saduDockCustomized: boolean;
+  saduIdleEnabled: boolean;
+  saduIdleMinutes: number;
+  saduShowMatches: boolean;
+  saduShowPrayer: boolean;
+  saduSourcePins: Record<string, boolean>;
+  saduTeams: SaduTeam[];
+  saduUpdateMode: SduUpdateMode;
   showContinueWatchingHeading: boolean;
   showDate: boolean;
   showInputsHeading: boolean;
@@ -58,7 +77,10 @@ export interface SettingsValues {
   weatherShowLocation: boolean;
 }
 export type SettingsSnapshot = Readonly<
-  Omit<SettingsValues, "home" | "inputNames" | "weatherLocation" | "continueWatchingApps" | "hdmiKeepVisible">
+  Omit<
+    SettingsValues,
+    "home" | "inputNames" | "weatherLocation" | "continueWatchingApps" | "hdmiKeepVisible" | "saduTeams" | "saduCity"
+  >
 > & {
   readonly home: readonly string[];
   readonly homeInitialized: boolean;
@@ -66,6 +88,8 @@ export type SettingsSnapshot = Readonly<
   readonly hdmiKeepVisible: Readonly<Record<string, boolean>>;
   readonly inputNames: Readonly<Record<string, string>>;
   readonly weatherLocation: Readonly<WeatherLocation> | null;
+  readonly saduCity: Readonly<WeatherLocation> | null;
+  readonly saduTeams: readonly SaduTeam[];
 };
 export type SettingsPreferences = Omit<SettingsValues, "home"> & { home: string[] | null };
 export type SettingsDefaults = Omit<SettingsPreferences, "tempUnit" | "timeFormat"> & {

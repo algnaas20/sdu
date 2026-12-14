@@ -14,6 +14,7 @@ import type {
 } from "../contracts/launcher";
 import type {
   DateFormat,
+  SaduTeam,
   SettingsSnapshot,
   SettingsStore,
   SettingsValues,
@@ -52,6 +53,7 @@ export interface SettingsServices {
   clock: ClockFormatter;
   config: LauncherConfig;
   describeApp(app: InstalledApp): AppPresentation;
+  dockSelection?(): { apps: readonly string[]; ports: readonly string[] };
   finishEditing(): void;
   learnIpControlInput(): Promise<LearnIpControlResult>;
   openStore(): void;
@@ -89,6 +91,14 @@ export interface SettingsActions {
   setNetworkVisible(visible: boolean): void;
   setNumerals(numerals: "latn" | "arab"): void;
   setPerformanceMode(enabled: boolean): void;
+  setSaduAppProfilesEnabled(enabled: boolean): void;
+  setSaduCity(city: WeatherLocation | null): void;
+  setSaduIdleEnabled(enabled: boolean): void;
+  setSaduIdleMinutes(minutes: number): void;
+  setSaduShowMatches(visible: boolean): void;
+  setSaduShowPrayer(visible: boolean): void;
+  setSaduSourcePin(port: string, pinned: boolean): void;
+  setSaduTeam(slot: 0 | 1, team: SaduTeam): void;
   setSpeed(direction: number): void;
   setTempUnit(unit: TemperatureUnit): void;
   setTheme(theme: Theme): void;
@@ -102,6 +112,8 @@ export interface SettingsActions {
   useSamsungHome(): void;
 }
 export interface ViewState {
+  /** Settings take the remote. Turned on a frame or two after `open`, so the panel's first frame stays light. */
+  readonly active: boolean;
   readonly colourPicker: ColourPickerDraft | null;
   readonly mounted: boolean;
   readonly open: boolean;

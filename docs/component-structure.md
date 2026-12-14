@@ -578,3 +578,7 @@ The Fireplace view renders the overlay and volume notice from a shared state
 snapshot. Its canvas ref starts the TypeScript animation when the overlay opens.
 The Fireplace bridge starts audio on launch and stops it on close. Native YouTube
 launch and remote key routing use the same bridge as before.
+
+### Focus outline motion
+
+`shared/components/FocusOutline` paints the decorative three-pixel focus ring as four corners and four edges. Home and Settings indicator owners measure the destination once; only transforms interpolate while navigating, including when the destination changes size. The owner keeps focus position, visibility, surface and colour. The outline never registers controls or starts platform work.

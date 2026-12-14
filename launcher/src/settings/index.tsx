@@ -28,6 +28,7 @@ export const mountSettings = (
   updates: LauncherUpdateNotice,
 ) => {
   const view = createStore<ViewState>({
+    active: false,
     open: false,
     mounted: false,
     openedAt: 0,
@@ -36,11 +37,17 @@ export const mountSettings = (
   const inventory = createSettingsInventory(runtime);
   const services = createSettingsServices(runtime, platform);
   const actions = createSettingsActions(settings, services, view, flushSync);
-  const bridge = createSettingsBridge(view, services, flushSync);
   const root = createRef<HTMLDivElement>();
   const drawer = createStore<import("./layout/categories").SettingsDrawerState>({
     category: "appearance",
     expanded: false,
+  });
+  // Settings always open on the category list: collapse a drawer that was closed while expanded.
+  const bridge = createSettingsBridge(view, services, flushSync, Date.now, () => {
+    const current = drawer.getSnapshot();
+    if (current.expanded) {
+      drawer.set({ ...current, expanded: false });
+    }
   });
   const categoryMenu = createRef<HTMLDivElement>();
   const categoryContent = createRef<HTMLDivElement>();
@@ -55,10 +62,12 @@ export const mountSettings = (
     if (scroll?.contains(element)) {
       const item = element.getBoundingClientRect();
       const clip = scroll.getBoundingClientRect();
-      if (item.bottom > clip.bottom - 30) {
-        scroll.scrollTop += item.bottom - clip.bottom + 30;
-      } else if (item.top < clip.top + 10) {
-        scroll.scrollTop += item.top - clip.top - 10;
+      // Screen boxes are scaled while the panel grows out of the gear; scrollTop is in layout pixels.
+      const scale = scroll.offsetHeight && clip.height ? clip.height / scroll.offsetHeight : 1;
+      if (item.bottom > clip.bottom - 30 * scale) {
+        scroll.scrollTop += (item.bottom - clip.bottom) / scale + 30;
+      } else if (item.top < clip.top + 10 * scale) {
+        scroll.scrollTop += (item.top - clip.top) / scale - 10;
       }
     } else if (root.current) {
       root.current.scrollTop = Math.max(0, element.offsetTop - 640);
@@ -95,6 +104,21 @@ export const mountSettings = (
       </TranslationContext.Provider>,
       mount,
     );
+    // Build the (hidden) settings tree once Home has settled, so the first press of the gear only shows it:
+    // building it on that press froze the first frame of the drop for ~150 ms on the TV.
+    const prewarm = () => {
+      const current = view.getSnapshot();
+      if (!current.mounted) {
+        view.set({ ...current, mounted: true });
+      }
+    };
+    setTimeout(() => {
+      if (typeof window.requestIdleCallback === "function") {
+        window.requestIdleCallback(prewarm, { timeout: 4000 });
+      } else {
+        prewarm();
+      }
+    }, 5000);
     return { bridge, dispose };
   } catch (error) {
     dispose();

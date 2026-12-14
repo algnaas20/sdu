@@ -1,4 +1,5 @@
 import { needsWebGL } from "../../contracts/backgrounds";
+import { dockInputs, pinnedApps, SADU_HOME_LIMIT, sourcePin } from "../../home/saduApps";
 import type { LauncherPlatform, LauncherRuntime } from "../../platform/tizen/launcherRuntime";
 import { describeApp } from "../../shared/apps/appPresentation";
 import type { SettingsServices } from "../types";
@@ -9,6 +10,16 @@ export const createSettingsServices = (runtime: LauncherRuntime, platform: Launc
   const artworkEnvironment = { tv: !!runtime.tizen };
   return {
     config: runtime.config,
+    dockSelection() {
+      const settings = runtime.settings.getSnapshot();
+      const apps = pinnedApps(runtime.apps.getSnapshot().all, true, settings, runtime.config.FIREPLACE_ID);
+      const sources = dockInputs(
+        runtime.inputs.getSnapshot().sources,
+        settings.saduSourcePins,
+        SADU_HOME_LIMIT - apps.length,
+      );
+      return { apps, ports: sources.map(sourcePin) };
+    },
     clock: runtime.clock,
     weather: runtime.weather,
     backgrounds: platform.backgrounds.list.map((background) => ({

@@ -1,4 +1,4 @@
-import type { AppRecord, AppsConfig, AppsPlatform, AppsService, AppsSnapshot } from "../contracts/apps";
+import type { AppCloseResult, AppRecord, AppsConfig, AppsPlatform, AppsService, AppsSnapshot } from "../contracts/apps";
 import type { InstalledApp } from "../contracts/launcher";
 import { createStore } from "../shared/state/createStore";
 import { equalRecord } from "../shared/state/equalRecord";
@@ -17,6 +17,13 @@ interface AppsDependencies {
 
 const CACHE_KEY = "aerotizen.apps.v1";
 const MAX_CACHED_APPS = 1000;
+// Launcher-visible tools exposed by Samsung Home, with non-store package names.
+const SAMSUNG_APP_SHORTCUTS = new Set([
+  "25emanual3.emanual",
+  "com.samsung.tv.gaminghub",
+  "com.samsung.tv.knox-browser-win365",
+  "org.tizen.art-app",
+]);
 
 const appRecords = (value: unknown): AppRecord[] | null => {
   if (!Array.isArray(value)) {
@@ -52,6 +59,7 @@ export const createAppsService = ({ catalog, config, platform, storage }: AppsDe
     }),
   );
   let disposed = false;
+  const closing = new Map<string, Promise<AppCloseResult>>();
   const discoveryListeners = new Set<() => void>();
   let pending: (() => void) | undefined;
 
@@ -95,6 +103,25 @@ export const createAppsService = ({ catalog, config, platform, storage }: AppsDe
   const isRealApp = (app: AppRecord) =>
     app.show !== false && (config.STORE_PACKAGE.test(app.packageId || "") || !!catalog.preloadedStoreId(app.id));
   const service: AppsService = {
+    canClose: (id) => !disposed && store.getSnapshot().all.some((app) => app.id === id) && !!platform.canClose?.(id),
+    close(app) {
+      if (!service.canClose?.(app.id) || !platform.close) {
+        return Promise.resolve("unavailable");
+      }
+      const pendingClose = closing.get(app.id);
+      if (pendingClose) {
+        return pendingClose;
+      }
+      const task = platform
+        .close(app)
+        .catch((): AppCloseResult => "failed")
+        .then((result) => {
+          closing.delete(app.id);
+          return result;
+        });
+      closing.set(app.id, task);
+      return task;
+    },
     getSnapshot: store.getSnapshot,
     subscribe: store.subscribe,
     subscribeDiscovery(listener) {
@@ -167,7 +194,10 @@ export const createAppsService = ({ catalog, config, platform, storage }: AppsDe
         const all = inventory
           .filter(
             (app) =>
-              isRealApp(app) && app.name && !config.HIDDEN_APPS.test(app.id) && !config.HIDDEN_APPS.test(app.name),
+              app.show !== false &&
+              app.name &&
+              (SAMSUNG_APP_SHORTCUTS.has(app.id) ||
+                (isRealApp(app) && !config.HIDDEN_APPS.test(app.id) && !config.HIDDEN_APPS.test(app.name))),
           )
           .map((app) => ({ id: app.id, name: app.name || "", icon: app.iconPath || "" }))
           .sort((left, right) => left.name.localeCompare(right.name));

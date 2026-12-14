@@ -13,4 +13,18 @@
   > :nth-child(3n + 1):last-child {
     grid-column: 3;
   }
+
+  /* A short choice set (2 to 4) stays on one row as a segmented control. */
+  &[data-columns="2"] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  &[data-columns="4"] {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  &[data-columns="2"] > :nth-child(n),
+  &[data-columns="4"] > :nth-child(n) {
+    grid-column: auto;
+  }
 }

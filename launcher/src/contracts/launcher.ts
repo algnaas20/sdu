@@ -22,6 +22,7 @@ export interface InstalledApp {
   readonly storeId?: string;
 }
 export interface InputOption {
+  readonly connected?: boolean;
   readonly placeholder?: string;
   readonly port: string;
 }
@@ -65,6 +66,7 @@ export interface ClockService extends Store<number> {
     measureText: (value: string) => number,
     onWidth: (width: number) => void,
   ): () => void;
+  setActive?(active: boolean): void;
   start(): void;
   tick(): void;
 }

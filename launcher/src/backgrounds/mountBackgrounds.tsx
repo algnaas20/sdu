@@ -19,6 +19,7 @@ export const mountBackgrounds = (
   runtime: Pick<LauncherRuntime, "inputs" | "settings">,
   weather: WeatherPhotoSource,
   previous?: BackgroundState,
+  staticBackdrop = false,
 ) => {
   let generation = 0;
   let previewBackground: BackgroundPreview | null = null;
@@ -28,6 +29,10 @@ export const mountBackgrounds = (
     getSnapshot: status.getSnapshot,
     subscribe: status.subscribe,
     check() {
+      if (staticBackdrop) {
+        status.set(false);
+        return;
+      }
       if (status.getSnapshot() === undefined) {
         status.set(probeWebGL(layer.ownerDocument));
       }
@@ -41,7 +46,7 @@ export const mountBackgrounds = (
       render(
         state && (
           <BackgroundLayer cinemaBackdrop={cinemaBackdrop} state={state} document={layer.ownerDocument}>
-            {scene && (
+            {scene && !staticBackdrop && (
               <BackgroundSceneView
                 key={scene.anim === "stage" ? scene.id : generation++}
                 scene={scene}

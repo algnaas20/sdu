@@ -55,7 +55,7 @@ export const createClockService = ({
 }: {
   platform: ClockPlatform;
   now: () => number;
-  timers: Pick<Window, "setInterval"> & Partial<Pick<Window, "setTimeout" | "clearTimeout">>;
+  timers: Pick<Window, "setInterval"> & Partial<Pick<Window, "clearInterval" | "setTimeout" | "clearTimeout">>;
 }): ClockService => {
   const formatters = new Map<string, Intl.DateTimeFormat>();
   const localFormatter = (options: Intl.DateTimeFormatOptions, locales = platform.getLocales()) => {
@@ -188,6 +188,17 @@ export const createClockService = ({
     store.set({ time: now() });
   };
   let started = false;
+  let active = true;
+  let interval: number | undefined;
+  const schedule = () => {
+    if (started && active && interval === undefined) {
+      interval = timers.setInterval(() => {
+        if (active) {
+          tick();
+        }
+      }, TICK_INTERVAL_MS);
+    }
+  };
 
   return {
     getSnapshot: () => store.getSnapshot().time,
@@ -277,6 +288,20 @@ export const createClockService = ({
       };
     },
     tick,
+    setActive(value) {
+      if (active === value) {
+        return;
+      }
+      active = value;
+      if (!active && interval !== undefined && timers.clearInterval) {
+        timers.clearInterval(interval);
+        interval = undefined;
+      }
+      if (active && started) {
+        tick();
+        schedule();
+      }
+    },
     start() {
       if (started) {
         return;
@@ -284,7 +309,7 @@ export const createClockService = ({
       started = true;
       // The initial render just created these formatters. Refresh time without discarding them at boot.
       store.set({ time: now() });
-      timers.setInterval(tick, TICK_INTERVAL_MS);
+      schedule();
     },
   };
 };

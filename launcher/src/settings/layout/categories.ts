@@ -1,15 +1,17 @@
-import { AppWindow, Cable, Clock, CloudSun, Image, Info, Languages, LayoutDashboard } from "lucide-preact";
+import { AppWindow, Cable, Gauge, Info, LayoutDashboard, MoonStar } from "lucide-preact";
+// Only the sections that drive the Sadu home. Older panes (themes, wallpapers, header clock, weather city,
+// language) are not shown: the Sadu home ignores them, and their stored values stay untouched.
 export const categories = [
-  { id: "appearance", title: "settings.appearance.title", hint: "settings.appearance.hint", icon: LayoutDashboard },
+  { id: "appearance", title: "sadu.homeSettings", hint: "sadu.homeSettingsHint", icon: LayoutDashboard },
   { id: "apps", title: "settings.apps.title", hint: "settings.apps.hint", icon: AppWindow },
-  { id: "wallpaper", title: "settings.wallpaper.title", hint: "settings.wallpaper.hint", icon: Image },
-  { id: "status", title: "settings.status.title", hint: "settings.status.hint", icon: Clock },
-  { id: "weather", title: "weather.title", hint: "settings.weather.hint", icon: CloudSun },
   { id: "sources", title: "common.inputs", hint: "settings.sources.hint", icon: Cable },
-  { id: "language", title: "settings.language.title", hint: "settings.language.hint", icon: Languages },
+  { id: "idle", title: "sadu.idleTitle", hint: "sadu.idleSectionHint", icon: MoonStar },
+  { id: "system", title: "sadu.systemSettings", hint: "sadu.systemSettingsHint", icon: Gauge },
   { id: "about", title: "settings.about.title", hint: "settings.about.hint", icon: Info },
 ] as const;
-export type Category = (typeof categories)[number]["id"];
+export type VisibleCategory = (typeof categories)[number]["id"];
+// Retired panes keep their ids so their (unmounted) components still type-check.
+export type Category = VisibleCategory | "language" | "status" | "wallpaper" | "weather";
 export interface SettingsDrawerState {
   category: Category;
   expanded: boolean;

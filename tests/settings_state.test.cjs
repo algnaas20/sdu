@@ -13,6 +13,8 @@ const harness = () => {
     customColour: "#000000",
     customGradient: { start: "#336699", end: "#ff0000", angle: 90 },
     home: ["one"],
+    // The owner has already arranged the dock, so toggles act on this list, not on the Samsung default dock.
+    saduDockCustomized: true,
     inputNames: {},
     speed: 1,
     homeCardColumns: 3,
@@ -177,7 +179,9 @@ test("key-router bridge delegates to current handlers and releases them on clean
   h.bridge.open();
   assert.equal(h.settings.getSnapshot().background, "aurora");
   assert.equal(h.bridge.isOpen(), true);
+  // The panel shows first; its controls become active on a later frame (or at once on the next request).
   assert.deepEqual(h.view.getSnapshot(), {
+    active: false,
     open: true,
     mounted: true,
     colourPicker: null,
@@ -185,6 +189,7 @@ test("key-router bridge delegates to current handlers and releases them on clean
   });
   h.bridge.open();
   assert.equal(h.view.getSnapshot().openedAt, 1000, "repeated open preserves the preview timestamp");
+  assert.equal(h.view.getSnapshot().active, true, "a repeated open finishes the pending steps");
   const events = [];
   const old = h.bridge.register({
     focus() {
@@ -210,6 +215,7 @@ test("key-router bridge delegates to current handlers and releases them on clean
   h.bridge.close();
   assert.deepEqual(events, ["focus", 40, "blur"]);
   assert.deepEqual(h.view.getSnapshot(), {
+    active: false,
     open: false,
     mounted: true,
     colourPicker: null,
