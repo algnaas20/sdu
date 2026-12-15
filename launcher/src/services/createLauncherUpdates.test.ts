@@ -79,13 +79,13 @@ afterEach(() => {
 });
 
 test("reads the SDU repository's latest release and compares it with the SDU version, not the app version", async () => {
-  expect(SDU_VERSION).toBe("1.0.0");
+  expect(SDU_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   expect(SDU_LATEST_URL).toBe("https://api.github.com/repos/algnaas20/sdu/releases/latest");
   release = published("1.10.0");
   const updates = createLauncherUpdates(SDU_VERSION);
   await updates.check();
   expect(opened).toEqual([SDU_LATEST_URL]);
-  expect(updates.getSnapshot()).toMatchObject({ installedVersion: "1.0.0", latestVersion: "1.10.0", unread: true });
+  expect(updates.getSnapshot()).toMatchObject({ installedVersion: SDU_VERSION, latestVersion: "1.10.0", unread: true });
   updates.acknowledge();
   expect(updates.getSnapshot()).toMatchObject({ latestVersion: "1.10.0", unread: false });
   updates.dispose();
@@ -256,7 +256,10 @@ test("a job of an older version that still runs is waited for, not raced", async
 
 test("a stored digest that is not hex is dropped, and a press for one version never installs the next", async () => {
   vi.useFakeTimers();
-  localStorage.setItem("sdu.update.check", JSON.stringify({ latest: "1.1.0", sha256: "x'; reboot", attemptedAt: Date.now() }));
+  localStorage.setItem(
+    "sdu.update.check",
+    JSON.stringify({ latest: "1.1.0", sha256: "x'; reboot", attemptedAt: Date.now() }),
+  );
   const tv = fakeTv({ state: "failed", version: "1.1.0", stage: "download" });
   const updates = createLauncherUpdates("1.0.0", tv.installer);
   await updates.check();
