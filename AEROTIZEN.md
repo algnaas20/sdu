@@ -1,3 +1,5 @@
+> **Upstream AeroTizen reference, not the SDU install path.** To install SDU, use [INSTALL.md](INSTALL.md) and [SDU-SETUP.md](SDU-SETUP.md).
+
 # AeroTizen
 
 [![CI](https://github.com/helalaou/AeroTizen/actions/workflows/ci.yml/badge.svg)](https://github.com/helalaou/AeroTizen/actions/workflows/ci.yml)

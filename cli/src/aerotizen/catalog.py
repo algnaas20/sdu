@@ -15,6 +15,7 @@ PROTECTED_PKGS = {
     "aQjWjLsPaO",  # MultiScreenWebLauncher
     "30IKH0OX8U",  # Aria video background services
     "DclHome001",  # this project's own launcher
+    "SaduIdle01",  # SDU's own screen-saver app
     "org.aerotizen.roothelper",  # this project's root helper
     "com.samsung.tv.SecurityCenter",  # reported as removable on the Tizen 9 Frame
     "org.tizen.browser",  # Samsung's built-in TV browser

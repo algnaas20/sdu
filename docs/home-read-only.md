@@ -1,3 +1,5 @@
+> **Upstream AeroTizen reference, not the SDU install path.** To install SDU, use [INSTALL.md](../INSTALL.md) and [SDU-SETUP.md](../SDU-SETUP.md).
+
 # Read native Home state and save a baseline
 
 These commands inspect the TV's current native Home assignment and preserve the

@@ -4,36 +4,18 @@ SDU is installed from this repository: https://github.com/algnaas20/sdu
 
 You need a Samsung TV with Tizen (tested on an S90C, Tizen 9), a Windows, macOS or Linux computer
 on the same network as the TV, and your own Samsung account (it is used to make your own signing
-certificate; nobody else's certificate works on your TV).
+certificate; nobody else's certificate works on your TV). The assistant installs Node.js, git and
+Python 3.10+ on the computer if they are missing.
 
-The easiest way is to give the prompt below to an AI coding assistant on your computer (one that
-can run commands, such as Claude Code). It does the steps and asks you when it needs you, for
-example to switch on Developer Mode on the TV or to sign in to your Samsung account.
+Give the prompt below to an AI coding assistant on your computer (one that can run commands, such
+as Claude Code). It follows [SDU-SETUP.md](SDU-SETUP.md): it installs SDU, offers to remove heavy
+apps, tunes the TV's start-up settings and the Home key, and asks you before each change.
 
 ## Prompt for the AI assistant
 
-Copy everything in the box:
-
 ```text
-Install SDU on my Samsung TV from https://github.com/algnaas20/sdu.
-
-1. Clone the repository (the latest release tag, vX.Y.Z, if there is one; otherwise main) and read
-   README.md, INSTALL.md, AEROTIZEN.md (Quick Start) and docs/manage-installation.md before you run
-   anything.
-2. Check what I have: Node.js 20.19+ (or 22.12+), git, and my TV's IP address. Ask me for anything
-   you cannot find; do not guess.
-3. Walk me through switching on Developer Mode on the TV with this computer's IP address, if it is
-   not on yet.
-4. Build: npm ci, then npm run build (the app ends up in dist/launcher).
-5. Make MY OWN Samsung signing certificate for MY TV (Samsung account sign-in), and sign and
-   install the build on the TV the way AEROTIZEN.md describes. Never use a certificate, password or
-   file from anyone else, and never send my certificate anywhere.
-6. Start the app on the TV and tell me what I should see (the Sadu home screen in Arabic).
-7. Tell me in plain words how updates reach me (see "Updates" below), and which of the two cases
-   applies to my TV.
-
-Stop and ask me before anything that changes the TV beyond installing this app, and before any
-root or "jailbreak" tool. Do not run root tools unless I ask for them.
+Clone https://github.com/algnaas20/sdu, read SDU-SETUP.md and follow it with me step by step.
+Talk to me in simple Arabic and ask me before every change to the TV.
 ```
 
 ## Updates
@@ -71,9 +53,16 @@ enter the tag.
 حقك. الحساب يسوي لك شهادة توقيع خاصة فيك، وشهادة أي أحد ثاني ما تشتغل على شاشتك.
 
 أسهل طريقة: انسخ البرومت اللي فوق (داخل المربع) وعطه للذكاء الاصطناعي في كمبيوترك (مثل Claude
-Code). هو يسوي الخطوات ويسألك إذا احتاجك، مثل تشغيل وضع المطوّر في الشاشة أو تسجيل الدخول
-بحساب سامسونج.
+Code). هو يمشي على الدليل `SDU-SETUP.md` خطوة خطوة ويكلمك بالعربي:
 
+- يجهّز الكمبيوتر، ويعلّمك تشغّل وضع المطوّر في الشاشة ضغطة ضغطة.
+- يسوي لك شهادة توقيع بحسابك أنت، ويثبّت النظام.
+- يعرض لك البرامج الثقيلة ويشرح كل واحد بسطر، ويحذف بس اللي توافق عليه، ويعلّمك تطفي اللي
+  سامسونج تمنع حذفه.
+- يضبط الشاشة: يطفي تشغيل آخر برنامج وSamsung TV Plus تلقائيًا، ويحفظ الواجهة الأصلية قبل أي
+  تغيير، ويخلي زر Home يفتح نظامنا، ويشرح لك كيف ترجع لكل شي.
+
+وقبل أي تغيير في الشاشة يسألك أول.
 التحديثات تجي من هذا المستودع مباشرة، وما لها علاقة بجهاز أحد ثاني:
 
 - إذا الشاشة فيها صلاحية روت (للمتقدمين): تنزّل التحديث لحالها وتثبّته لما تضغط موافق، أو لحالها

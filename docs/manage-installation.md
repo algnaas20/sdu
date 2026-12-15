@@ -1,3 +1,5 @@
+> **Upstream AeroTizen reference, not the SDU install path.** To install SDU, use [INSTALL.md](../INSTALL.md) and [SDU-SETUP.md](../SDU-SETUP.md).
+
 # Update or remove AeroTizen
 
 Start with the [Quick Start](../README.md#quick-start) if this is your first install.

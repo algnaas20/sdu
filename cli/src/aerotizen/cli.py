@@ -6,6 +6,8 @@
   aerotizen apps --json         list installed apps with their Tizen IDs
   aerotizen debloat             pick packages to remove, then remove them
   aerotizen debloat --remove PKGID[,PKGID...] [--yes]
+  aerotizen tidy                preview SDU cleanup and tuning (no changes)
+  aerotizen tidy --remove PKGID[,PKGID] [--native-home] --yes  apply the approved parts
   aerotizen certs               sign in to Samsung, create signing certs for this TV
   aerotizen install launcher    download, sign, and install the latest launcher
   aerotizen install PATH        sign + install a local app folder or .wgt
@@ -68,7 +70,8 @@ def snapshot(host, text):
     os.makedirs(STATE_DIR, exist_ok=True)
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
     path = os.path.join(STATE_DIR, f"{host}-applist-{stamp}.txt")
-    with open(path, "w") as f:
+    # App titles can be Arabic or other non-Latin text; Windows' default code page cannot hold them.
+    with open(path, "w", encoding="utf-8") as f:
         f.write(text)
     return path
 
@@ -201,6 +204,53 @@ def _debloat(args, host, s):
             "  Home > Apps > Settings (gear, top right) > select the app > Delete\n"
             "  Apps: " + ", ".join(refused)
         )
+
+
+def _tidy_home_state(session, host):
+    """Read native Home without changing it; any failure only means the plan cannot show it."""
+    from aerotizen import home
+
+    try:
+        home.load_helper()
+        info = home.device_info(session, host, state_dir=STATE_DIR)
+        status = home.read_status(session, None, info)
+        identity = status["device"]["identity_sha256"]
+        backup = home.default_backup_path(identity, state_dir=STATE_DIR)
+        return {"available": True, "mode": status["home"]["mode"], "backup": backup.is_file()}
+    except (OSError, SdbError, ValueError, KeyError) as exc:
+        return {"available": False, "reason": str(exc) or type(exc).__name__}
+
+
+def cmd_tidy(args):
+    from aerotizen import tidy
+
+    chosen = [p.strip() for p in (args.remove or "").split(",") if p.strip()]
+    if args.yes and not chosen and not args.native_home:
+        sys.exit("Nothing to apply: pass --remove PKGID[,PKGID] and/or --native-home with --yes.")
+    host = pick_tv(args)
+    with require_sdb(host) as s:
+        text = s.applist()
+        saved = snapshot(host, text)
+        if not args.json:
+            print("snapshot:", saved)
+        home_state = _tidy_home_state(s, host) if not args.yes else None
+        plan = tidy.build_plan(packages(text), home_state)
+        if not args.yes:
+            if args.json:
+                print(json.dumps(plan, indent=2))
+            else:
+                print(tidy.render(plan))
+                print("\nNo changes made. Apply with: tidy --remove PKGID[,PKGID] [--native-home] --yes")
+            return
+        ok, refused = tidy.check_choice(plan, chosen)
+        if not ok:
+            for pkgid, reason in refused:
+                print(f"refused  {pkgid}: {reason}")
+            sys.exit("Nothing was changed.")
+        if chosen:
+            _debloat(argparse.Namespace(remove=",".join(chosen), yes=True), host, s)
+    if args.native_home:
+        cmd_home(argparse.Namespace(home_command="apply", yes=True, backup=None, json=False, tv=host))
 
 
 def cert_dir_for(duid):
@@ -873,6 +923,12 @@ def main():
     p.add_argument("--remove")
     p.add_argument("--yes", action="store_true")
     p.set_defaults(fn=cmd_debloat)
+    p = sub.add_parser("tidy", help="preview SDU cleanup and tuning; --yes applies the chosen parts")
+    p.add_argument("--remove", metavar="PKGID[,PKGID]", help="packages to remove (from the preview)")
+    p.add_argument("--native-home", action="store_true", help="also make the Home key open SDU")
+    p.add_argument("--yes", action="store_true", help="apply; default is a read-only preview")
+    p.add_argument("--json", action="store_true", help="print the preview as JSON")
+    p.set_defaults(fn=cmd_tidy)
     p = sub.add_parser("certs")
     p.add_argument("--force", action="store_true")
     p.set_defaults(fn=cmd_certs)

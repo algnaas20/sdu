@@ -32,13 +32,12 @@ Checks: `npm run lint`, `npm run test:components`, `npm test`.
 
 ## Install the launcher
 
-The short way, for anyone: [INSTALL.md](INSTALL.md) has a prompt to give an AI assistant on your
-computer, which does the steps below for you.
-
-SDU installs the same way as an AeroTizen local build: Developer Mode on the TV, your own
-Samsung certificate, then install. Follow [AEROTIZEN.md](AEROTIZEN.md) (Quick Start) and
-[docs/manage-installation.md](docs/manage-installation.md#test-a-local-build). No signed package
-is shipped here; you sign with your own certificate.
+[INSTALL.md](INSTALL.md) has a two-line prompt to give an AI assistant on your computer. The
+assistant follows [SDU-SETUP.md](SDU-SETUP.md): Developer Mode, your own Samsung certificate,
+build and install, optional cleanup of heavy apps (`aerotizen tidy`, a preview until you approve),
+start-up settings, the Home key, undo and updates. No root step and no signed package: you sign
+with your own certificate. Do not use AeroTizen's own install steps (`install launcher`), which
+install upstream AeroTizen instead of SDU.
 
 ## Optional: the native picture and idle watcher (rooted TVs only)
 

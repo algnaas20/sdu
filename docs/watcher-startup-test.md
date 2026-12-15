@@ -1,3 +1,5 @@
+> **Upstream AeroTizen reference, not the SDU install path.** To install SDU, use [INSTALL.md](../INSTALL.md) and [SDU-SETUP.md](../SDU-SETUP.md).
+
 # Watcher startup test for issue 188
 
 This build starts the background watcher through `wrt:service` on Tizen 10.

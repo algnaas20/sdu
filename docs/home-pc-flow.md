@@ -1,3 +1,5 @@
+> **Upstream AeroTizen reference, not the SDU install path.** To install SDU, use [INSTALL.md](../INSTALL.md) and [SDU-SETUP.md](../SDU-SETUP.md).
+
 # Home button and startup
 
 Both Home options run on the TV after setup and work without root.

@@ -1,3 +1,5 @@
+> **Upstream AeroTizen reference, not the SDU install path.** To install SDU, use [INSTALL.md](../INSTALL.md) and [SDU-SETUP.md](../SDU-SETUP.md).
+
 # AeroTizen desktop
 
 Use AeroTizen Desktop to find and save Samsung TVs, install the launcher and local apps,

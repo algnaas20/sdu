@@ -1,3 +1,5 @@
+> **Upstream AeroTizen reference, not the SDU install path.** To install SDU, use [INSTALL.md](../INSTALL.md) and [SDU-SETUP.md](../SDU-SETUP.md).
+
 # Dynamic weather wallpapers
 
 Related to [#19 — More wallpapers, and use wallpapers already on the TV](https://github.com/helalaou/AeroTizen/issues/19).

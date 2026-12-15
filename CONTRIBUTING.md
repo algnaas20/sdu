@@ -1,3 +1,5 @@
+> **Upstream AeroTizen reference, not the SDU install path.** To install SDU, use [INSTALL.md](INSTALL.md) and [SDU-SETUP.md](SDU-SETUP.md).
+
 # Contributing
 
 Thanks for taking a look. The most useful contribution is trying AeroTizen on your TV and
@@ -7,8 +9,8 @@ only a handful of models have been tested so far.
 ## Development setup
 
 ```bash
-git clone https://github.com/helalaou/AeroTizen
-cd AeroTizen
+git clone https://github.com/algnaas20/sdu
+cd sdu
 python3 -m venv .venv && source .venv/bin/activate
 pip install -e ".[dev]"     # the aerotizen CLI + pytest + ruff
 npm ci                      # launcher build, lint and formatting tools

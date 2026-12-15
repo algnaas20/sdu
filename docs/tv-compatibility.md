@@ -1,3 +1,5 @@
+> **Upstream AeroTizen reference, not the SDU install path.** To install SDU, use [INSTALL.md](../INSTALL.md) and [SDU-SETUP.md](../SDU-SETUP.md).
+
 # TV compatibility
 
 **The launcher requires Tizen 5.0 or later.** It targets Chromium 63, the web
