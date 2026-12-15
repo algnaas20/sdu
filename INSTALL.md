@@ -48,6 +48,21 @@ anyone else's computer or TV.
   "Update SDU on my TV to the latest release of https://github.com/algnaas20/sdu", and it rebuilds
   and reinstalls it with your own certificate. Your settings stay.
 
+## Publishing a new version (maintainers)
+
+1. Raise `SDU_VERSION` in `launcher/src/shared/sduVersion.ts` (for example `1.0.1`). Leave
+   `launcher/version.txt` as it is.
+2. Run the checks: `npm run lint`, `npm run test:components`, `npm test`, `npm run build`.
+3. Commit, then tag the commit with the same number: `git tag -a v1.0.1 -m "SDU 1.0.1"`.
+4. Push `main` and the tag (`git push origin main`, then `git push origin v1.0.1`).
+5. The `Release` workflow (`.github/workflows/release.yml`) builds the package and publishes the
+   GitHub Release `v1.0.1` with `sdu-1.0.1.wgt` and `sdu-1.0.1.wgt.sha256`. It refuses a tag that
+   is not `v` + `SDU_VERSION`, and it never replaces a release that already exists.
+6. TVs see the new release the next time Home is shown (at most once every 6 hours), or at once from «عن النظام».
+
+To publish an existing tag again after a failed run, open Actions > Release > Run workflow and
+enter the tag.
+
 ## بالعربي
 
 النظام يتثبّت من هذا المستودع: https://github.com/algnaas20/sdu
@@ -65,3 +80,11 @@ Code). هو يسوي الخطوات ويسألك إذا احتاجك، مثل ت
   إذا اخترت «تلقائي» في الإعدادات ← «عن النظام». وما تحتاج شهادة.
 - غير كذا: يطلع لك تنبيه جنب الترس إن فيه نسخة جديدة. قل للذكاء الاصطناعي: «حدّث SDU على
   شاشتي لآخر إصدار من https://github.com/algnaas20/sdu»، ويثبّته لك من جديد، وإعداداتك تبقى.
+
+### إصدار نسخة جديدة (لصاحب المستودع)
+
+1. غيّر الرقم `SDU_VERSION` في `launcher/src/shared/sduVersion.ts` (مثلًا `1.0.1`).
+2. شغّل الفحوص، واحفظ التعديل، وحط الوسم بنفس الرقم: `v1.0.1`.
+3. ارفع `main` والوسم.
+4. قيت هب يجهّز الإصدار لحاله ويرفق ملفي التحديث، والشاشات تشوفه في فحصها الجاي. إذا الوسم ما يطابق
+   الرقم اللي في الكود، يرفض ولا ينشر شي.
