@@ -19,6 +19,8 @@ other than the maintainer's own, so check each result and tell the owner plainly
   - `aerotizen install launcher`, `aerotizen update launcher`, `aerotizen update cli`: these
     download upstream AeroTizen (github.com/helalaou/AeroTizen) and would replace SDU.
 - Do not follow `AEROTIZEN.md` or other upstream docs as install steps; they describe AeroTizen.
+- The one exception for root work is step 12, only on a TV that already has a root shell and
+  only with the owner's yes for each group.
 
 ## 1. The computer
 
@@ -210,3 +212,10 @@ aerotizen logs export
 ```
 
 Share the exported report only with the owner's permission.
+
+## 12. Lighter Samsung (optional)
+
+When SDU works, offer the owner [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md): «أقدر أخفف خدمات سامسونج
+اللي ما تستخدمها، وأسألك قبل كل وحدة.» Part A there needs only the remote. Parts B and C need a
+TV that already has a root shell on port 9000; without one, do part A and stop. After that the
+owner only installs SDU's updates.

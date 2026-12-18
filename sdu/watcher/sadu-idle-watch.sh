@@ -1,5 +1,7 @@
 #!/bin/sh
 if [ -f /opt/usr/share/sadu-home/optional-features-enabled ] && [ -f /opt/usr/share/sadu-home/apply-optional-features.sh ]; then /bin/sh -c "$(cat /opt/usr/share/sadu-home/apply-optional-features.sh)"; fi
+# Samsung tuning chosen by the owner (SAMSUNG-TUNING.md); the hook checks its own enabled flag.
+if [ -f /opt/usr/share/sadu-home/apply-samsung-tuning.sh ]; then /bin/sh -c "$(cat /opt/usr/share/sadu-home/apply-samsung-tuning.sh)"; fi
 # One local motion detector. Exit restores the native OLED fallback.
 LOCK=/tmp/sadu-global-idle.lock
 if [ -f "$LOCK/pid" ] && kill -0 "$(cat "$LOCK/pid")" 2>/dev/null; then exit 0; fi

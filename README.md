@@ -39,6 +39,13 @@ start-up settings, the Home key, undo and updates. No root step and no signed pa
 with your own certificate. Do not use AeroTizen's own install steps (`install launcher`), which
 install upstream AeroTizen instead of SDU.
 
+## Optional: a lighter Samsung
+
+[SAMSUNG-TUNING.md](SAMSUNG-TUNING.md) is a step-by-step guide for an AI assistant: every change
+made to Samsung's own services on the maintainer's TV (AI mode, voice, SmartThings, ads, TV Plus,
+phone casting and more), with the reason, a check and an undo for each. Remote-only steps work on
+any TV; the rest needs a root shell.
+
 ## Optional: the native picture and idle watcher (rooted TVs only)
 
 `sdu/watcher` is a small .NET 6 program that runs as root on the TV. It needs a TV that already
@@ -78,7 +85,15 @@ fails quietly after a few tries and the rest of SDU works normally.
 - Picture profiles change only from edits made in Samsung's picture menus or quick panel; a mode the
   TV switches by itself (for example when a video starts) is put back, not saved.
 - Apps left in the background for 12 hours are closed to free memory (never Home, the screen saver
-  or services). Set the hours in `/opt/usr/share/sadu-home/background-close-hours`; `0` turns it off.
+  or services). Choose never, 4, 8, 12 or 24 hours in Settings «الأداء والصورة», where a status line
+  shows free memory and a button closes background apps now.
+- From SDU 1.0.3: the launcher reaches the root shell on `127.0.0.1` first, so nothing needs the
+  network or the router; the always-running background service restarts the watcher within a minute
+  if it stops (a watcher whose heartbeat `/tmp/sadu-watcher-beat` is older than 90 s is restarted).
+- Settings «السكون» also has a sleep timer (30 minutes to 2 hours, carried out by the watcher
+  with the power key, also inside apps) and «السكون فوق مداخل HDMI» (off by default: Samsung keeps
+  protecting the panel on HDMI sources). «الأداء والصورة» can move the remote's Prime Video key to
+  Emby and its Disney+ key to YouTube (off by default).
 
 ### Security
 

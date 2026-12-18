@@ -18,6 +18,19 @@ Clone https://github.com/algnaas20/sdu, read SDU-SETUP.md and follow it with me 
 Talk to me in simple Arabic and ask me before every change to the TV.
 ```
 
+## Lighter Samsung (optional)
+
+[SAMSUNG-TUNING.md](SAMSUNG-TUNING.md) holds every change SDU's maintainer made to Samsung's own
+services on his TV (what was turned off and why, how to check it, how to undo it). Give your
+assistant this prompt after SDU is installed:
+
+```text
+Read https://github.com/algnaas20/sdu/blob/main/SAMSUNG-TUNING.md and follow it with me step by
+step on my TV. Talk to me in simple Arabic and ask me before every change.
+```
+
+Without a root shell on the TV only its remote steps apply (for example turning AI mode off).
+
 ## Updates
 
 Every installed SDU reads this repository's latest GitHub Release by itself. It never talks to
