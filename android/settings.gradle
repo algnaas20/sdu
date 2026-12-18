@@ -1,0 +1,17 @@
+// SDU for Android TV: a thin shell around the same launcher bundle as the Samsung build (`npm run build:android`).
+pluginManagement {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories {
+        google()
+        mavenCentral()
+    }
+}
+rootProject.name = "sdu-android"
+include ":app"

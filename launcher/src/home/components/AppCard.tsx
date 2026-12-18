@@ -2,6 +2,7 @@ import { memo } from "preact/compat";
 import { useMemo } from "preact/hooks";
 
 import type { InstalledApp } from "../../contracts/launcher";
+import { ANDROID_ICON_ORIGIN } from "../../platform/android/androidIconOrigin";
 import { knownAppLogo } from "../saduApps";
 import type { HomeEnvironment } from "../types";
 
@@ -22,7 +23,8 @@ export const AppCard = memo(
     onHome?: boolean;
     library?: boolean;
   }) => {
-    const logo = knownAppLogo(app.id);
+    // On Android TV every app has a 16:9 banner (served by the SDU shell); Samsung icons are too small for a tile.
+    const logo = knownAppLogo(app.id) ?? (app.icon?.startsWith(ANDROID_ICON_ORIGIN) ? app.icon : undefined);
     const presentation = useMemo(() => env.describe(app), [env, app]);
     return (
       <HomeAppCard

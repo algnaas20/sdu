@@ -14,7 +14,13 @@ import launcherBrowser from "./launcher-browser.json" with { type: "json" };
 
 const root = fileURLToPath(new URL("./", import.meta.url));
 const source = path.join(root, "launcher");
-const outputNames: Readonly<Record<string, string>> = { demo: "demo", "tv-dev": "launcher-dev" };
+const outputNames: Readonly<Record<string, string>> = {
+  demo: "demo",
+  "tv-dev": "launcher-dev",
+  android: "launcher-android",
+};
+// Entry per build mode; the Android TV shell loads `dist/launcher-android` from its assets.
+const entries: Readonly<Record<string, string>> = { demo: "src/dev.ts", android: "src/android.ts" };
 const TV_CHROMIUM_MAJOR = launcherBrowser.chromiumMajor;
 const TV_BROWSER_TARGET = "chrome" + TV_CHROMIUM_MAJOR;
 const TV_LOGICAL_MARGIN = /^-webkit-margin-(start|end)$/;
@@ -227,7 +233,7 @@ export default defineConfig(({ command, mode }) => {
       emptyOutDir: false,
       minify: true,
       lib: {
-        entry: path.join(source, mode === "demo" ? "src/dev.ts" : "src/index.ts"),
+        entry: path.join(source, entries[mode] ?? "src/index.ts"),
         name: "AeroTizenLauncher",
         formats: ["iife"],
         fileName: () => "launcher-ui.js",

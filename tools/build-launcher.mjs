@@ -10,10 +10,15 @@ import { build } from "vite";
 import { markDevBuild } from "./dev-build-badge.mjs";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
-const { values } = parseArgs({ options: { dev: { type: "boolean" }, demo: { type: "boolean" } } });
-if (values.dev && values.demo) throw new Error("Choose either --dev or --demo.");
-const tvName = values.dev ? "launcher-dev" : "launcher";
-const tvMode = values.dev ? "tv-dev" : "production";
+const { values } = parseArgs({
+  options: { dev: { type: "boolean" }, demo: { type: "boolean" }, android: { type: "boolean" } },
+});
+if ([values.dev, values.demo, values.android].filter(Boolean).length > 1) {
+  throw new Error("Choose one of --dev, --demo or --android.");
+}
+const target = (values.android && "android") || (values.dev && "dev") || "tv";
+const tvName = { android: "launcher-android", dev: "launcher-dev", tv: "launcher" }[target];
+const tvMode = { android: "android", dev: "tv-dev", tv: "production" }[target];
 const name = values.demo ? "demo" : tvName;
 const mode = values.demo ? "demo" : tvMode;
 const output = path.join(root, "dist", name);

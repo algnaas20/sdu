@@ -14,7 +14,6 @@ const netflixIcon = dockIcon("netflix.png");
 const vetroIcon = dockIcon("vetro.png");
 const youtubeIcon = dockIcon("youtube.png");
 
-
 const homeLogos: Record<string, string> = {
   "25emanual3.emanual": manualIcon,
   "com.samsung.tv.gaminghub": gamingIcon,
@@ -25,6 +24,10 @@ const homeLogos: Record<string, string> = {
   "SL8B277PEZ.Thmanyah": thmanyahIcon,
   "org.tizen.browser": browserIcon,
   "3TVGToDHoQ.ZeroPlayer": playerIcon,
+  // Android TV builds of the same apps (SDU Android); the others use the TV banner the shell serves.
+  "com.google.android.youtube.tv": youtubeIcon,
+  "com.netflix.ninja": netflixIcon,
+  "com.thmanyah.shasha.tv": thmanyahIcon,
 };
 
 export const knownAppLogo = (id: string) => homeLogos[id];
@@ -36,8 +39,19 @@ const samsungHome = [
   "org.tizen.browser",
   "3TVGToDHoQ.ZeroPlayer",
 ] as const;
+// The dock of the owner's TCL (its previous launcher, as on screen 2026-12-18). Each TV keeps only the apps it has.
+const androidHome = [
+  "io.gh.reisxd.tizentube.cobalt",
+  "com.thmanyah.shasha.tv",
+  "com.az.tv.rtarabic",
+  "net.mbc.shahidTV",
+  "com.netflix.ninja",
+  "com.disneyplus.mea",
+  "com.google.android.youtube.tv",
+] as const;
+const defaultHome = [...samsungHome, ...androidHome];
 export const saduAppOrder = (settings: SettingsSnapshot): readonly string[] =>
-  settings.saduDockCustomized ? settings.home : samsungHome;
+  settings.saduDockCustomized ? settings.home : defaultHome;
 export const LIBRARY_COLUMNS = 6;
 export const SADU_HOME_LIMIT = 8;
 

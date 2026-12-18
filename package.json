@@ -9,6 +9,7 @@
     "build": "npm run typecheck && node tools/build-launcher.mjs",
     "build:dev": "npm run build -- --dev",
     "build:demo": "npm run build -- --demo",
+    "build:android": "npm run build -- --android",
     "dev": "vite",
     "test": "node --test tests/*.test.cjs",
     "test:service": "node tests/helpers/run_packaged_service_tests.cjs",

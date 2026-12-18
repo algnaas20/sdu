@@ -1,0 +1,64 @@
+plugins {
+    id "com.android.application"
+}
+
+// One version for both TVs: read SDU_VERSION from the launcher source.
+def sduVersion = (file("../../launcher/src/shared/sduVersion.ts").text =~ /SDU_VERSION = "(\d+)\.(\d+)\.(\d+)"/)[0]
+def versionParts = sduVersion[1..3].collect { it as int }
+
+def launcherBuild = file("../../dist/launcher-android")
+def generated = layout.buildDirectory.dir("generated/sdu")
+
+android {
+    namespace "io.github.algnaas20.sdu"
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "io.github.algnaas20.sdu"
+        minSdk 28
+        targetSdk 34
+        versionCode versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
+        versionName versionParts.join(".")
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    sourceSets {
+        main {
+            assets.srcDirs += generated.get().dir("assets").asFile
+            res.srcDirs += generated.get().dir("res").asFile
+        }
+    }
+}
+
+// The built launcher, without what only the Samsung widget uses (its background service and config.xml).
+tasks.register("copySduLauncher", Sync) {
+    doFirst {
+        if (!launcherBuild.isDirectory()) {
+            throw new GradleException("Run `npm run build:android` in the repository root first.")
+        }
+    }
+    from(launcherBuild) {
+        exclude "node_modules/**", "service/**", "assets/weather/**", "config.xml", "AGENTS.md", "CHANGELOG.md", "release.json"
+    }
+    into generated.get().dir("assets/launcher")
+}
+
+tasks.register("copySduIcon", Copy) {
+    from file("../../launcher/icon.png")
+    rename { "sdu_icon.png" }
+    into generated.get().dir("res/drawable")
+}
+
+tasks.named("preBuild") {
+    dependsOn "copySduLauncher", "copySduIcon"
+}
