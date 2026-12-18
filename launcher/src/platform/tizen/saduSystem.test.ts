@@ -72,6 +72,23 @@ test("checks the top native application and limits maintenance to Home helpers",
   dispose();
 });
 
+test("sends the watcher update with the first cleanup only, not with each maintenance pass", async () => {
+  const system = await import("./saduSystem");
+  const dispose = system.startSamsungHomeCleanup();
+  await vi.advanceTimersByTimeAsync(500);
+  expect(requests[0]?.body).toContain("printf %s");
+  const first = (JSON.parse(requests[0]?.body ?? "{}") as { cmd: string }).cmd;
+  expect(first.indexOf("nohup /bin/sh -c \"$(printf")).toBe(0);
+  requests[0]?.onload();
+  await vi.advanceTimersByTimeAsync(30000);
+  const later = requests.slice(1).map((request) => (JSON.parse(request.body) as { cmd: string }).cmd);
+  const maintenance = later.find((cmd) => cmd.includes("front_pid="));
+  expect(maintenance).toBeDefined();
+  expect(maintenance).not.toContain("printf %s '");
+  expect(maintenance).toContain("watcher-update -maxdepth 1 -name lock -type d -mmin -10");
+  dispose();
+});
+
 test("rechecks respawning Home helpers but sends nothing while hidden", async () => {
   const system = await import("./saduSystem");
   const dispose = system.startSamsungHomeCleanup();

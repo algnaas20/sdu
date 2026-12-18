@@ -4,7 +4,9 @@ Run after `npm run build`:
 
     python sdu/tv-tools/build_release_asset.py
 
-It zips dist/launcher (without AGENTS.md and the test cache in node_modules) into
+It zips dist/launcher (without AGENTS.md and the test cache in node_modules) and the watcher built in
+dist/watcher (as sadu-watcher/SaduMotionIdle.dll; the new launcher puts it in place on TVs that already run
+the watcher, launcher/src/platform/tizen/saduWatcherUpdate.ts) into
 dist/release/sdu-<version>.wgt, writes sdu-<version>.wgt.sha256 next to it, and prints both.
 <version> is SDU_VERSION from launcher/src/shared/sduVersion.ts. Attach both files to the release
 tagged v<version>.
@@ -31,6 +33,8 @@ SIGNATURE = re.compile(r"(^|/)(author-signature|signature\d+)\.xml$")
 # The same rule the TV applies to every name before it unpacks (saduUpdate.ts).
 NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]*$")
 MANIFEST = "sdu-files.sha256"
+WATCHER = ROOT / "dist" / "watcher" / "SaduMotionIdle.dll"
+WATCHER_NAME = "sadu-watcher/SaduMotionIdle.dll"
 SKIPPED_TOP = {"AGENTS.md", "node_modules"}
 # A fixed time keeps the package the same byte for byte when the build is the same.
 STAMP = (2020, 1, 1, 0, 0, 0)
@@ -58,7 +62,13 @@ def main():
         ),
         key=lambda path: path.relative_to(BUILT).as_posix(),
     )
+    if not WATCHER.is_file():
+        sys.exit("No watcher in " + str(WATCHER) + ": run dotnet build sdu/watcher/SaduMotionIdle.csproj -c Release -o dist/watcher first.")
     names = [path.relative_to(BUILT).as_posix() for path in files]
+    if WATCHER_NAME in names:
+        sys.exit("The launcher build must not hold " + WATCHER_NAME)
+    names.append(WATCHER_NAME)
+    files.append(WATCHER)
     signed = [name for name in names if SIGNATURE.search(name)]
     if signed:
         sys.exit("Refusing a signed build: " + ", ".join(signed))

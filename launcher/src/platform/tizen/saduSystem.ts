@@ -1,3 +1,5 @@
+import { watcherUpdateCommand } from "./saduWatcherUpdate";
+
 const STOCK_HOME_APPS = [
   "com.samsung.tv.csfs",
   "com.samsung.tv.homeupdateview",
@@ -149,9 +151,14 @@ export const startSamsungHomeCleanup = (): (() => void) => {
       return;
     }
     running = true;
+    // While the watcher update job (saduWatcherUpdate.ts) swaps the watcher, it starts the watcher itself; a lock
+    // older than 10 minutes is left from a power cut and no longer holds the start back.
     const startWatcher =
+      '[ -n "$(find /opt/usr/share/sadu-home/watcher-update -maxdepth 1 -name lock -type d -mmin -10 2>/dev/null)" ] || ' +
       'nohup /bin/sh -c "$(cat /opt/usr/share/sadu-home/sadu-idle-watch.sh)" >/opt/usr/share/sadu-home/idle-watch.log 2>&1 &';
     const command =
+      // Once per Home start or return: bring an installed watcher up to the copy this launcher carries.
+      (syncedIdle ? "" : watcherUpdateCommand() + "\n") +
       startWatcher +
       "\n" +
       // A native settings overlay can cover Home without hiding its web document.

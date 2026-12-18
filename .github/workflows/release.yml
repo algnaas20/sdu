@@ -66,6 +66,22 @@ jobs:
           npm ci --no-audit --no-fund
           npm run build
 
+      # The release package carries the watcher too; TVs that already run it take it after the update
+      # (launcher/src/platform/tizen/saduWatcherUpdate.ts). .NET 6 is the runtime on the TV.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "6.0.x"
+
+      - name: Check and build the watcher
+        run: |
+          set -o pipefail
+          dotnet build sdu/watcher/tests/ProfileChecks.csproj -c Release -o dist/watcher-tests -p:DebugType=none
+          dotnet dist/watcher-tests/ProfileChecks.dll | tee dist/watcher-tests/result.txt
+          passed=$(grep -c '^PASS ' dist/watcher-tests/result.txt)
+          if [ "$passed" -ne 7 ]; then echo "::error::Watcher checks: $passed of 7 passed"; exit 1; fi
+          dotnet build sdu/watcher/SaduMotionIdle.csproj -c Release -o dist/watcher -p:ContinuousIntegrationBuild=true -p:DebugType=none
+          test -f dist/watcher/SaduMotionIdle.dll
+
       - name: Package
         run: python sdu/tv-tools/build_release_asset.py
 

@@ -32,3 +32,5 @@ tests/native-boot-probe/obj/
 sdu/watcher/bin/
 sdu/watcher/obj/
 *.dll
+sdu/watcher/tests/bin/
+sdu/watcher/tests/obj/
