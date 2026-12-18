@@ -1,5 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import { watcherStartCommand } from "./saduWatcherStart";
+import { watcherUpdateCommand } from "./saduWatcherUpdate";
+
 let requests: RequestStub[] = [];
 class RequestStub {
   status = 200;
@@ -84,8 +87,8 @@ test("sends the watcher update with the first cleanup only, not with each mainte
   const later = requests.slice(1).map((request) => (JSON.parse(request.body) as { cmd: string }).cmd);
   const maintenance = later.find((cmd) => cmd.includes("front_pid="));
   expect(maintenance).toBeDefined();
-  expect(maintenance).not.toContain("printf %s '");
-  expect(maintenance).toContain("watcher-update -maxdepth 1 -name lock -type d -mmin -10");
+  expect(maintenance).not.toContain(watcherUpdateCommand());
+  expect(maintenance?.startsWith(watcherStartCommand)).toBe(true);
   dispose();
 });
 
@@ -145,7 +148,7 @@ test.each([
 ])("rejects unsuccessful native execution despite HTTP success: %j", async (reply) => {
   const system = await import("./saduSystem");
   const operation = system.requestSaduSystemResult("/exec", { cmd: "test" });
-  const assertion = expect(operation).rejects.toThrow("Vetro operation failed");
+  const assertion = expect(operation).rejects.toThrow("Root shell operation failed");
   requests[0].responseText = JSON.stringify(reply);
   requests[0].onload();
   await assertion;

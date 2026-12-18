@@ -1,3 +1,4 @@
+import { watcherStartCommand } from "./saduWatcherStart";
 import { watcherUpdateCommand } from "./saduWatcherUpdate";
 
 const STOCK_HOME_APPS = [
@@ -18,6 +19,7 @@ const CLEANUP_DELAY_MS = 500;
 const MAINTENANCE_INTERVAL_MS = 30000;
 const RETRY_DELAY_MS = 20000;
 const MAX_ATTEMPTS = 6;
+const SLOW_RETRY_DELAY_MS = 120000;
 let cleanupTask: Promise<void> = Promise.resolve();
 let paused = false;
 let timer = 0;
@@ -34,9 +36,11 @@ export interface SaduSystemReply {
   timed_out?: boolean;
 }
 
-// webapis.network.getIp() is a synchronous native call (~80 ms on this TV); returning to Home used to pay it
-// inside visibilitychange. The address is kept until a request fails, then read again.
-let knownIp: string | undefined;
+// The root shell answers on the TV's own loopback address, so it works with the router off or no network at all.
+// The network address (webapis.network.getIp(), a synchronous native call of ~80 ms) is only the fallback for a
+// shell that does not listen there: after a failure the next request tries the other address.
+const LOOPBACK = "127.0.0.1";
+let knownIp: string | undefined = LOOPBACK;
 
 export const requestSaduSystemResult = (path: string, body: unknown): Promise<SaduSystemReply | undefined> => {
   const network = (window as Window & { webapis?: { network?: { getIp(): string } } }).webapis?.network;
@@ -47,7 +51,7 @@ export const requestSaduSystemResult = (path: string, body: unknown): Promise<Sa
     try {
       const ip = knownIp ?? network.getIp();
       if (!/^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) {
-        knownIp = undefined;
+        knownIp = LOOPBACK;
         reject(new Error("TV network unavailable"));
         return;
       }
@@ -66,21 +70,21 @@ export const requestSaduSystemResult = (path: string, body: unknown): Promise<Sa
             result.timed_out ||
             (typeof result.exit_code === "number" && result.exit_code !== 0)
           ) {
-            reject(new Error("Vetro operation failed"));
+            reject(new Error("Root shell operation failed"));
             return;
           }
           resolve(result);
         } catch {
-          reject(new Error("Invalid Vetro response"));
+          reject(new Error("Invalid root shell response"));
         }
       };
       request.onerror = request.ontimeout = () => {
-        knownIp = undefined;
-        reject(new Error("Vetro unavailable"));
+        knownIp = ip === LOOPBACK ? undefined : LOOPBACK;
+        reject(new Error("Root shell unavailable"));
       };
       request.send(JSON.stringify(body));
     } catch {
-      reject(new Error("Vetro network request failed"));
+      reject(new Error("Root shell request failed"));
     }
   });
 };
@@ -151,11 +155,7 @@ export const startSamsungHomeCleanup = (): (() => void) => {
       return;
     }
     running = true;
-    // While the watcher update job (saduWatcherUpdate.ts) swaps the watcher, it starts the watcher itself; a lock
-    // older than 10 minutes is left from a power cut and no longer holds the start back.
-    const startWatcher =
-      '[ -n "$(find /opt/usr/share/sadu-home/watcher-update -maxdepth 1 -name lock -type d -mmin -10 2>/dev/null)" ] || ' +
-      'nohup /bin/sh -c "$(cat /opt/usr/share/sadu-home/sadu-idle-watch.sh)" >/opt/usr/share/sadu-home/idle-watch.log 2>&1 &';
+    const startWatcher = watcherStartCommand;
     const command =
       // Once per Home start or return: bring an installed watcher up to the copy this launcher carries.
       (syncedIdle ? "" : watcherUpdateCommand() + "\n") +
@@ -183,9 +183,8 @@ export const startSamsungHomeCleanup = (): (() => void) => {
       .catch(() => {
         running = false;
         attempts += 1;
-        if (attempts < MAX_ATTEMPTS) {
-          schedule(RETRY_DELAY_MS);
-        }
+        // A TV whose root shell is slow to come back (after a power cut) is tried every few minutes, never given up.
+        schedule(attempts < MAX_ATTEMPTS ? RETRY_DELAY_MS : SLOW_RETRY_DELAY_MS);
       });
   };
   const resume = () => {

@@ -281,7 +281,8 @@ test("the generated service keeps Tizen lifecycle exports and optional diagnosti
   assert.deepEqual(listeners, [{ port: 47790, host: "127.0.0.1" }]);
   assert.equal(requests.length, 1);
   assert.equal(requests[0].path, "/api/v2/");
-  assert.equal(intervals.size, 1);
+  // The Samsung app scan and the minute watcher supervision.
+  assert.equal(intervals.size, 2);
   api.onExit();
   api.onExit();
   assert.equal(intervals.size, 0);

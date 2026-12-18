@@ -167,6 +167,9 @@ function harness(options = {}) {
       if (name === "./home-mode") return createHomeMode;
       if (name === "./home-store") return (tz, ready) => ready(preference, !!options.storageReadFailed);
       if (name === "url") return url;
+      // Bundled into the service by the real build; the test compiles one file at a time.
+      if (name === "../platform/tizen/saduWatcherStart")
+        return loadTypeScript("launcher/src/platform/tizen/saduWatcherStart.ts");
       throw new Error("Unexpected require: " + name);
     },
     Date: { now: () => clock },

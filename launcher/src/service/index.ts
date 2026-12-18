@@ -4,6 +4,7 @@ import type { DiagnosticHealth, DiagnosticRecord, DiagnosticStorage } from "../c
 import type contextFactory from "../diagnostics/context";
 import type { DiagnosticsStorageHost } from "../diagnostics/service/openDiagnosticsStore";
 import type storageFactory from "../diagnostics/storage";
+import { watcherStartCommand } from "../platform/tizen/saduWatcherStart";
 
 import type artFactory from "./createArtMode";
 import type { ArtModeStatus } from "./createArtMode";
@@ -1075,12 +1076,45 @@ function diagnosticRequest(req: IncomingMessage, res: ServerResponse, pathname: 
   });
 }
 let disposeIpControl: (() => void) | undefined;
+// The optional native watcher is kept running from here, not only from Home: this service runs all the time, so a
+// watcher that stopped or hung during a long film comes back within a minute (saduWatcherStart.ts).
+const WATCHER_SUPERVISE_MS = 60000;
+const ROOT_SHELL_PORT = 9000;
+const ROOT_SHELL_TIMEOUT_MS = 8000;
+let watcherSupervisor: ServiceTimer | undefined;
+function superviseWatcher() {
+  try {
+    const body = JSON.stringify({ cmd: watcherStartCommand });
+    const req: ClientRequest = http.request(
+      {
+        headers: { "Content-Length": body.length, "Content-Type": "application/json" },
+        host: LOOPBACK_HOST,
+        method: "POST",
+        path: "/exec",
+        port: ROOT_SHELL_PORT,
+      },
+      function (res: IncomingMessage) {
+        res.resume();
+      },
+    );
+    req.setTimeout(ROOT_SHELL_TIMEOUT_MS, function () {
+      req.destroy();
+    });
+    req.on("error", function () {
+      /* no root shell on this TV, or not yet after boot */
+    });
+    req.end(body);
+  } catch (e) {
+    /* the watcher is optional */
+  }
+}
 export const onStart = () => {
   if (started) {
     return;
   }
   started = true;
   diagnostics.record("service.start");
+  watcherSupervisor = setInterval(superviseWatcher, WATCHER_SUPERVISE_MS);
   try {
     disposeIpControl = require("./ip-control")(typeof tizen !== "undefined" ? tizen : null, (event, data) =>
       diagnostics.record(event, data),
@@ -1206,6 +1240,7 @@ export const onExit = () => {
   invalidate("service exit");
   scanNumber += 1;
   clearInterval(interval);
+  clearInterval(watcherSupervisor);
   clearTimeout(capabilityRetry);
   clearTimeout(bootFallback);
   clearTimeout(bootTimer);

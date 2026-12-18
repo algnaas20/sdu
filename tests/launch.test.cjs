@@ -199,7 +199,9 @@ function watcherHarness() {
               ? (tz, ready) => ready(null, false)
               : name === "./protocol"
                 ? loadTypeScript("launcher/src/service/protocol.ts")
-                : require(name),
+                : name === "../platform/tizen/saduWatcherStart"
+                  ? loadTypeScript("launcher/src/platform/tizen/saduWatcherStart.ts")
+                  : require(name),
     module: { exports: {} },
     tizen: { application: { launch: (id) => launches.push(id) } },
     Date: { now: () => now },
