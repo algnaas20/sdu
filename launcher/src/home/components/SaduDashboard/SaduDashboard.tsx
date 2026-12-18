@@ -124,7 +124,14 @@ export const SaduDashboard = memo(
       ).catch((error: unknown) => console.warn("Watcher options unavailable", error));
     }, [preferences.saduBackgroundCloseHours, preferences.saduIdleOverHdmi, preferences.saduRemoteRemap]);
     const sleepAt = preferences.saduSleep?.at ?? null;
+    const sleepSent = useRef(sleepAt);
     useEffect(() => {
+      // Only a choice made now is sent: a Home that starts again (after the TV was turned off) must not arm a
+      // timer the watcher already dropped.
+      if (sleepSent.current === sleepAt) {
+        return;
+      }
+      sleepSent.current = sleepAt;
       void setSaduSleepTimer(sleepAt).catch((error: unknown) => console.warn("Sleep timer unavailable", error));
     }, [sleepAt]);
     setClockHours(preferences.timeFormat);

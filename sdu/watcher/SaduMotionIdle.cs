@@ -29,22 +29,35 @@ public static class SaduMotionIdle {
  static readonly Dictionary<string,double> lastSeen=new();
  static int closeHours=12;
  // Last app seen on screen (sampled with the picture check, or once a minute when that is off).
- static string lastForeground="";
+ static string lastForeground="";static bool foregroundRead=false;
  // The old Vetro dashboard opens by itself and holds 30-60 MB; Vetro's service and root agent are never touched.
  static void CloseVetroDashboard(string running){
-  if(lastForeground!="vetrotvapp.app"&&Regex.IsMatch(running,@"(?m)^\s*vetrotvapp\.app\s+\(\d+\)"))Shell("app_launcher -k vetrotvapp.app >/dev/null 2>&1");
+  if(foregroundRead&&lastForeground!="vetrotvapp.app"&&Regex.IsMatch(running,@"(?m)^\s*vetrotvapp\.app\s+\(\d+\)"))Shell("app_launcher -k vetrotvapp.app >/dev/null 2>&1");
  }
  static int ReadCloseHours(){try{var m=Regex.Match(File.ReadAllText(Root+"background-close-hours"),@"^\s*(\d{1,3})\s*$");return m.Success?int.Parse(m.Groups[1].Value):12;}catch(FileNotFoundException){return 12;}catch{return 0;}}
  // Sleep timer set in Sadu's settings: sleep-at holds the off time (epoch seconds). The TV is turned off with the
  // remote's power key; a time missed by more than 2 minutes (the TV was off, or the clock jumped) is only dropped.
+ static long sleepScreenCheck=0;
  static void CheckSleepTimer(){
   try{
    string path=Root+"sleep-at";
    if(!File.Exists(path))return;
    long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-   if(long.TryParse(File.ReadAllText(path).Trim(),out long at)&&now<at)return;
+   bool pending=long.TryParse(File.ReadAllText(path).Trim(),out long at)&&now<at;
+   // Turning the TV off cancels the timer, like Samsung's own: a timer set before this boot, or a screen found
+   // off (checked every 30 s while a timer runs), is dropped.
+   double uptime=double.Parse(File.ReadAllText("/proc/uptime").Split(' ')[0],System.Globalization.CultureInfo.InvariantCulture);
+   bool beforeBoot=File.GetLastWriteTimeUtc(path)<DateTime.UtcNow.AddSeconds(-uptime);
+   if(pending&&!beforeBoot){
+    if(now-sleepScreenCheck<30)return;
+    sleepScreenCheck=now;
+    if(Shell("enlightenment_info -topvwins").Contains("Display State: On"))return;
+    at=0;
+   }
+   if(beforeBoot)at=0;
    File.Delete(path);
-   if(at>0&&now-at<=120){
+   // Only a screen that is on gets the power key: in standby the key could turn the TV on instead.
+   if(at>0&&now-at<=120&&Shell("enlightenment_info -topvwins").Contains("Display State: On")){
     Shell("enlightenment_info -init_device --type=keyboard >/dev/null 2>&1; enlightenment_info -keygen --name=XF86PowerOff >/dev/null 2>&1");
     File.WriteAllText("/tmp/sadu-sleep-status","off "+now);
    }
@@ -81,7 +94,8 @@ public static class SaduMotionIdle {
  static void RemapKey(ushort code){
   string target=code==213?"vYmY3ACVaa.emby":code==618?"9Ur5IzDKqV.TizenYouTube":"";
   if(target=="")return;
-  string script="T="+target+"; app_launcher -s $T >/dev/null 2>&1; i=0; while [ $i -lt 16 ]; do sleep 0.5; i=$((i+1)); "+
+  // Nothing is closed when the owner's app is not installed: the key then keeps doing what Samsung does.
+  string script="T="+target+"; app_launcher -l 2>/dev/null | grep -qF \"$T\" || exit 0; app_launcher -s $T >/dev/null 2>&1; i=0; while [ $i -lt 16 ]; do sleep 0.5; i=$((i+1)); "+
    "for a in $(app_launcher -S | awk '{print $1}'); do case \"$a\" in *[Pp]rime*|*[Aa]mazon*|*[Dd]isney*|com.samsung.tv.store*) "+
    "app_launcher -k \"$a\" >/dev/null 2>&1; app_launcher -s $T >/dev/null 2>&1;; esac; done; done";
   Shell("nohup /bin/sh -c '"+script.Replace("'","'\\''")+"' >/dev/null 2>&1 </dev/null &");
@@ -141,7 +155,8 @@ public static class SaduMotionIdle {
       // With profiles off, the 12 h close and the Vetro check need the foreground only once a minute, not every 2 s.
       if((profilesEnabled||tick%240==0)&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible.Contains("Display State: On"))profileApp=Foreground(visible);}
       if(profileApp!="")lastSeen[profileApp]=now;
-      if(profilesEnabled||tick%240==0)lastForeground=profileApp;
+      // A failed read (screen off, shell timeout) keeps the last app seen and allows no Vetro close this round.
+      if(profilesEnabled||tick%240==0){foregroundRead=profileApp!="";if(foregroundRead)lastForeground=profileApp;}
       if(active&&previous!="")lastSeen[previous]=now;
       string result=appProfiles.Observe(profileApp,profilesEnabled);
       File.WriteAllText("/tmp/sadu-app-profile-status",result);

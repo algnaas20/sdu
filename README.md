@@ -55,7 +55,8 @@ root tooling (`cli/`, `docs/root-cli.md`); read upstream's notes before using it
 
 On every Home start, the launcher also tries the root shell at `http://<tv ip>:9000/exec` to stop
 the stock Samsung Home helpers and start the watcher script. On a TV without that shell, this
-fails quietly after a few tries and the rest of SDU works normally.
+fails quietly (Home retries every 2 minutes, the background service once a minute, on 127.0.0.1 only) and the
+rest of SDU works normally.
 
 - Build it against the TV's own .NET 6 reference assemblies (copy them from
   `/usr/share/dotnet/shared/Microsoft.NETCore.App/6.0.x` on the TV; they are not included here):

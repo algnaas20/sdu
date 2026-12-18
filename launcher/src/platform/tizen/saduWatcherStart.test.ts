@@ -26,5 +26,7 @@ test("locks root's files against other apps before it starts anything", () => {
 test("restarts a watcher that hung after it had beaten, and only its own dotnet", () => {
   expect(watcherStartScript).toContain('[ "$T" -ge "$S" ] && [ $((N - T)) -gt 90 ]');
   expect(watcherStartScript).toContain('pgrep -P "$P"');
+  // After standby the beat is old for a moment: a watcher is stopped only if it stays silent 6 s more.
+  expect(watcherStartScript).toMatch(/sleep 6; if \[ "\$\(stat -c %Y "\$B"\)" = "\$T" \]/);
   expect(watcherStartScript).toContain('*"$L"*SaduMotionIdle.dll*) ;;');
 });

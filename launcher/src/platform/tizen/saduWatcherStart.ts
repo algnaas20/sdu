@@ -24,11 +24,12 @@ export const watcherStartScript = [
   // A lock whose pid now belongs to another process (the watcher was killed, the pid reused) is not the watcher's.
   'P=$(cat "$L/pid" 2>/dev/null); case "$P" in ""|*[!0-9]*) P="";; esac',
   'if [ -n "$P" ]; then case "$(tr "\\000" " " < /proc/$P/cmdline 2>/dev/null)" in *"$L"*SaduMotionIdle.dll*) ;; *) rm -f "$L/pid"; rmdir "$L" 2>/dev/null; P="";; esac; fi',
-  // Hung: this watcher beat at least once (beat newer than its script) and has been silent since. Its dotnet is
-  // stopped; the script then ends by itself and frees the lock, and the next pass starts a new watcher.
+  // Hung: this watcher beat at least once (beat newer than its script) and has been silent since. After standby
+  // the beat is old for a few seconds although the watcher runs, so it must stay silent 6 s more. Its dotnet is
+  // then stopped; the script ends by itself and frees the lock, and the next pass starts a new watcher.
   'if [ -n "$P" ] && [ -f "$B" ]; then N=$(date +%s); T=$(stat -c %Y "$B"); S=$(stat -c %Y /proc/$P); if [ "$T" -ge "$S" ] && [ $((N - T)) -gt ' +
     HUNG_SECONDS +
-    ' ]; then for c in $(pgrep -P "$P"); do kill -9 "$c" 2>/dev/null; done; exit 0; fi; fi',
+    ' ]; then sleep 6; if [ "$(stat -c %Y "$B")" = "$T" ]; then for c in $(pgrep -P "$P"); do kill -9 "$c" 2>/dev/null; done; fi; exit 0; fi; fi',
   '[ -n "$P" ] && exit 0',
   'nohup /bin/sh -c "$(cat "$F")" >"$R/idle-watch.log" 2>&1 </dev/null &',
 ].join("\n");
