@@ -13,11 +13,30 @@ export interface TvHealth {
   readonly watcher?: boolean;
 }
 
+export type CastKind = "iphone" | "phone";
+
+/** Casting receivers; a kind is missing when the TV has none for it. */
+export interface CastingState {
+  readonly busy?: CastKind;
+  readonly error?: "failed" | "notAllowed";
+  readonly iphone?: boolean;
+  readonly phone?: boolean;
+}
+
+export interface TvCasting {
+  /** Opens the screen a phone connects to, turning the receiver on first. */
+  open(kind: CastKind): void;
+  read(): CastingState;
+  set(kind: CastKind, on: boolean): void;
+}
+
 export interface TvSystem {
   /** Maker in Latin letters, e.g. "Samsung", "TCL". */
   readonly brand: string;
   /** Maker as Arabic text shows it, e.g. «سامسونج», "TCL". */
   readonly brandArabic: string;
+  /** Phone and iPhone casting switches, where SDU can turn them on and off. */
+  readonly casting?: TvCasting;
   /** Closes the given background apps; resolves to how many closed. Missing where the TV does not allow it. */
   freeMemory?(apps: readonly string[]): Promise<number>;
   readHealth?(): Promise<TvHealth | undefined>;

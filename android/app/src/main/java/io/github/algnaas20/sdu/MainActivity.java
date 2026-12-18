@@ -69,12 +69,22 @@ public final class MainActivity extends Activity {
     private final AtomicBoolean healthBusy = new AtomicBoolean();
     private volatile String lastHealth = "{}";
 
+    /** Casting receivers, off by default (lightening); SDU turns them on through the TV's own ADB service. */
+    private static final String[] PHONE_CAST = {"com.google.android.apps.mediashell", "com.tcl.miracast"};
+    private static final String[] IPHONE_CAST = {"com.realtek.airplay2"};
+    private final ExecutorService adbWorker = Executors.newSingleThreadExecutor();
+    private LocalAdb adb;
+    private volatile String castBusy = "";
+    private volatile String castError = "";
+
     private WebView web;
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
+        adb = new LocalAdb(this);
+        setUpAfterUpdate();
         createWebView();
     }
 
@@ -160,6 +170,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         healthReader.shutdownNow();
+        adbWorker.shutdownNow();
         if (web != null) {
             web.destroy();
             web = null;
@@ -354,6 +365,111 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /**
+     * After an install or update, once the owner has allowed SDU's key: the grants the system status needs, and SDU
+     * as the Home app again (an update clears that choice).
+     */
+    private void setUpAfterUpdate() {
+        if (!adb.allowed()) {
+            return;
+        }
+        android.content.SharedPreferences prefs = getSharedPreferences("sdu-setup", MODE_PRIVATE);
+        long version;
+        try {
+            version = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+        } catch (PackageManager.NameNotFoundException error) {
+            return;
+        }
+        if (prefs.getLong("version", -1) == version) {
+            return;
+        }
+        String me = getPackageName();
+        adbWorker.execute(() -> {
+            try {
+                adb.run("pm grant " + me + " android.permission.DUMP; appops set " + me
+                        + " GET_USAGE_STATS allow; cmd package set-home-activity " + me + "/.MainActivity", 20000);
+                prefs.edit().putLong("version", version).apply();
+            } catch (Exception ignored) {
+                // Next start tries again.
+            }
+        });
+    }
+
+    private String[] castPackages(String kind) {
+        return "iphone".equals(kind) ? IPHONE_CAST : PHONE_CAST;
+    }
+
+    private boolean installed(String packageName) {
+        try {
+            getPackageManager().getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS);
+            return true;
+        } catch (PackageManager.NameNotFoundException error) {
+            return false;
+        }
+    }
+
+    private boolean enabled(String packageName) {
+        try {
+            int state = getPackageManager().getApplicationEnabledSetting(packageName);
+            return state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
+                    || state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
+        } catch (IllegalArgumentException missing) {
+            return false;
+        }
+    }
+
+    /** JSON for one kind: installed (any of its packages) and on (all installed ones enabled). */
+    private JSONObject castState(String kind) throws JSONException {
+        boolean any = false;
+        boolean on = true;
+        for (String packageName : castPackages(kind)) {
+            if (installed(packageName)) {
+                any = true;
+                on &= enabled(packageName);
+            }
+        }
+        return new JSONObject().put("installed", any).put("on", any && on);
+    }
+
+    /** The screen where a phone finds the TV: TCL screen sharing, AirPlay's page, or the Cast settings. */
+    private void openCastScreen(String kind) {
+        String[] actions = "iphone".equals(kind)
+                ? new String[] {"com.realtek.media.airplay2.LAUNCH_SETTINGS"}
+                : new String[] {"com.tcl.miracast.app.DEAMONSINK", "com.google.android.settings.CAST_RECEIVER_SETTINGS"};
+        for (String action : actions) {
+            try {
+                startActivity(new Intent(action).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                return;
+            } catch (RuntimeException next) {
+                // Try the next screen.
+            }
+        }
+        openSettings();
+    }
+
+    private void setCastingNow(String kind, boolean on, boolean open) {
+        castBusy = kind;
+        castError = "";
+        adbWorker.execute(() -> {
+            try {
+                StringBuilder command = new StringBuilder();
+                for (String packageName : castPackages(kind)) {
+                    if (installed(packageName)) {
+                        command.append(on ? "pm enable " : "pm disable-user --user 0 ").append(packageName).append("; ");
+                    }
+                }
+                adb.run(command.toString(), 60000);
+                if (on && open) {
+                    runOnUiThread(() -> openCastScreen(kind));
+                }
+            } catch (Exception error) {
+                castError = adb.allowed() ? "failed" : "notAllowed";
+            } finally {
+                castBusy = "";
+            }
+        });
+    }
+
     /** What the page calls as window.SduAndroid (launcher/src/platform/android/installAndroidPlatform.ts). */
     private final class Bridge {
         @JavascriptInterface
@@ -452,6 +568,41 @@ public final class MainActivity extends Activity {
             } catch (RuntimeException error) {
                 return false;
             }
+        }
+
+        /** JSON { phone: { installed, on }, iphone: { installed, on }, busy: kind or "", error: "" | ... }. */
+        @JavascriptInterface
+        public String casting() {
+            try {
+                return new JSONObject()
+                        .put("phone", castState("phone"))
+                        .put("iphone", castState("iphone"))
+                        .put("busy", castBusy)
+                        .put("error", castError)
+                        .toString();
+            } catch (JSONException error) {
+                return "{}";
+            }
+        }
+
+        /** Turns phone or iPhone casting on or off; the first time the TV asks to allow SDU. Returns at once. */
+        @JavascriptInterface
+        public void setCasting(String kind, boolean on) {
+            setCastingNow(kind, on, false);
+        }
+
+        /** Opens the screen a phone connects to, turning the receiver on first when it is off. */
+        @JavascriptInterface
+        public void openCasting(String kind) {
+            try {
+                if (castState(kind).getBoolean("on")) {
+                    runOnUiThread(() -> openCastScreen(kind));
+                    return;
+                }
+            } catch (JSONException ignored) {
+                // Turn it on below.
+            }
+            setCastingNow(kind, true, true);
         }
 
         @JavascriptInterface

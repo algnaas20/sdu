@@ -10,6 +10,7 @@ import { AboutSettings } from "./sections/AboutSettings/AboutSettings";
 import { AppearanceSettings } from "./sections/AppearanceSettings";
 import { HomeAppsSettings } from "./sections/apps/HomeAppsSettings/HomeAppsSettings";
 import { IdleSettings } from "./sections/IdleSettings";
+import { CastingSettings } from "./sections/inputs/CastingSettings";
 import { InputSettings } from "./sections/inputs/InputSettings";
 import { SystemSettings } from "./sections/SystemSettings";
 
@@ -53,13 +54,16 @@ export const SettingsContent = memo(({ active }: { active: boolean }) => {
           about: <AboutSettings active={active} />,
           idle: <IdleSettings settings={settings} actions={actions} />,
           sources: (
-            <InputSettings
-              settings={settings}
-              actions={actions}
-              inputs={inputs}
-              selectedPorts={dock.ports}
-              slotsUsed={slotsUsed}
-            />
+            <>
+              <InputSettings
+                settings={settings}
+                actions={actions}
+                inputs={inputs}
+                selectedPorts={dock.ports}
+                slotsUsed={slotsUsed}
+              />
+              <CastingSettings active={active} />
+            </>
           ),
         }}
       />

@@ -1,6 +1,7 @@
 import type { InputSource } from "../../contracts/launcher";
 import type { PlatformOverrides } from "../../contracts/platformOverrides";
-import { brandArabicName, type TvHealth, type TvSystem } from "../../shared/tvSystem";
+import type { Translate } from "../../shared/i18n/createTranslations";
+import { brandArabicName, type CastingState, type CastKind, type TvHealth, type TvSystem } from "../../shared/tvSystem";
 
 import { ANDROID_ICON_ORIGIN } from "./androidIconOrigin";
 
@@ -11,18 +12,24 @@ export interface SduAndroidBridge {
   apps(): string;
   /** The TV maker (Build.MANUFACTURER), e.g. "TCL". */
   brand(): string;
+  /** JSON `{ phone: { installed, on }, iphone: { installed, on }, busy, error }`. */
+  casting(): string;
   /** Last system reading, JSON `{ availableMb, totalMb, cpu?, background? }`; each call starts the next reading. */
   health(): string;
   /** HDMI inputs in port order: JSON `[{ "id", "number", "name"?, "connected" }]`. */
   inputs(): string;
   /** Opens an installed app by package name; false when Android has no way to open it. */
   launch(id: string): boolean;
+  /** Opens the screen a phone connects to, turning the receiver on first. */
+  openCasting(kind: string): void;
   /** Shows an input full screen in the TV's own player; false when the TV refuses. */
   openInput(id: string): boolean;
   /** Opens the app store (Google Play), or the TV settings when it is missing. */
   openStore(): void;
   /** Opens the TV maker's own home screen, or the TV settings when it has none. */
   openTvHome(): void;
+  /** Turns phone or iPhone casting on or off through the TV's ADB service; returns at once. */
+  setCasting(kind: string, on: boolean): void;
 }
 
 declare global {
@@ -119,6 +126,46 @@ export const readAndroidInputs = (bridge: SduAndroidBridge): InputSource[] => {
   return sources;
 };
 
+const CAST_KINDS: readonly CastKind[] = ["phone", "iphone"];
+// Tiles in All apps that turn a receiver on and open its connect screen; the icon is its app's banner.
+const CAST_TILES = {
+  phone: { id: "sdu:cast-phone", name: "sadu.castPhone", icon: "com.tcl.miracast" },
+  iphone: { id: "sdu:cast-iphone", name: "sadu.castIphone", icon: "com.realtek.airplay2" },
+} as const;
+
+export const readAndroidCasting = (bridge: SduAndroidBridge): CastingState => {
+  const row = parse(bridge.casting()) as Record<string, unknown> | undefined;
+  if (!row) {
+    return {};
+  }
+  const state: { -readonly [K in keyof CastingState]: CastingState[K] } = {};
+  for (const kind of CAST_KINDS) {
+    const entry = row[kind] as { installed?: unknown; on?: unknown } | undefined;
+    if (entry?.installed === true) {
+      state[kind] = entry.on === true;
+    }
+  }
+  if (row.busy === "phone" || row.busy === "iphone") {
+    state.busy = row.busy;
+  }
+  if (row.error === "failed" || row.error === "notAllowed") {
+    state.error = row.error;
+  }
+  return state;
+};
+
+const castTiles = (bridge: SduAndroidBridge, translate: Translate) => {
+  const state = readAndroidCasting(bridge);
+  return CAST_KINDS.filter((kind) => state[kind] !== undefined).map((kind) => ({
+    id: CAST_TILES[kind].id,
+    name: translate(CAST_TILES[kind].name),
+    packageId: CAST_TILES[kind].id,
+    iconPath: ANDROID_ICON_ORIGIN + CAST_TILES[kind].icon,
+  }));
+};
+
+const castKindOf = (id: string) => CAST_KINDS.find((kind) => CAST_TILES[kind].id === id);
+
 export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
   const brand = bridge.brand().trim() || "Android TV";
   return {
@@ -127,19 +174,29 @@ export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
     store: "Google Play",
     samsungFeatures: false,
     readHealth: () => Promise.resolve(readAndroidHealth(bridge)),
+    casting: {
+      open: (kind) => bridge.openCasting(kind),
+      read: () => readAndroidCasting(bridge),
+      set: (kind, on) => bridge.setCasting(kind, on),
+    },
   };
 };
 
-export const createAndroidPlatforms = (bridge: SduAndroidBridge): PlatformOverrides => ({
+export const createAndroidPlatforms = (bridge: SduAndroidBridge, translate: Translate): PlatformOverrides => ({
   apps: (platform) => ({
     ...platform,
     cacheInventory: false,
     readInstalled(done) {
-      done(readAndroidApps(bridge));
+      done([...readAndroidApps(bridge), ...castTiles(bridge, translate)]);
       return () => undefined;
     },
     launch(app) {
-      bridge.launch(app.id);
+      const cast = castKindOf(app.id);
+      if (cast) {
+        bridge.openCasting(cast);
+      } else {
+        bridge.launch(app.id);
+      }
     },
     openStore() {
       bridge.openStore();

@@ -1,19 +1,25 @@
 import { describe, expect, it, vi } from "vitest";
 
+import type { Translate } from "../../shared/i18n/createTranslations";
+
 import {
   ANDROID_APP_FILTERS,
   ANDROID_ICON_ORIGIN,
   createAndroidPlatforms,
   createAndroidSystem,
   readAndroidApps,
+  readAndroidCasting,
   readAndroidHealth,
   readAndroidInputs,
   type SduAndroidBridge,
 } from "./createAndroidPlatforms";
 
+const keyOnly: Translate = (key) => key;
+
 const bridge = (apps: string, health = "{}"): SduAndroidBridge => ({
   apps: () => apps,
   brand: () => "TCL",
+  casting: () => JSON.stringify({ phone: { installed: true, on: false }, iphone: { installed: false }, busy: "phone" }),
   health: () => health,
   inputs: () =>
     JSON.stringify([
@@ -21,7 +27,9 @@ const bridge = (apps: string, health = "{}"): SduAndroidBridge => ({
       { id: "tcl/HW16", number: 2, connected: false },
       { number: 3 },
     ]),
+  openCasting: vi.fn(),
   openInput: vi.fn(() => true),
+  setCasting: vi.fn(),
   launch: vi.fn(() => true),
   openStore: vi.fn(),
   openTvHome: vi.fn(),
@@ -81,7 +89,7 @@ describe("SDU Android platform", () => {
 
   it("launches by package and opens the store and the maker's home", () => {
     const shell = bridge("[]");
-    const platforms = createAndroidPlatforms(shell);
+    const platforms = createAndroidPlatforms(shell, keyOnly);
     const apps = platforms.apps?.({
       cacheInventory: true,
       dispose() {},
@@ -102,9 +110,31 @@ describe("SDU Android platform", () => {
       { type: "HDMI", number: 1, connected: true, raw: "tcl/HW15", editName: "PS5" },
       { type: "HDMI", number: 2, connected: false, raw: "tcl/HW16" },
     ]);
-    const inputs = createAndroidPlatforms(shell).inputs?.({} as never);
+    const inputs = createAndroidPlatforms(shell, keyOnly).inputs?.({} as never);
     expect(inputs?.openNative({ type: "HDMI", number: 1, raw: "tcl/HW15" }, null)).toBe(true);
     expect(shell.openInput).toHaveBeenCalledWith("tcl/HW15");
     expect(inputs?.openNative({ type: "HDMI", number: 2 }, null)).toBe(false);
+  });
+  it("reads casting, lists a tile per receiver and opens it from All apps", () => {
+    const shell = bridge("[]");
+    expect(readAndroidCasting(shell)).toEqual({ phone: false, busy: "phone" });
+    const apps = createAndroidPlatforms(shell, keyOnly).apps?.({} as never);
+    let listed: unknown;
+    apps?.readInstalled((rows) => {
+      listed = rows;
+    });
+    expect(listed).toEqual([
+      {
+        id: "sdu:cast-phone",
+        name: "sadu.castPhone",
+        packageId: "sdu:cast-phone",
+        iconPath: ANDROID_ICON_ORIGIN + "com.tcl.miracast",
+      },
+    ]);
+    apps?.launch({ id: "sdu:cast-phone", name: "x" }, () => undefined);
+    expect(shell.openCasting).toHaveBeenCalledWith("phone");
+    expect(shell.launch).not.toHaveBeenCalled();
+    createAndroidSystem(shell).casting?.set("iphone", true);
+    expect(shell.setCasting).toHaveBeenCalledWith("iphone", true);
   });
 });

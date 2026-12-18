@@ -11,5 +11,5 @@ const bridge = window.SduAndroid;
 if (bridge) {
   setTvSystem(createAndroidSystem(bridge));
   runtime.config = { ...runtime.config, ...ANDROID_APP_FILTERS };
-  runtime.platforms = createAndroidPlatforms(bridge);
+  runtime.platforms = createAndroidPlatforms(bridge, (key, values) => runtime.translate(key, values));
 }
