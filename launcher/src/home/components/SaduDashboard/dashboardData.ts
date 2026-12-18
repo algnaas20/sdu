@@ -209,6 +209,8 @@ export const useDashboardData = (
     }
     let active = true;
     let timer = 0;
+    let weatherRetry = 0;
+    let matchesBusy = false;
     const teamsKey = first + "," + second;
     if (savedMatches.current.key !== teamsKey) {
       // Another team was chosen: never show the previous team's fixtures while the new ones load.
@@ -225,23 +227,32 @@ export const useDashboardData = (
       if (!weatherEnabled || document.hidden) {
         return;
       }
+      window.clearTimeout(weatherRetry);
       void request<Weather>(weatherUrl())
         .then((weather) => {
           if (active) {
             setData((current) => ({ ...current, weather }));
           }
         })
-        .catch(() => {});
+        .catch(() => {
+          // No network yet (router still starting, cable out): try again in a minute, not at the next 20-minute
+          // refresh, in case the TV does not report the connection coming back.
+          if (active) {
+            weatherRetry = window.setTimeout(refreshWeather, 60000);
+          }
+        });
     };
     const refreshMatches = () => {
       if (document.hidden) {
         timer = window.setTimeout(refreshMatches, 30000);
         return;
       }
+      matchesBusy = true;
       void Promise.all([
         loadMatches(first).catch(() => hilal),
         includeNassr ? loadMatches(second).catch(() => nassr) : Promise.resolve([]),
       ]).then(([home, away]) => {
+        matchesBusy = false;
         if (!active) {
           return;
         }
@@ -263,13 +274,25 @@ export const useDashboardData = (
         timer = window.setTimeout(refreshMatches, delay);
       });
     };
+    // The moment the TV is back online (wired or Wi-Fi), fetch both again instead of waiting for the next round.
+    const reconnect = () => {
+      refreshWeather();
+      // A fetch already on its way schedules the next round itself: starting another would run two rounds.
+      if (!matchesBusy) {
+        window.clearTimeout(timer);
+        refreshMatches();
+      }
+    };
     refreshWeather();
     refreshMatches();
     const weatherTimer = window.setInterval(refreshWeather, 20 * 60 * 1000);
+    window.addEventListener("online", reconnect);
     return () => {
       active = false;
       window.clearTimeout(timer);
+      window.clearTimeout(weatherRetry);
       window.clearInterval(weatherTimer);
+      window.removeEventListener("online", reconnect);
     };
   }, [visible, weatherEnabled, includeNassr, first, second, placeKey]);
   return data;
