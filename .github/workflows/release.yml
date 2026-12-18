@@ -78,7 +78,7 @@ jobs:
           dotnet build sdu/watcher/tests/ProfileChecks.csproj -c Release -o dist/watcher-tests -p:DebugType=none
           dotnet dist/watcher-tests/ProfileChecks.dll | tee dist/watcher-tests/result.txt
           passed=$(grep -c '^PASS ' dist/watcher-tests/result.txt)
-          if [ "$passed" -ne 7 ]; then echo "::error::Watcher checks: $passed of 7 passed"; exit 1; fi
+          if [ "$passed" -ne 9 ]; then echo "::error::Watcher checks: $passed of 9 passed"; exit 1; fi
           dotnet build sdu/watcher/SaduMotionIdle.csproj -c Release -o dist/watcher -p:ContinuousIntegrationBuild=true -p:DebugType=none
           test -f dist/watcher/SaduMotionIdle.dll
 

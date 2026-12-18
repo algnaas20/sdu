@@ -11,5 +11,6 @@
     <Compile Include="ProfileChecks.cs" />
     <Compile Include="../SaduAppProfiles.cs" />
     <Compile Include="../SaduNativePicture.cs" />
+    <Compile Include="../SaduShell.cs" />
   </ItemGroup>
 </Project>

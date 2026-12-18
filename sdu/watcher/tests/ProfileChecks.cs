@@ -85,6 +85,18 @@ public static class ProfileChecks {
    var reread=new SaduAppProfiles(Held,fake);Check(reread.Observe(Yt,true)=="restored"&&fake.values["backlight"]==33);
    Console.WriteLine("PASS an edit survives the idle screen, Home menus save nothing, profiles persist");
    Directory.Delete(Held,true);
+   // A profile file cut short by a power cut: the copy kept before the last save is loaded.
+   string Cut=folder+"-cut";Directory.CreateDirectory(Cut);
+   File.WriteAllText(Cut+"/app-profiles.json.bak","{\""+App+"|hdr=0\":{\"hdr\":0,\"picture\":3,\"sound\":5}}");File.WriteAllText(Cut+"/app-profiles.json","{\""+App);
+   var cutFake=new Fake();var cut=new SaduAppProfiles(Cut,cutFake);Check(cut.Observe(App,true)=="restored"&&cutFake.values["picture"]==3);
+   cutFake.values["picture"]=4;cut.Observe("org.tizen.menu",true);cut.Observe("org.tizen.menu",true);cut.Observe(App,true);
+   Check(File.ReadAllText(Cut+"/app-profiles.json").Contains("\"picture\":4")&&File.ReadAllText(Cut+"/app-profiles.json.bak").Contains("\"picture\":3"));
+   Directory.Delete(Cut,true);
+   Console.WriteLine("PASS a profile file cut short by a power cut is recovered from the copy kept before the last save");
+   if(File.Exists("/bin/sh")){
+    var clock=System.Diagnostics.Stopwatch.StartNew();Check(SaduShell.Run("sleep 10",1000)==""&&clock.ElapsedMilliseconds<4000&&SaduShell.Run("echo ok")=="ok\n");
+    Console.WriteLine("PASS a stuck system command is stopped after its time limit and the watcher carries on");
+   }else Console.WriteLine("SKIP system command time limit (no /bin/sh here)");
   }finally{Directory.Delete(folder,true);}
  }
 }

@@ -11,6 +11,7 @@ using System.Threading;
 public static class SaduMotionIdle {
  const string Root="/opt/usr/share/sadu-home/";
  const string Idle="SaduIdle01.Idle";
+ const string Beat="/tmp/sadu-watcher-beat";
  [DllImport("libdisplay-capture-api.so.0",EntryPoint="_Z10ppicaptureP13RequestedDataPhS1_i",CallingConvention=CallingConvention.Cdecl)] static extern int Capture(IntPtr request,IntPtr luma,IntPtr chroma,int capacity);
  [DllImport("libc.so.6",SetLastError=true)] static extern int open(string path,int flags);
  [DllImport("libc.so.6")] static extern int read(int fd,byte[] data,int size);
@@ -20,6 +21,10 @@ public static class SaduMotionIdle {
  static readonly byte[] EventBuffer=new byte[16*64]; // ARM32 struct input_event
  static double activity=0,motion=0,lastReadable=0; static string captureState="";
  static string idlePid="";
+ // When the idle screen came up; a key after it that the idle screen did not take still wakes it.
+ static double idleSince=0;
+ // Sadu idle over an HDMI source (PC, console) only when the owner turns it on; otherwise Samsung protects the panel.
+ static bool idleHdmi=false;
  // Last time each app was seen on screen (seconds of this process); an app never seen counts from first sight.
  static readonly Dictionary<string,double> lastSeen=new();
  static int closeHours=12;
@@ -50,12 +55,7 @@ public static class SaduMotionIdle {
  static bool IdleRunning(){try{return idlePid!="" && File.ReadAllText("/proc/"+idlePid+"/comm").Trim()==Idle;}catch{return false;}}
  static string IdlePid(){var match=Regex.Match(Shell("app_launcher -S"),@"(?m)^\s*SaduIdle01\.Idle\s+\((\d+)\)");return match.Success?match.Groups[1].Value:"";}
  static bool ConsumeWake(){bool requested=false;try{foreach(string path in Directory.GetFiles("/home/owner/apps_rw/SaduIdle01/data","wake-request",SearchOption.AllDirectories)){requested=true;File.Delete(path);}}catch{}return requested;}
- static string Shell(string command) {
-  using var p=new Process {StartInfo=new ProcessStartInfo("/bin/sh") {UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true}};
-  p.StartInfo.ArgumentList.Add("-c");p.StartInfo.ArgumentList.Add(command);p.Start();
-  string result=p.StandardOutput.ReadToEnd();p.StandardError.ReadToEnd();
-  if(!p.WaitForExit(5000)){p.Kill();throw new IOException("system command timeout");}return result;
- }
+ static string Shell(string command)=>SaduShell.Run(command);
  static HashSet<string> Processes(){var names=new HashSet<string>();foreach(string dir in Directory.EnumerateDirectories("/proc")){if(char.IsDigit(Path.GetFileName(dir)[0])){try{names.Add(File.ReadAllText(dir+"/comm").Trim());}catch{}}}return names;}
  static void ReadKeys(){foreach(int fd in Inputs.Values){int count;while((count=read(fd,EventBuffer,EventBuffer.Length))>0){for(int offset=0;offset+16<=count;offset+=16)if(BitConverter.ToUInt16(EventBuffer,offset+8)==1 && BitConverter.ToInt32(EventBuffer,offset+12)!=0)activity=Clock.Elapsed.TotalSeconds;}}}
  static void OpenInputs(){foreach(string path in Directory.GetFiles("/dev/input","event*"))if(!Inputs.ContainsKey(path)){int fd=open(path,0x800);if(fd>=0)Inputs.Add(path,fd);}}
@@ -89,13 +89,20 @@ public static class SaduMotionIdle {
   try {
    OpenInputs();idlePid=IdlePid();active=IdleRunning();
    while(true){
+    // One failed step never ends the watcher: the next pass starts again.
+    try{
     ReadKeys();double now=Clock.Elapsed.TotalSeconds;
+    // Heartbeat for the start script, which restarts a watcher that stops beating.
+    if(tick%20==0)try{File.WriteAllText(Beat,((long)now).ToString());}catch{}
     // The idle window hides at once on a wake key but its process takes ~3 s to end;
     // waiting for the process showed Home for those seconds, so the wake request alone returns the app.
     if(active){
      bool woke=ConsumeWake();
-     if(woke || !IdleRunning()){
-      if((woke || ConsumeWake()) && Regex.IsMatch(previous,@"^[A-Za-z0-9_.-]+$"))Shell("app_launcher -s "+previous+" >/dev/null 2>&1");
+     // Media keys never reach the idle screen, so it writes no wake request: a key seen here 1 s ago wakes it.
+     bool keyed=!woke&&activity>idleSince&&now-activity>=1.0;
+     if(woke || keyed || !IdleRunning()){
+      if(keyed)Shell("app_launcher -k "+Idle+" >/dev/null 2>&1");
+      if((woke || keyed || ConsumeWake()) && Regex.IsMatch(previous,@"^[A-Za-z0-9_.-]+$"))Shell("app_launcher -s "+previous+" >/dev/null 2>&1");
       previous=idlePid="";motion=activity=now;baseline=null;active=false;
      }
     }
@@ -115,7 +122,9 @@ public static class SaduMotionIdle {
     if(tick%20==0){
      try{string config=File.ReadAllText(Root+"idle-config");bool nextEnabled=config.Contains("enabled=1");var duration=Regex.Match(config,@"seconds=(60|120|300|600)\b");int nextSeconds=duration.Success?int.Parse(duration.Groups[1].Value):60;
       if(nextEnabled!=enabled||nextSeconds!=seconds){motion=activity=now;baseline=null;}enabled=nextEnabled;seconds=nextSeconds;
+      try{idleHdmi=File.ReadAllText(Root+"idle-hdmi").Trim()=="1";}catch{idleHdmi=false;}
      }catch{}
+     try{
      var running=Processes();
      if(running.Contains("hbbtv_app") && Shell("vconftool get db/menu/system/data-service").Contains("value = 19 "))Shell("app_launcher -k org.tizen.hbbtv >/dev/null 2>&1");
      if(active){if(!enabled)Shell("app_launcher -k "+Idle);}
@@ -125,7 +134,12 @@ public static class SaduMotionIdle {
       byte[] frame=null;
       bool readable=!native && Sample(request,y,uv,out frame);
       File.WriteAllText("/tmp/sadu-motion-status", captureState+" readable="+readable+" motionAge="+(int)(now-motion)+" inputAge="+(int)(now-activity)+" seconds="+seconds);
-      if(readable){
+      bool onHdmi=!idleHdmi&&lastForeground=="org.tizen.tv-viewer";
+      if(readable&&onHdmi){
+       // A still PC page on HDMI is not idle: no key reaches the TV from its keyboard or mouse.
+       lastReadable=now;motion=now;baseline=null;
+       if(ownsVisual){File.Delete("/tmp/sadu-motion-ready");Shell("vconftool set -t int db/menu/system/auto_protection_time 1 -f >/dev/null 2>&1");ownsVisual=false;}
+      }else if(readable){
        lastReadable=now;
        if(!ownsVisual){Shell("vconftool set -t int db/menu/system/auto_protection_time 0 -f >/dev/null 2>&1");File.WriteAllText("/tmp/sadu-motion-ready","ready");ownsVisual=true;}
        if(baseline==null||Changed(baseline,frame)){baseline=frame;motion=now;}
@@ -151,18 +165,21 @@ public static class SaduMotionIdle {
        else {
         if(native)Shell("app_launcher -k com.samsung.tv.glscreensaver-launcher >/dev/null 2>&1; app_launcher -k com.samsung.tv.spotlight-ss >/dev/null 2>&1");
         ConsumeWake();previous=app;Shell("app_launcher -s "+Idle+" >/dev/null 2>&1");Thread.Sleep(500);
-        idlePid=IdlePid();active=IdleRunning();
+        idlePid=IdlePid();active=IdleRunning();idleSince=Clock.Elapsed.TotalSeconds;
         if(active){Shell("vconftool set -t int db/menu/system/auto_protection_time 0 -f >/dev/null 2>&1");Console.WriteLine("idle");}
         else{motion=now;previous="";File.Delete("/tmp/sadu-motion-ready");ownsVisual=false;Shell("vconftool set -t int db/menu/system/auto_protection_time 1 -f >/dev/null 2>&1");}
        }
       }
      }
+     }catch{}
     }
     if(tick%240==0){
      // Apps left in the background longer than the owner's limit are closed to free memory.
      try{string list=Shell("app_launcher -S");if(!active)CloseVetroDashboard(list);closeHours=ReadCloseHours();if(closeHours>0)CloseStaleApps(now,closeHours*3600.0,list);}catch{}
     }
-    if(tick%120==0)OpenInputs();tick++;Thread.Sleep(250);
+    if(tick%120==0)OpenInputs();
+    }catch{}
+    tick++;Thread.Sleep(250);
    }
   }catch(Exception error){Console.WriteLine(error.GetType().Name);return 1;}
   finally{File.Delete("/tmp/sadu-motion-ready");foreach(int fd in Inputs.Values)close(fd);Marshal.FreeHGlobal(request);Marshal.FreeHGlobal(y);Marshal.FreeHGlobal(uv);Shell("vconftool set -t int db/menu/system/auto_protection_time "+(enabled?"1":"0")+" -f >/dev/null 2>&1");}

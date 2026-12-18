@@ -23,7 +23,9 @@ public sealed class SaduAppProfiles {
  int currentRaw=-1, tries=0, stable=0;
  Dictionary<string,int> baseline, refused;
  static readonly HashSet<string> NativeApps=new(){"org.tizen.netflix-app","com.samsung.tv.cobalt-yt","org.tizen.browser"};
- public SaduAppProfiles(string folder,Backend backend){this.folder=folder;this.backend=backend;try{var data=JsonSerializer.Deserialize<Dictionary<string,Dictionary<string,int>>>(File.ReadAllText(folder+"/app-profiles.json"));if(data!=null)foreach(var pair in data)profiles[pair.Key]=pair.Value;}catch{}}
+ public SaduAppProfiles(string folder,Backend backend){this.folder=folder;this.backend=backend;var data=Load(folder+"/app-profiles.json")??Load(folder+"/app-profiles.json.bak");if(data!=null)foreach(var pair in data)profiles[pair.Key]=pair.Value;}
+ // A file cut short by a power cut does not parse; the copy kept before the last save is used instead.
+ static Dictionary<string,Dictionary<string,int>> Load(string path){try{return JsonSerializer.Deserialize<Dictionary<string,Dictionary<string,int>>>(File.ReadAllText(path));}catch{return null;}}
  static bool Eligible(string app)=>NativeApps.Contains(app)||(Regex.IsMatch(app,@"^[A-Za-z0-9]{10}\.[A-Za-z0-9_-]+$")&&!Regex.IsMatch(app,@"^(DclHome001|SaduIdle01|vetrotvapp)\.|\.(service|svc|watcher)$",RegexOptions.IgnoreCase));
  static bool Same(Dictionary<string,int> a,Dictionary<string,int> b){if(a.Count!=b.Count)return false;foreach(var pair in a)if(!b.TryGetValue(pair.Key,out int value)||value!=pair.Value)return false;return true;}
  public static bool SameFormat(Dictionary<string,int> expected,Dictionary<string,int> actual)=>
@@ -84,7 +86,13 @@ public sealed class SaduAppProfiles {
    refused=after;tries=MaxWrites;return "held";
   }catch{return "unavailable";}
  }
- void Persist(){Directory.CreateDirectory(folder);File.WriteAllText(folder+"/app-profiles.json.tmp",JsonSerializer.Serialize(profiles));File.Move(folder+"/app-profiles.json.tmp",folder+"/app-profiles.json",true);}
+ // Written to disk before the swap, and the previous good file is kept as .bak.
+ void Persist(){
+  Directory.CreateDirectory(folder);string path=folder+"/app-profiles.json";
+  using(var stream=new FileStream(path+".tmp",FileMode.Create,FileAccess.Write)){var bytes=System.Text.Encoding.UTF8.GetBytes(JsonSerializer.Serialize(profiles));stream.Write(bytes,0,bytes.Length);stream.Flush(true);}
+  if(Load(path)!=null)File.Copy(path,path+".bak",true);
+  File.Move(path+".tmp",path,true);
+ }
  public sealed class NativeBackend:Backend {
   SaduNativePicture advanced;
   SaduNativePicture Advanced=>advanced??=new SaduNativePicture();
