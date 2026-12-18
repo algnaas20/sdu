@@ -23,13 +23,19 @@ public static class SaduMotionIdle {
  // Last time each app was seen on screen (seconds of this process); an app never seen counts from first sight.
  static readonly Dictionary<string,double> lastSeen=new();
  static int closeHours=12;
+ // Last app seen on screen (sampled with the picture check, or once a minute when that is off).
+ static string lastForeground="";
+ // The old Vetro dashboard opens by itself and holds 30-60 MB; Vetro's service and root agent are never touched.
+ static void CloseVetroDashboard(string running){
+  if(lastForeground!="vetrotvapp.app"&&Regex.IsMatch(running,@"(?m)^\s*vetrotvapp\.app\s+\(\d+\)"))Shell("app_launcher -k vetrotvapp.app >/dev/null 2>&1");
+ }
  static int ReadCloseHours(){try{var m=Regex.Match(File.ReadAllText(Root+"background-close-hours"),@"^\s*(\d{1,3})\s*$");return m.Success?int.Parse(m.Groups[1].Value):12;}catch(FileNotFoundException){return 12;}catch{return 0;}}
  // Only apps the owner opens are closed: never Home, the idle screen, services or Samsung's own system apps.
  static bool Closable(string app)=>app=="org.tizen.netflix-app"||app=="com.samsung.tv.cobalt-yt"||app=="org.tizen.browser"||
   (Regex.IsMatch(app,@"^[A-Za-z0-9]{10}\.[A-Za-z0-9_-]+$")&&!Regex.IsMatch(app,@"^(DclHome001|SaduIdle01|vetrotvapp)\.|\.(service|svc|watcher)$|service$",RegexOptions.IgnoreCase));
- static void CloseStaleApps(double now,double limit){
+ static void CloseStaleApps(double now,double limit,string list){
   int candidates=0,closed=0;double oldest=0;var runningNow=new HashSet<string>();
-  foreach(Match running in Regex.Matches(Shell("app_launcher -S"),@"(?m)^\s*([A-Za-z0-9_.-]+)\s+\(\d+\)\s*$")){
+  foreach(Match running in Regex.Matches(list,@"(?m)^\s*([A-Za-z0-9_.-]+)\s+\(\d+\)\s*$")){
    string app=running.Groups[1].Value;runningNow.Add(app);if(!Closable(app))continue;candidates++;
    if(!lastSeen.TryGetValue(app,out double seen)){lastSeen[app]=now;continue;}
    oldest=Math.Max(oldest,now-seen);
@@ -97,9 +103,10 @@ public static class SaduMotionIdle {
      try {
       bool profilesEnabled=File.Exists(Root+"app-profiles-enabled");
       string profileApp="";
-      // With profiles off, the 12 h close needs the foreground only once a minute, not every 2 s during video.
-      if((profilesEnabled||(closeHours>0&&tick%240==0))&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible.Contains("Display State: On"))profileApp=Foreground(visible);}
+      // With profiles off, the 12 h close and the Vetro check need the foreground only once a minute, not every 2 s.
+      if((profilesEnabled||tick%240==0)&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible.Contains("Display State: On"))profileApp=Foreground(visible);}
       if(profileApp!="")lastSeen[profileApp]=now;
+      if(profilesEnabled||tick%240==0)lastForeground=profileApp;
       if(active&&previous!="")lastSeen[previous]=now;
       string result=appProfiles.Observe(profileApp,profilesEnabled);
       File.WriteAllText("/tmp/sadu-app-profile-status",result);
@@ -153,7 +160,7 @@ public static class SaduMotionIdle {
     }
     if(tick%240==0){
      // Apps left in the background longer than the owner's limit are closed to free memory.
-     try{closeHours=ReadCloseHours();if(closeHours>0)CloseStaleApps(now,closeHours*3600.0);}catch{}
+     try{string list=Shell("app_launcher -S");if(!active)CloseVetroDashboard(list);closeHours=ReadCloseHours();if(closeHours>0)CloseStaleApps(now,closeHours*3600.0,list);}catch{}
     }
     if(tick%120==0)OpenInputs();tick++;Thread.Sleep(250);
    }
