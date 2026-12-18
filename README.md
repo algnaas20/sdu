@@ -68,7 +68,11 @@ fails quietly after a few tries and the rest of SDU works normally.
   starts the script on its next Home start.
 - Updates: `SDU_TV=<tv address> python sdu/tv-tools/deploy_app_profiles.py`. It works only on a
   TV where the watcher is already running; it keeps a backup on the TV and rolls back if the new
-  watcher does not start.
+  watcher does not start. The TV's own SDU update replaces the launcher only, never the watcher.
+- Picture profiles change only from edits made in Samsung's picture menus or quick panel; a mode the
+  TV switches by itself (for example when a video starts) is put back, not saved.
+- Apps left in the background for 12 hours are closed to free memory (never Home, the screen saver
+  or services). Set the hours in `/opt/usr/share/sadu-home/background-close-hours`; `0` turns it off.
 
 ### Security
 

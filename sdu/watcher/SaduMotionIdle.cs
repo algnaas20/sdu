@@ -20,9 +20,30 @@ public static class SaduMotionIdle {
  static readonly byte[] EventBuffer=new byte[16*64]; // ARM32 struct input_event
  static double activity=0,motion=0,lastReadable=0; static string captureState="";
  static string idlePid="";
+ // Last time each app was seen on screen (seconds of this process); an app never seen counts from first sight.
+ static readonly Dictionary<string,double> lastSeen=new();
+ static int closeHours=12;
+ static int ReadCloseHours(){try{var m=Regex.Match(File.ReadAllText(Root+"background-close-hours"),@"^\s*(\d{1,3})\s*$");return m.Success?int.Parse(m.Groups[1].Value):12;}catch(FileNotFoundException){return 12;}catch{return 0;}}
+ // Only apps the owner opens are closed: never Home, the idle screen, services or Samsung's own system apps.
+ static bool Closable(string app)=>app=="org.tizen.netflix-app"||app=="com.samsung.tv.cobalt-yt"||app=="org.tizen.browser"||
+  (Regex.IsMatch(app,@"^[A-Za-z0-9]{10}\.[A-Za-z0-9_-]+$")&&!Regex.IsMatch(app,@"^(DclHome001|SaduIdle01|vetrotvapp)\.|\.(service|svc|watcher)$|service$",RegexOptions.IgnoreCase));
+ static void CloseStaleApps(double now,double limit){
+  int candidates=0,closed=0;double oldest=0;var runningNow=new HashSet<string>();
+  foreach(Match running in Regex.Matches(Shell("app_launcher -S"),@"(?m)^\s*([A-Za-z0-9_.-]+)\s+\(\d+\)\s*$")){
+   string app=running.Groups[1].Value;runningNow.Add(app);if(!Closable(app))continue;candidates++;
+   if(!lastSeen.TryGetValue(app,out double seen)){lastSeen[app]=now;continue;}
+   oldest=Math.Max(oldest,now-seen);
+   // One close per limit: an app the system starts again is not closed again until the limit passes once more.
+   if(now-seen>=limit){Shell("app_launcher -k "+app+" >/dev/null 2>&1");lastSeen[app]=now;closed++;}
+  }
+  // An app that ended starts a fresh count when it runs again, so a cold start is never closed while launching.
+  foreach(string gone in lastSeen.Keys.Where(app=>!runningNow.Contains(app)).ToList())lastSeen.Remove(gone);
+  // Counts only, no app names: this is a status line, not a viewing log.
+  File.WriteAllText("/tmp/sadu-background-close-status","limit_h="+(limit/3600)+" running="+candidates+" oldest_min="+(int)(oldest/60)+" closed="+closed);
+ }
  static bool IdleRunning(){try{return idlePid!="" && File.ReadAllText("/proc/"+idlePid+"/comm").Trim()==Idle;}catch{return false;}}
  static string IdlePid(){var match=Regex.Match(Shell("app_launcher -S"),@"(?m)^\s*SaduIdle01\.Idle\s+\((\d+)\)");return match.Success?match.Groups[1].Value:"";}
- static bool ConsumeWake(){bool requested=false;foreach(string path in Directory.GetFiles("/home/owner/apps_rw/SaduIdle01/data","wake-request",SearchOption.AllDirectories)){requested=true;File.Delete(path);}return requested;}
+ static bool ConsumeWake(){bool requested=false;try{foreach(string path in Directory.GetFiles("/home/owner/apps_rw/SaduIdle01/data","wake-request",SearchOption.AllDirectories)){requested=true;File.Delete(path);}}catch{}return requested;}
  static string Shell(string command) {
   using var p=new Process {StartInfo=new ProcessStartInfo("/bin/sh") {UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true}};
   p.StartInfo.ArgumentList.Add("-c");p.StartInfo.ArgumentList.Add(command);p.Start();
@@ -76,7 +97,10 @@ public static class SaduMotionIdle {
      try {
       bool profilesEnabled=File.Exists(Root+"app-profiles-enabled");
       string profileApp="";
-      if(profilesEnabled&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible.Contains("Display State: On"))profileApp=Foreground(visible);}
+      // With profiles off, the 12 h close needs the foreground only once a minute, not every 2 s during video.
+      if((profilesEnabled||(closeHours>0&&tick%240==0))&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible.Contains("Display State: On"))profileApp=Foreground(visible);}
+      if(profileApp!="")lastSeen[profileApp]=now;
+      if(active&&previous!="")lastSeen[previous]=now;
       string result=appProfiles.Observe(profileApp,profilesEnabled);
       File.WriteAllText("/tmp/sadu-app-profile-status",result);
      }catch{}
@@ -126,6 +150,10 @@ public static class SaduMotionIdle {
        }
       }
      }
+    }
+    if(tick%240==0){
+     // Apps left in the background longer than the owner's limit are closed to free memory.
+     try{closeHours=ReadCloseHours();if(closeHours>0)CloseStaleApps(now,closeHours*3600.0);}catch{}
     }
     if(tick%120==0)OpenInputs();tick++;Thread.Sleep(250);
    }

@@ -18,6 +18,7 @@ public static class ProfileChecks {
   }
   if(args.Length>1&&args[0]=="native-apply-base64"){var v=System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,int>>(System.Text.Encoding.UTF8.GetString(Convert.FromBase64String(args[1])));Console.WriteLine("apply="+new SaduAppProfiles.NativeBackend().Apply(v));return;}
   if(args.Length>1&&args[0]=="native-backlight"){var b=new SaduAppProfiles.NativeBackend();var v=b.Read();v["backlight"]=int.Parse(args[1]);Console.WriteLine("apply="+b.Apply(v));Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(b.Read()));return;}
+  if(args.Length>0&&args[0]=="native-time"){var b=new SaduAppProfiles.NativeBackend();b.Read();for(int i=0;i<5;i++){var c=System.Diagnostics.Stopwatch.StartNew();b.Read();long warm=c.ElapsedMilliseconds;b.Invalidate();c.Restart();b.Read();Console.WriteLine("cached_ms="+warm+" invalidated_ms="+c.ElapsedMilliseconds);}return;}
   if(args.Length>0&&args[0]=="native-read"){Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new SaduAppProfiles.NativeBackend().Read()));return;}
   if(args.Length>0&&args[0]=="native-roundtrip"){var b=new SaduAppProfiles.NativeBackend();var v=b.Read();Console.WriteLine("apply="+b.Apply(v));Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(b.Read()));return;}
   var folder=Path.Combine(Path.GetTempPath(),"sadu-profile-test-"+Guid.NewGuid());var fake=new Fake();var profiles=new SaduAppProfiles(folder,fake);
@@ -34,37 +35,56 @@ public static class ProfileChecks {
    fake.values["gamma"]=4;profiles.Observe("3TVGToDHoQ.ZeroPlayer",true);Check(profiles.Observe(App,true)=="restored"&&fake.values["gamma"]==3);
    var restored=new SaduAppProfiles(folder,fake);fake.values["gamma"]=9;Check(restored.Observe(App,true)=="restored"&&fake.values["gamma"]==3);
    fake.values["gamma"]=4;restored.Observe("3TVGToDHoQ.ZeroPlayer",true);fake.changeFormat=true;
-   Check(restored.Observe(App,true)=="waiting-for-format");Check(restored.Observe(App,true)=="restored");
+   Check(restored.Observe(App,true)=="waiting-for-format");Check(restored.Observe(App,true)=="kept");
    int writes=fake.writes;restored.Observe("org.tizen.tv-viewer",true);restored.Observe("DclHome001.Home",true);restored.Observe(App,false);Check(writes==fake.writes);
    fake.values["gamma"]=8;restored.Observe("3TVGToDHoQ.ZeroPlayer",true);fake.failOnce=true;
-   Check(restored.Observe(App,true)=="restore-failed");Check(restored.Observe(App,true)=="restore-failed");
+   Check(restored.Observe(App,true)=="held");int heldWrites=fake.writes;Check(restored.Observe(App,true)=="held"&&fake.writes==heldWrites);
    restored.Observe("DclHome001.Home",true);Check(restored.Observe(App,true)=="restored"&&fake.values["gamma"]==3);
-   var fresh=new SaduAppProfiles(folder+"-held",fake);const string Yt="com.samsung.tv.cobalt-yt";
-   fake.values["motionPlus"]=2;fake.values["cleanView"]=4;Check(fresh.Observe(Yt,true)=="saved");
-   fresh.Observe("DclHome001.Home",true);fake.values["motionPlus"]=0;fake.values["cleanView"]=0;fake.values["gamma"]=6;fake.locked.Add("motionPlus");fake.locked.Add("cleanView");
-   Check(fresh.Observe(Yt,true)=="restored");Check(fresh.Observe(Yt,true)=="saved");Check(fake.values["motionPlus"]==0);
-   var reread=new SaduAppProfiles(folder+"-held",fake);fresh.Observe("DclHome001.Home",true);Check(reread.Observe(Yt,true)=="restored");
-   fake.locked.Clear();fake.values["motionPlus"]=1;Check(reread.Observe(Yt,true)=="saved"&&fake.values["motionPlus"]==2&&fake.values["cleanView"]==4);
-   reread.Observe("DclHome001.Home",true);fake.values["gamma"]=7;Check(reread.Observe(Yt,true)=="restored");int chosen=fake.values["picture"];
-   fake.values["picture"]=chosen+5;Check(reread.Observe(Yt,true)=="saved"&&fake.values["picture"]==chosen);
-   int Stored(string name){var all=System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,Dictionary<string,int>>>(File.ReadAllText(folder+"-held/app-profiles.json"));foreach(var pair in all)if(pair.Key.StartsWith(Yt+"|"))return pair.Value[name];return -1;}
-   fake.locked.Add("motionPlus");fake.locked.Add("cleanView");reread.Observe("DclHome001.Home",true);fake.values["motionPlus"]=0;fake.values["cleanView"]=0;fake.values["gamma"]=5;
-   Check(reread.Observe(Yt,true)=="restored");reread.Observe("com.samsung.tv.quicksetting",true);reread.Observe("DclHome001.Home",true);
-   Check(Stored("motionPlus")==2&&Stored("cleanView")==4);
-   Console.WriteLine("PASS opening Samsung settings while a value is held keeps the chosen value");
-   fake.locked.Clear();Check(reread.Observe(Yt,true)=="restored"&&fake.values["motionPlus"]==2);
-   fake.locked.Add("motionPlus");fake.values["motionPlus"]=0;int before=fake.writes;Check(reread.Observe(Yt,true)=="saved");Check(reread.Observe(Yt,true)=="saved"&&reread.Observe(Yt,true)=="saved");
-   Check(fake.writes==before+1&&Stored("motionPlus")==2);
-   Console.WriteLine("PASS a held value forced again after the video stops is kept, with one write and no loop");
-   fake.locked.Clear();reread.Observe("DclHome001.Home",true);fake.values["gamma"]=4;Check(reread.Observe(Yt,true)=="restored");int mode=fake.values["picture"];
-   fake.forced["picture"]=mode+7;fake.values["picture"]=mode+7;Check(reread.Observe(Yt,true)=="settling");reread.Observe(Yt,true);reread.Observe(Yt,true);before=fake.writes;Check(reread.Observe(Yt,true)=="settling"&&fake.writes==before);
-   System.Threading.Thread.Sleep(8300);Check(reread.Observe(Yt,true)=="restore-failed"&&Stored("picture")==mode);fake.forced.Clear();
-   Console.WriteLine("PASS when Samsung keeps its own picture mode past the window the chosen profile is not overwritten");
-   Directory.Delete(folder+"-held",true);
-   Console.WriteLine("PASS a picture mode switched by Samsung right after the app opens is put back and not saved");
-   Console.WriteLine("PASS motion and clean view held by the firmware without video keep the chosen value and apply when video starts");
-   Console.WriteLine("PASS restore failure pauses only that app and HDR class, then retries after leaving it");
-   Console.WriteLine("PASS one shared HDR slot across raw formats, separate SDR slot, app independence, native editing, persistence, transition retry and system/HDMI protection");
+   Console.WriteLine("PASS one shared HDR slot across raw formats, separate SDR slot, app independence, native editing, persistence, format retry, failed write held and system/HDMI protection");
+   const string Yt="com.samsung.tv.cobalt-yt";string Held=folder+"-held";
+   Dictionary<string,int> Profile(string key){var all=System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,Dictionary<string,int>>>(File.ReadAllText(Held+"/app-profiles.json"));return all.TryGetValue(key,out var p)?p:null;}
+   int Stored(string key,string name)=>Profile(key)?.GetValueOrDefault(name,-1)??-1;
+   const string Sdr=Yt+"|hdr=0",Hdr=Yt+"|hdr=1";
+   fake.values=new(){{"hdr",0},{"rawHdr",0},{"picture",1},{"sound",5},{"backlight",36},{"motionPlus",2},{"cleanView",4}};fake.locked.Clear();fake.forced.Clear();
+   var p=new SaduAppProfiles(Held,fake);
+   // (a) an edit in Samsung's quick panel, made after its last poll, is kept with no write.
+   Check(p.Observe(Yt,true)=="saved"&&Stored(Sdr,"motionPlus")==-1&&Stored(Sdr,"cleanView")==-1);
+   Check(p.Observe("com.samsung.tv.quicklaunch",true)=="editing");fake.values["picture"]=9;int w=fake.writes;
+   Check(p.Observe(Yt,true)=="kept"&&fake.writes==w&&Stored(Sdr,"picture")==9);
+   Console.WriteLine("PASS a picture mode chosen in the quick panel stays after returning to the app");
+   // (b) the firmware changing the mode outside an editor is undone once and never saved.
+   fake.values["picture"]=2;Check(p.Observe(Yt,true)=="restored"&&fake.writes==w+1&&fake.values["picture"]==9&&Stored(Sdr,"picture")==9);
+   Console.WriteLine("PASS a mode the TV switches by itself when a video starts or stops is put back and not saved");
+   // (c) the same foreign value forced back: at most three writes, then held without writes.
+   for(int i=0;i<2;i++){fake.values["picture"]=2;Check(p.Observe(Yt,true)=="restored");}
+   fake.values["picture"]=2;w=fake.writes;Check(p.Observe(Yt,true)=="held"&&p.Observe(Yt,true)=="held"&&fake.writes==w&&Stored(Sdr,"picture")==9);
+   Console.WriteLine("PASS a value the TV keeps forcing is written at most three times, then left without a loop");
+   // (d) an edit in the full menu while SDR plays goes to the SDR slot only.
+   p.Observe("DclHome001.Home",true);fake.values["picture"]=9;Check(p.Observe(Yt,true)=="kept");
+   p.Observe("org.tizen.menu",true);fake.values["backlight"]=40;Check(p.Observe("org.tizen.menu",true)=="editing");
+   Check(p.Observe(Yt,true)=="kept"&&Stored(Sdr,"backlight")==40&&Profile(Hdr)==null);
+   // (e) an HDR video gets its own slot, edited only while it plays; SDR comes back on its own profile.
+   fake.values["hdr"]=1;fake.values["rawHdr"]=1;Check(p.Observe(Yt,true)=="saved");
+   p.Observe("com.samsung.tv.quicksetting",true);fake.values["backlight"]=45;fake.values["picture"]=3;
+   Check(p.Observe(Yt,true)=="kept"&&Stored(Hdr,"backlight")==45&&Stored(Hdr,"picture")==3&&Stored(Sdr,"backlight")==40);
+   fake.values["hdr"]=0;fake.values["rawHdr"]=0;Check(p.Observe(Yt,true)=="restored"&&fake.values["backlight"]==40&&fake.values["picture"]==9);
+   fake.values["hdr"]=1;fake.values["rawHdr"]=1;Check(p.Observe(Yt,true)=="restored"&&fake.values["backlight"]==45&&fake.values["picture"]==3);
+   fake.values["hdr"]=0;fake.values["rawHdr"]=0;p.Observe(Yt,true);
+   Console.WriteLine("PASS each app keeps one SDR profile for its menus and normal video, and a separate HDR profile");
+   // (f) motion settings set in an editor are held while the firmware forces them without video, then applied.
+   p.Observe("org.tizen.menu",true);fake.values["motionPlus"]=3;p.Observe("org.tizen.menu",true);Check(p.Observe(Yt,true)=="kept"&&Stored(Sdr,"motionPlus")==3);
+   fake.locked.Add("motionPlus");fake.values["motionPlus"]=0;w=fake.writes;
+   Check(p.Observe(Yt,true)=="held"&&p.Observe(Yt,true)=="held"&&fake.writes==w+1&&Stored(Sdr,"motionPlus")==3);
+   fake.locked.Clear();fake.values["motionPlus"]=1;Check(p.Observe(Yt,true)=="restored"&&fake.values["motionPlus"]==3);
+   Console.WriteLine("PASS motion settings forced without video are held with one write and applied when video starts");
+   // (g) the idle screen between the app and the editor does not lose the edit; an editor opened from Home saves nothing.
+   Check(p.Observe(Yt,true)=="kept"&&p.Observe("",true)=="unavailable");
+   p.Observe("org.tizen.menu",true);fake.values["backlight"]=33;p.Observe("org.tizen.menu",true);Check(p.Observe(Yt,true)=="kept"&&Stored(Sdr,"backlight")==33);
+   p.Observe("DclHome001.Home",true);Check(p.Observe("org.tizen.menu",true)=="native-input-or-system");fake.values["backlight"]=20;p.Observe("org.tizen.menu",true);p.Observe("DclHome001.Home",true);
+   Check(Stored(Sdr,"backlight")==33);
+   var reread=new SaduAppProfiles(Held,fake);Check(reread.Observe(Yt,true)=="restored"&&fake.values["backlight"]==33);
+   Console.WriteLine("PASS an edit survives the idle screen, Home menus save nothing, profiles persist");
+   Directory.Delete(Held,true);
   }finally{Directory.Delete(folder,true);}
  }
 }

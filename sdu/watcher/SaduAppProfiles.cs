@@ -6,21 +6,22 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 // Records only explicitly selected native settings per app and HDR class; no viewing history.
+// A profile changes only through an edit made in one of Samsung's own picture editors. Everywhere else
+// the TV is put back on the stored profile: the firmware switches values on its own when a video starts
+// or stops, and those switches must never become the profile.
 public sealed class SaduAppProfiles {
  public interface Backend { Dictionary<string,int> Read(); bool Apply(Dictionary<string,int> values); }
  readonly Backend backend; readonly string folder;
  readonly Dictionary<string,Dictionary<string,int>> profiles = new();
- bool wasNativeEditor=false;
- string observedApp="";
- int observedRawHdr=-1;
- string current=""; string failedKey="";
- // The firmware holds these at a fixed value while no video plays (Home, app menus) and ignores writes.
+ // Samsung windows in which the owner edits picture settings (full menu, quick settings, quick panels).
+ static readonly HashSet<string> Editors=new(){"org.tizen.menu","com.samsung.tv.quicksetting","com.samsung.tv.coba.setting","com.samsung.tv.quicklaunch","com.samsung.tv.quickpanel"};
+ // The firmware holds these at a fixed value while no video plays, so a first-seen app does not adopt them.
  static readonly HashSet<string> VideoOnly=new(){"motionPlus","cleanView"};
- readonly Dictionary<string,int> pending=new(), pendingSeen=new();
- // Samsung switches the picture mode on its own about a second after an app opens; the restored profile is held for a short window.
- const double SettleSeconds=8; const int SettleTries=3;
- readonly System.Diagnostics.Stopwatch settleClock=new();
- Dictionary<string,int> settleTarget; int settleCount;
+ const int MaxWrites=3, StablePolls=3;
+ bool inEditor=false;
+ string observedApp="", current="", currentApp="";
+ int currentRaw=-1, tries=0, stable=0;
+ Dictionary<string,int> baseline, refused;
  static readonly HashSet<string> NativeApps=new(){"org.tizen.netflix-app","com.samsung.tv.cobalt-yt","org.tizen.browser"};
  public SaduAppProfiles(string folder,Backend backend){this.folder=folder;this.backend=backend;try{var data=JsonSerializer.Deserialize<Dictionary<string,Dictionary<string,int>>>(File.ReadAllText(folder+"/app-profiles.json"));if(data!=null)foreach(var pair in data)profiles[pair.Key]=pair.Value;}catch{}}
  static bool Eligible(string app)=>NativeApps.Contains(app)||(Regex.IsMatch(app,@"^[A-Za-z0-9]{10}\.[A-Za-z0-9_-]+$")&&!Regex.IsMatch(app,@"^(DclHome001|SaduIdle01|vetrotvapp)\.|\.(service|svc|watcher)$",RegexOptions.IgnoreCase));
@@ -28,88 +29,60 @@ public sealed class SaduAppProfiles {
  public static bool SameFormat(Dictionary<string,int> expected,Dictionary<string,int> actual)=>
   expected.GetValueOrDefault("hdr",-1)==actual.GetValueOrDefault("hdr",-2)&&
   expected.GetValueOrDefault("rawHdr",expected.GetValueOrDefault("hdr",-1))==actual.GetValueOrDefault("rawHdr",actual.GetValueOrDefault("hdr",-2));
+ static bool FormatKey(string key)=>key=="hdr"||key=="rawHdr";
+ // The profile's own keys that the TV reports; a key the TV does not report is not compared.
+ static bool Matches(Dictionary<string,int> profile,Dictionary<string,int> live){foreach(var pair in profile)if(!FormatKey(pair.Key)&&live.TryGetValue(pair.Key,out int value)&&value!=pair.Value)return false;return true;}
+ static Dictionary<string,int> Adopt(Dictionary<string,int> live){var result=new Dictionary<string,int>(live);foreach(var name in VideoOnly)result.Remove(name);return result;}
+ static bool Valid(Dictionary<string,int> v)=>v.ContainsKey("hdr")&&v.ContainsKey("picture")&&v.ContainsKey("sound")&&v.GetValueOrDefault("rawHdr",v["hdr"])>=0;
+ void Reset(){current=currentApp="";currentRaw=-1;baseline=refused=null;tries=stable=0;}
+ void Invalidate(){if(backend is NativeBackend native)native.Invalidate();}
+ // Values that moved since the last read while an editor was up (or on the first poll after it closed) are
+ // his edit: they go onto the profile of the app that was open and the HDR class that is live.
+ void CommitEdits(){
+  if(currentApp=="")return;
+  var live=backend.Read();if(!Valid(live))return;
+  if(baseline==null||!SameFormat(baseline,live)){baseline=live;return;}
+  var edits=new Dictionary<string,int>();
+  foreach(var pair in live)if(!FormatKey(pair.Key)&&(!baseline.TryGetValue(pair.Key,out int old)||old!=pair.Value))edits[pair.Key]=pair.Value;
+  baseline=live;if(edits.Count==0)return;
+  string key=currentApp+"|hdr="+live["hdr"];
+  var profile=profiles.TryGetValue(key,out var stored)?new Dictionary<string,int>(stored):Adopt(live);
+  foreach(var pair in edits)profile[pair.Key]=pair.Value;
+  profile["hdr"]=live["hdr"];profile["rawHdr"]=live.GetValueOrDefault("rawHdr",live["hdr"]);
+  profiles[key]=profile;Persist();refused=null;tries=stable=0;current=key;
+ }
  public string Observe(string app,bool enabled){
   if(backend is NativeBackend eventPump)eventPump.DispatchEvents();
-  if(!enabled){current=observedApp="";failedKey="";return "disabled";}
-  bool nativeEditor=app=="org.tizen.menu"||app=="com.samsung.tv.quicksetting"||app=="com.samsung.tv.coba.setting";
-  if(nativeEditor||wasNativeEditor){
-   if(backend is NativeBackend editorBackend)editorBackend.Invalidate();
-   if(wasNativeEditor&&!nativeEditor&&app=="DclHome001.Home"&&current.Contains("|hdr=")){
-    try{var final=backend.Read();if(current.EndsWith("|hdr="+final.GetValueOrDefault("hdr"))){profiles[current]=UserChoice(final);Persist();pending.Clear();pendingSeen.Clear();if(failedKey==current)failedKey="";}}catch{}
-   }
-  }
-  wasNativeEditor=nativeEditor;
-  if(nativeEditor&&current.Contains("|hdr="))app=current.Substring(0,current.IndexOf("|hdr="));
-  if(!Eligible(app)){current=observedApp=failedKey="";return "native-input-or-system";}
+  if(!enabled){Reset();inEditor=false;return "disabled";}
+  // Idle screen, display off or an unmapped window: keep everything, an editor session included.
+  if(app=="")return "unavailable";
+  bool editor=Editors.Contains(app);
   try{
-   if(observedApp!=app){observedApp=app;if(backend is NativeBackend native)native.Invalidate();}
-   var values=backend.Read(); if(!values.ContainsKey("hdr")||!values.ContainsKey("picture")||!values.ContainsKey("sound"))return "unavailable";
-   int raw=values.GetValueOrDefault("rawHdr",values["hdr"]);if(raw<0)return "unavailable";
-   if(observedRawHdr!=raw){observedRawHdr=raw;current="";}
-   string key=app+"|hdr="+values["hdr"];
-   // A failed restore pauses only this app and HDR class; the next app or HDR change tries again.
-   if(failedKey!=""&&failedKey!=key)failedKey="";
-   if(failedKey==key){current=key;return "restore-failed";}
-   if(current!=key){
-    current=key;pending.Clear();pendingSeen.Clear();settleTarget=null;
-    if(profiles.TryGetValue(key,out var stored)){
-     var saved=new Dictionary<string,int>(stored);saved["hdr"]=values["hdr"];saved["rawHdr"]=raw;
-     bool different=false;foreach(var pair in saved)if(!values.TryGetValue(pair.Key,out int actual)||actual!=pair.Value)different=true;
-     if(different){
-      backend.Apply(saved);var check=backend.Read();
-      if(!SameFormat(saved,check)){current="";return "waiting-for-format";}
-      bool restored=true;
-      foreach(var pair in saved)if(!check.TryGetValue(pair.Key,out int actual)||actual!=pair.Value){
-       if(VideoOnly.Contains(pair.Key)&&check.ContainsKey(pair.Key)){pending[pair.Key]=pair.Value;pendingSeen[pair.Key]=actual;}else restored=false;
-      }
-      if(!restored){pending.Clear();pendingSeen.Clear();backend.Apply(values);failedKey=key;return "restore-failed";}
-      values=Desired(check);
-     }
-     if(!Same(saved,values)){profiles[key]=new Dictionary<string,int>(values);Persist();}
-     settleTarget=new Dictionary<string,int>(values);settleCount=0;settleClock.Restart();
-     return "restored";
-    }
-   }
-   // A setting edited in Samsung's own menu wins over a held value; one the firmware still forces does not.
-   if(nativeEditor){values=UserChoice(values);settleTarget=null;}
-   else{
-    if(pending.Count>0)values=RetryPending(values);
-    // Outside Samsung's menu a change of a held setting is the firmware (video stopped), never the user.
-    bool held=false;
-    if(profiles.TryGetValue(key,out var chosen))foreach(var name in VideoOnly)
-     if(!pending.ContainsKey(name)&&values.TryGetValue(name,out int now)&&chosen.TryGetValue(name,out int want)&&now!=want){pending[name]=want;pendingSeen[name]=now;held=true;}
-    if(held)values=RetryPending(values,true);
-   }
-   if(settleTarget!=null){
-    if(settleClock.Elapsed.TotalSeconds>=SettleSeconds){bool lost=!Same(settleTarget,values);settleTarget=null;if(lost){failedKey=key;return "restore-failed";}}
-    else if(!Same(settleTarget,values)){
-     if(settleCount>=SettleTries)return "settling";
-     settleCount++;backend.Apply(settleTarget);values=Desired(backend.Read());
-     if(!Same(settleTarget,values))return "settling";
-    }
-   }
-   if(!profiles.TryGetValue(key,out var previous)||!Same(previous,values)){
-    profiles[key]=new Dictionary<string,int>(values);
-    Persist();
-   }
-   return "saved";
+   // The poll after an editor closes commits only when he is back in the same app (not Home or another app).
+   if(editor||(inEditor&&app==currentApp)){Invalidate();CommitEdits();}
+   inEditor=editor;
+   if(editor)return currentApp==""?"native-input-or-system":"editing";
+   if(!Eligible(app)){Reset();return "native-input-or-system";}
+   if(observedApp!=app){observedApp=app;Invalidate();}
+   var live=backend.Read();if(!Valid(live))return "unavailable";
+   int raw=live.GetValueOrDefault("rawHdr",live["hdr"]);
+   string key=app+"|hdr="+live["hdr"];
+   if(key!=current||raw!=currentRaw||app!=currentApp){current=key;currentApp=app;currentRaw=raw;refused=null;tries=stable=0;}
+   baseline=live;
+   if(!profiles.TryGetValue(key,out var profile)){profiles[key]=Adopt(live);Persist();return "saved";}
+   if(Matches(profile,live)){if(++stable>=StablePolls){refused=null;tries=0;}return "kept";}
+   stable=0;
+   // The same foreign values coming back after a write: a few more writes, then wait for the TV to move.
+   if(refused!=null&&!Same(refused,live)){refused=null;tries=0;}
+   if(tries>=MaxWrites)return "held";
+   var target=new Dictionary<string,int>(live);
+   foreach(var pair in profile)if(!FormatKey(pair.Key))target[pair.Key]=pair.Value;
+   backend.Apply(target);tries++;Invalidate();
+   var after=backend.Read();baseline=after;
+   if(!SameFormat(target,after)){current="";return "waiting-for-format";}
+   if(Matches(profile,after)){refused=live;return "restored";}
+   refused=after;tries=MaxWrites;return "held";
   }catch{return "unavailable";}
- }
- // Keeps the chosen value of a held setting in the profile instead of the value the firmware forces.
- Dictionary<string,int> Desired(Dictionary<string,int> values){var result=new Dictionary<string,int>(values);foreach(var pair in pending)result[pair.Key]=pair.Value;return result;}
- // A held value the firmware still shows stays the chosen one; a value that moved is taken as the new choice.
- Dictionary<string,int> UserChoice(Dictionary<string,int> values){
-  foreach(var name in new List<string>(pending.Keys))if(values.GetValueOrDefault(name,-1)!=pendingSeen[name]){pending.Remove(name);pendingSeen.Remove(name);}
-  return Desired(values);
- }
- // Writes a held setting again only when the firmware changes it (video started), not on every poll.
- Dictionary<string,int> RetryPending(Dictionary<string,int> values,bool force=false){
-  bool changed=force;foreach(var pair in pending)if(values.GetValueOrDefault(pair.Key,-1)!=pendingSeen[pair.Key])changed=true;
-  if(changed){
-   var want=Desired(values);backend.Apply(want);values=backend.Read();
-   foreach(var name in new List<string>(pending.Keys)){if(values.GetValueOrDefault(name,-1)==pending[name]){pending.Remove(name);pendingSeen.Remove(name);}else pendingSeen[name]=values.GetValueOrDefault(name,-1);}
-  }
-  return Desired(values);
  }
  void Persist(){Directory.CreateDirectory(folder);File.WriteAllText(folder+"/app-profiles.json.tmp",JsonSerializer.Serialize(profiles));File.Move(folder+"/app-profiles.json.tmp",folder+"/app-profiles.json",true);}
  public sealed class NativeBackend:Backend {
