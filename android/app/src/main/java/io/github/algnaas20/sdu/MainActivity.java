@@ -123,6 +123,14 @@ public final class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        // The remote's settings key (TCL sends 83) reaches the Home app, which opens the TV settings panel
+        // (picture, sound, network), as the previous launcher did.
+        if (event.getKeyCode() == KeyEvent.KEYCODE_NOTIFICATION || event.getKeyCode() == KeyEvent.KEYCODE_SETTINGS) {
+            if (event.getAction() == KeyEvent.ACTION_UP) {
+                openSettings();
+            }
+            return true;
+        }
         // Back never leaves SDU: the page receives it as Escape, its own "back" key.
         if (event.getKeyCode() == KeyEvent.KEYCODE_BACK && web != null) {
             web.dispatchKeyEvent(new KeyEvent(event.getDownTime(), event.getEventTime(), event.getAction(),
