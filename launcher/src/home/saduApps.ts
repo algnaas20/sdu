@@ -2,21 +2,22 @@ import type { InputSource, InstalledApp } from "../contracts/launcher";
 import type { SettingsSnapshot } from "../contracts/preferences";
 import { hasRecognizedDevice } from "../shared/inputs/inputSources";
 
-import playerIcon from "./dock-icons/0player.png";
-import thmanyahIcon from "./dock-icons/app.png";
-import browserIcon from "./dock-icons/browser.png";
-import embyIcon from "./dock-icons/emby.png";
-import gamingIcon from "./dock-icons/gaminghub.png";
-import manualIcon from "./dock-icons/manual.png";
-import netflixIcon from "./dock-icons/netflix.png";
-import vetroIcon from "./dock-icons/vetro.png";
-import youtubeIcon from "./dock-icons/youtube.png";
-import alternateYoutubeIcon from "./dock-icons/youtube-noads.png";
+// Dock logos are files next to index.html, not inlined into the bundle.
+const dockIcon = (file: string) => "assets/dock/" + file;
+const playerIcon = dockIcon("0player.png");
+const thmanyahIcon = dockIcon("app.png");
+const browserIcon = dockIcon("browser.png");
+const embyIcon = dockIcon("emby.png");
+const gamingIcon = dockIcon("gaminghub.png");
+const manualIcon = dockIcon("manual.png");
+const netflixIcon = dockIcon("netflix.png");
+const vetroIcon = dockIcon("vetro.png");
+const youtubeIcon = dockIcon("youtube.png");
+
 
 const homeLogos: Record<string, string> = {
   "25emanual3.emanual": manualIcon,
   "com.samsung.tv.gaminghub": gamingIcon,
-  "tUb3Xq7Lm9.Tube": alternateYoutubeIcon,
   "vetrotvapp.app": vetroIcon,
   "9Ur5IzDKqV.TizenYouTube": youtubeIcon,
   "vYmY3ACVaa.emby": embyIcon,
@@ -56,7 +57,6 @@ export const pinnedApps = (
 };
 
 const localizedApps = new Map([
-  ["tUb3Xq7Lm9.Tube", "يوتيوب البديل"],
   ["25emanual3.emanual", "دليل المستخدم"],
   ["com.samsung.tv.gaminghub", "مركز الألعاب"],
   ["org.tizen.art-app", "الفن"],

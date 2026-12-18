@@ -40,3 +40,17 @@ body.editing [data-home-header][data-sadu-home="true"] #samsung-home-shortcut,
 body.editing [data-home-header][data-sadu-home="true"] [data-home-update-label] {
   opacity: 0.48;
 }
+
+/* The Home wallpaper photo is a file next to the page, not inlined into the script bundle (smaller to parse and
+   hold). The body prefix makes these win over the plain backgrounds in the bundle's styles in any load order. */
+body [data-sadu-wallpaper] {
+  background:
+    linear-gradient(180deg, #05081154, #03061012 59%, #100806b8 100%),
+    url("../assets/sadu/turaif.jpg") center / cover;
+}
+
+body [data-sadu-idle] {
+  background:
+    linear-gradient(#000000fa, #000000fa),
+    url("../assets/sadu/turaif.jpg") center / cover;
+}

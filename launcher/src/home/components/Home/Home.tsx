@@ -229,7 +229,7 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
       {ProgrammeFeature && showContinueWatching && (
         <ProgrammeFeature env={env} items={items} onBackdropVisibilityChange={onBackdropVisibilityChange} />
       )}
-      <div class={sadu.wallpaper} data-library={!onHome ? "true" : undefined} aria-hidden="true" />
+      <div class={sadu.wallpaper} data-sadu-wallpaper data-library={!onHome ? "true" : undefined} aria-hidden="true" />
       <HomeHeader env={env} />
       <HomeFocusIndicator env={env} container={root} header blocked={Boolean(card)} layout={visibleHome} />
       <div

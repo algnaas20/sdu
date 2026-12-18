@@ -23,9 +23,8 @@
   bottom: 0;
   left: 0;
   pointer-events: none;
-  background:
-    linear-gradient(180deg, #05081154, #03061012 59%, #100806b8 100%),
-    url("./turaif.jpg") center / cover;
+  /* The photo layer is added in css/sadu.css ([data-sadu-wallpaper]): a file there is not inlined into the bundle. */
+  background: linear-gradient(180deg, #05081154, #03061012 59%, #100806b8 100%);
   /* Keep the wallpaper in its own layer: otherwise the dim's layer appears and disappears on every Home <->
      All apps switch, and the TV re-rasters the full screen on the CPU twice (measured ~150 ms freeze). */
   will-change: transform;
@@ -460,9 +459,8 @@ html[data-performance-mode="true"] .scoreboard .match {
   left: 0;
   display: grid;
   place-items: center;
-  background:
-    linear-gradient(#000000fa, #000000fa),
-    url("./turaif.jpg") center / cover;
+  /* css/sadu.css adds the faint photo under the black ([data-sadu-idle]) where the launcher loads it. */
+  background: #000000fa;
   color: #f3e9d7;
   font:
     31px "Sadu Plex",

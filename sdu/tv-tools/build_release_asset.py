@@ -35,7 +35,9 @@ NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9._/-]*$")
 MANIFEST = "sdu-files.sha256"
 WATCHER = ROOT / "dist" / "watcher" / "SaduMotionIdle.dll"
 WATCHER_NAME = "sadu-watcher/SaduMotionIdle.dll"
-SKIPPED_TOP = {"AGENTS.md", "node_modules"}
+SKIPPED_TOP = {"AGENTS.md", "CHANGELOG.md", "node_modules"}
+# The weather photo background has no switch in SDU's settings: its 2.5 MB of photos stay out of the package.
+SKIPPED_PATHS = ("assets/weather/",)
 # A fixed time keeps the package the same byte for byte when the build is the same.
 STAMP = (2020, 1, 1, 0, 0, 0)
 
@@ -58,7 +60,9 @@ def main():
         (
             path
             for path in BUILT.rglob("*")
-            if path.is_file() and path.relative_to(BUILT).parts[0] not in SKIPPED_TOP
+            if path.is_file()
+            and path.relative_to(BUILT).parts[0] not in SKIPPED_TOP
+            and not path.relative_to(BUILT).as_posix().startswith(SKIPPED_PATHS)
         ),
         key=lambda path: path.relative_to(BUILT).as_posix(),
     )

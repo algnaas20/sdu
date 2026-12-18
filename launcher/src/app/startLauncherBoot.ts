@@ -31,7 +31,7 @@ const STARTUP_REPORT_DELAY_MS = 1500;
 
 export const startLauncherBoot = (host: BootHost, runtime: BootRuntime, startup: LauncherStartup) => {
   const { document } = host;
-  const { apps, clock, continueWatching, homewatch, inputs, network, settings, weather } = runtime;
+  const { apps, clock, continueWatching, homewatch, inputs, settings, weather } = runtime;
   let disposed = false;
   let discoveryStarted = false;
   let refreshTimer: number | undefined;
@@ -78,8 +78,12 @@ export const startLauncherBoot = (host: BootHost, runtime: BootRuntime, startup:
     }
     startup.captureLaunch();
     continueWatching.start();
-    network.start();
-    weather.start();
+    // Nothing on SDU's screens shows the network status, and the dashboard fetches its own weather: these two
+    // only polled in the background (every minute and every 20 minutes, also during video). The weather photo
+    // background, the one reader left, still gets its readings when it is turned on.
+    if (settings.getSnapshot().weatherPhoto === true) {
+      weather.start();
+    }
     inputs.start();
     homewatch.start();
     startupReportTimer = host.setTimeout(() => {
