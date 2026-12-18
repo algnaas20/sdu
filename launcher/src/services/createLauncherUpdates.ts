@@ -3,6 +3,8 @@ import type {
   LauncherUpdateInstall,
   LauncherUpdateNotice,
   LauncherUpdateSnapshot,
+  SduRelease,
+  SduReleaseSource,
   SduUpdateInstaller,
 } from "../contracts/updates";
 import { SDU_REPOSITORY } from "../shared/sduVersion";
@@ -66,53 +68,57 @@ const saveStored = (key: string, value: object) => {
   }
 };
 
-interface Release {
-  sha256: string;
-  version: string;
-}
+type Release = SduRelease;
 
 // The package name the release must carry (platform/tizen/saduUpdate.ts downloads it by this name).
 export const releaseAssetName = (version: string) => "sdu-" + version + ".wgt";
 
-export const readRelease = (value: unknown): Release | null => {
-  if (
-    !value ||
-    typeof value !== "object" ||
-    !("tag_name" in value) ||
-    typeof value.tag_name !== "string" ||
-    !value.tag_name.startsWith("v") ||
-    ("draft" in value && value.draft !== false) ||
-    ("prerelease" in value && value.prerelease !== false) ||
-    !("assets" in value) ||
-    !Array.isArray(value.assets)
-  ) {
-    return null;
-  }
-  const version = value.tag_name.slice(1);
-  if (!isVersion(version)) {
-    return null;
-  }
-  const asset = (value.assets as unknown[]).find(
-    (item): item is { digest?: unknown; name: string } =>
-      !!item && typeof item === "object" && "name" in item && item.name === releaseAssetName(version),
-  );
-  if (!asset) {
-    return null;
-  }
-  // GitHub reports "sha256:<hex>" for release assets; without it the TV reads the .sha256 file of the release.
-  const digest = asset.digest;
-  const match = typeof digest === "string" ? DIGEST.exec(digest) : null;
-  return { version, sha256: match ? match[1] : "" };
-};
+// A release of one TV type: its tag is <prefix>X.Y.Z and it carries assetName(X.Y.Z).
+export const readReleaseFor =
+  (prefix: string, assetName: (version: string) => string) =>
+  (value: unknown): Release | null => {
+    if (
+      !value ||
+      typeof value !== "object" ||
+      !("tag_name" in value) ||
+      typeof value.tag_name !== "string" ||
+      !value.tag_name.startsWith(prefix) ||
+      ("draft" in value && value.draft !== false) ||
+      ("prerelease" in value && value.prerelease !== false) ||
+      !("assets" in value) ||
+      !Array.isArray(value.assets)
+    ) {
+      return null;
+    }
+    const version = value.tag_name.slice(prefix.length);
+    if (!isVersion(version)) {
+      return null;
+    }
+    const asset = (value.assets as unknown[]).find(
+      (item): item is { digest?: unknown; name: string } =>
+        !!item && typeof item === "object" && "name" in item && item.name === assetName(version),
+    );
+    if (!asset) {
+      return null;
+    }
+    // GitHub reports "sha256:<hex>" for release assets; without it the TV reads the .sha256 file of the release.
+    const digest = asset.digest;
+    const match = typeof digest === "string" ? DIGEST.exec(digest) : null;
+    return { version, sha256: match ? match[1] : "" };
+  };
 
-const createReleaseRequest = () => {
+export const readRelease = readReleaseFor("v", releaseAssetName);
+
+const SAMSUNG_RELEASES: SduReleaseSource = { url: SDU_LATEST_URL, read: readRelease };
+
+const createReleaseRequest = (source: SduReleaseSource) => {
   // Chromium 63 can cancel XMLHttpRequest but has no AbortController for fetch.
   const request = new XMLHttpRequest();
   return {
     read: () =>
       new Promise<Release | null>((resolve, reject) => {
         const fail = () => reject(new Error(CHECK_FAILED));
-        request.open("GET", SDU_LATEST_URL);
+        request.open("GET", source.url);
         request.timeout = TIMEOUT_MS;
         request.responseType = "json";
         request.onload = () => {
@@ -120,7 +126,7 @@ const createReleaseRequest = () => {
           if (request.status === HTTP_NOT_FOUND) {
             resolve(null);
           } else if (request.status === HTTP_OK) {
-            resolve(readRelease(request.response));
+            resolve(source.read(request.response));
           } else {
             fail();
           }
@@ -146,6 +152,8 @@ export interface LauncherUpdateOptions {
   auto(): boolean;
   // True while something plays inside Home (HDMI preview, Fireplace, a video).
   playing(): boolean;
+  // Where this TV type finds its releases; Samsung's by default.
+  release?: SduReleaseSource;
 }
 
 const MANUAL_ONLY: LauncherUpdateOptions = { auto: () => false, playing: () => false };
@@ -155,15 +163,21 @@ export const createLauncherUpdates = (
   installer?: SduUpdateInstaller,
   options: LauncherUpdateOptions = MANUAL_ONLY,
 ): LauncherUpdates => {
-  const cached = readStored(CACHE_KEY);
-  const storedAck = readStored(ACKNOWLEDGEMENT_KEY);
-  const storedFailures = readStored(FAILURES_KEY);
+  // Another TV type's releases (Android) keep their own remembered check, notice and failures.
+  const storage = (key: string) => (options.release ? key + ":" + options.release.url : key);
+  const cacheKey = storage(CACHE_KEY);
+  const acknowledgementKey = storage(ACKNOWLEDGEMENT_KEY);
+  const failuresKey = storage(FAILURES_KEY);
+  const cached = readStored(cacheKey);
+  const storedAck = readStored(acknowledgementKey);
+  const storedFailures = readStored(failuresKey);
   let latest: Release | null =
     cached && "latest" in cached && isVersion(cached.latest)
       ? {
           version: cached.latest,
           // A digest that is not plain hex is dropped; the TV then reads the release's .sha256 file.
-          sha256: "sha256" in cached && typeof cached.sha256 === "string" && HEX.test(cached.sha256) ? cached.sha256 : "",
+          sha256:
+            "sha256" in cached && typeof cached.sha256 === "string" && HEX.test(cached.sha256) ? cached.sha256 : "",
         }
       : null;
   let attemptedAt =
@@ -275,7 +289,7 @@ export const createLauncherUpdates = (
   const failuresFor = (version: string) => (failures.version === version ? failures.count : 0);
   const countFailure = (version: string) => {
     failures = { version, count: failuresFor(version) + 1 };
-    saveStored(FAILURES_KEY, failures);
+    saveStored(failuresKey, failures);
   };
   const clearTimers = () => {
     window.clearTimeout(fetchTimer);
@@ -401,9 +415,9 @@ export const createLauncherUpdates = (
       publish("checking");
     }
     attemptedAt = now;
-    saveStored(CACHE_KEY, { latest: latest?.version ?? null, sha256: latest?.sha256 ?? "", attemptedAt });
+    saveStored(cacheKey, { latest: latest?.version ?? null, sha256: latest?.sha256 ?? "", attemptedAt });
     try {
-      request = createReleaseRequest();
+      request = createReleaseRequest(options.release ?? SAMSUNG_RELEASES);
       const found = await request.read();
       if (!disposed) {
         if (found?.version !== latest?.version) {
@@ -413,7 +427,7 @@ export const createLauncherUpdates = (
           installAfterFetch = false;
         }
         latest = found;
-        saveStored(CACHE_KEY, { latest: latest?.version ?? null, sha256: latest?.sha256 ?? "", attemptedAt });
+        saveStored(cacheKey, { latest: latest?.version ?? null, sha256: latest?.sha256 ?? "", attemptedAt });
         publish(manual === "checking" ? settledCheck() : manual);
       }
     } catch {
@@ -433,7 +447,7 @@ export const createLauncherUpdates = (
       const { latestVersion: version, unread } = store.getSnapshot();
       if (version && unread) {
         acknowledged = { installedVersion, latestVersion: version };
-        saveStored(ACKNOWLEDGEMENT_KEY, acknowledged);
+        saveStored(acknowledgementKey, acknowledged);
         store.set(snapshot());
       }
     },

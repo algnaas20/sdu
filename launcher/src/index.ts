@@ -45,6 +45,7 @@ import { mountSettings } from "./settings/index";
 import { appCatalog } from "./shared/apps/appCatalog";
 import { isMediaPlaying } from "./shared/mediaPlaying";
 import { SDU_VERSION } from "./shared/sduVersion";
+import { tvSystem } from "./shared/tvSystem";
 
 const createPlatform = <Platform>(create: () => Platform, override?: (platform: Platform) => Platform) => {
   const platform = create();
@@ -245,10 +246,17 @@ const dispose = () => {
   backgrounds.dispose();
 };
 
-const updates = createLauncherUpdates(SDU_VERSION, createSaduUpdateInstaller(), {
-  auto: () => settings.getSnapshot().saduUpdateMode === "auto",
-  playing: () => isMediaPlaying(inputs.getSnapshot().playback),
-});
+// Each TV type has its own releases (shared/tvSystem.ts); Samsung's are the default.
+const tvUpdates = tvSystem().updates;
+const updates = createLauncherUpdates(
+  tvUpdates?.version ?? SDU_VERSION,
+  tvUpdates?.installer ?? createSaduUpdateInstaller(),
+  {
+    auto: () => settings.getSnapshot().saduUpdateMode === "auto",
+    playing: () => isMediaPlaying(inputs.getSnapshot().playback),
+    release: tvUpdates?.release,
+  },
+);
 let disposeApp: (() => void) | undefined;
 let unbindKeys: (() => void) | undefined;
 try {

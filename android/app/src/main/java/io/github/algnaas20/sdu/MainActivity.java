@@ -38,6 +38,7 @@ import org.json.JSONObject;
 import java.io.ByteArrayInputStream;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.InputStreamReader;
 import java.util.HashSet;
 import java.util.Set;
@@ -84,6 +85,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
         adb = new LocalAdb(this);
+        forgetFinishedUpdate();
         setUpAfterUpdate();
         createWebView();
     }
@@ -395,6 +397,103 @@ public final class MainActivity extends Activity {
         });
     }
 
+    private File updateFile() {
+        File folder = getExternalCacheDir() != null ? getExternalCacheDir() : getCacheDir();
+        return new File(folder, "sdu-update.apk");
+    }
+
+    private void saveUpdate(String state, String stage, String version) {
+        try {
+            getSharedPreferences("sdu-update", MODE_PRIVATE).edit()
+                    .putString("status", new JSONObject().put("state", state).put("stage", stage)
+                            .put("version", version).toString())
+                    .apply();
+        } catch (JSONException ignored) {
+            // Status stays as it was.
+        }
+    }
+
+    /** After an update this app runs the new version: the download and its status are no longer needed. */
+    private void forgetFinishedUpdate() {
+        android.content.SharedPreferences prefs = getSharedPreferences("sdu-update", MODE_PRIVATE);
+        try {
+            JSONObject status = new JSONObject(prefs.getString("status", "{}"));
+            String running = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            if (running != null && running.equals(status.optString("version"))) {
+                prefs.edit().remove("status").apply();
+                updateFile().delete();
+            } else if ("installing".equals(status.optString("state"))) {
+                // The install did not take (SDU restarted on the old version).
+                saveUpdate("failed", "install", status.optString("version"));
+            }
+        } catch (JSONException | PackageManager.NameNotFoundException ignored) {
+            prefs.edit().remove("status").apply();
+        }
+    }
+
+    private void downloadUpdate(String address, String sha256, String version) {
+        saveUpdate("downloading", "download", version);
+        java.net.HttpURLConnection connection = null;
+        try {
+            java.net.URL url = new java.net.URL(address);
+            if (!"https".equals(url.getProtocol())) {
+                throw new java.io.IOException("not https");
+            }
+            connection = (java.net.HttpURLConnection) url.openConnection();
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            connection.setInstanceFollowRedirects(true);
+            if (connection.getResponseCode() != 200) {
+                throw new java.io.IOException("HTTP " + connection.getResponseCode());
+            }
+            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+            File target = updateFile();
+            try (java.io.InputStream in = connection.getInputStream();
+                    java.io.OutputStream out = new java.io.FileOutputStream(target)) {
+                byte[] buffer = new byte[64 * 1024];
+                int read;
+                while ((read = in.read(buffer)) > 0) {
+                    digest.update(buffer, 0, read);
+                    out.write(buffer, 0, read);
+                }
+            }
+            StringBuilder hex = new StringBuilder();
+            for (byte b : digest.digest()) {
+                hex.append(String.format(java.util.Locale.ROOT, "%02x", b));
+            }
+            if (!sha256.isEmpty() && !sha256.equalsIgnoreCase(hex.toString())) {
+                target.delete();
+                saveUpdate("failed", "checksum", version);
+                return;
+            }
+            saveUpdate("ready", "download", version);
+        } catch (Exception error) {
+            saveUpdate("failed", "download", version);
+        } finally {
+            if (connection != null) {
+                connection.disconnect();
+            }
+        }
+    }
+
+    /** Installs the downloaded update with pm through the TV's ADB service; Android restarts SDU on success. */
+    private void installUpdate(String version) {
+        File apk = updateFile();
+        if (!apk.isFile()) {
+            saveUpdate("failed", "download", version);
+            return;
+        }
+        saveUpdate("installing", "install", version);
+        try {
+            String out = adb.run("pm install -r '" + apk.getAbsolutePath() + "'", 120000);
+            if (!out.contains("Success")) {
+                saveUpdate("failed", "install", version);
+            }
+        } catch (Exception error) {
+            saveUpdate("failed", adb.allowed() ? "install" : "allow", version);
+        }
+    }
+
     private String[] castPackages(String kind) {
         return "iphone".equals(kind) ? IPHONE_CAST : PHONE_CAST;
     }
@@ -603,6 +702,21 @@ public final class MainActivity extends Activity {
                 // Turn it on below.
             }
             setCastingNow(kind, true, true);
+        }
+
+        @JavascriptInterface
+        public void updateFetch(String url, String sha256, String version) {
+            adbWorker.execute(() -> downloadUpdate(url, sha256 == null ? "" : sha256, version));
+        }
+
+        @JavascriptInterface
+        public void updateInstall(String version) {
+            adbWorker.execute(() -> installUpdate(version));
+        }
+
+        @JavascriptInterface
+        public String updateStatus() {
+            return getSharedPreferences("sdu-update", MODE_PRIVATE).getString("status", "null");
         }
 
         @JavascriptInterface

@@ -5,13 +5,7 @@ export type LauncherUpdateCheck = "idle" | "checking" | "current" | "failed";
 // What the TV can do with a newer SDU release. "unavailable": no root shell, the notice only tells.
 // "pconly": the release changes config.xml, which only an install from the PC can register.
 export type LauncherUpdateInstall =
-  | "none"
-  | "unavailable"
-  | "downloading"
-  | "ready"
-  | "installing"
-  | "failed"
-  | "pconly";
+  "none" | "unavailable" | "downloading" | "ready" | "installing" | "failed" | "pconly";
 
 // "manual": the TV downloads by itself and installs on a press. "auto": it also installs by itself once Home
 // has been left alone for a while and nothing plays.
@@ -38,6 +32,18 @@ export interface SduUpdateStatus {
   readonly stage: string;
   readonly state: "downloading" | "ready" | "installing" | "installed" | "failed";
   readonly version: string;
+}
+
+export interface SduRelease {
+  readonly sha256: string;
+  readonly version: string;
+}
+
+// Where a TV finds its releases: the GitHub API address and how to read its answer. Samsung and Android TVs
+// have separate releases in the same repository.
+export interface SduReleaseSource {
+  read(value: unknown): SduRelease | null;
+  readonly url: string;
 }
 
 export interface SduUpdateInstaller {

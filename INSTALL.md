@@ -58,6 +58,19 @@ anyone else's computer or TV.
 To publish an existing tag again after a failed run, open Actions > Release > Run workflow and
 enter the tag.
 
+### Android releases (maintainers)
+
+Android TVs have their own number and releases; the workflow above never touches them.
+
+1. Raise `SDU_ANDROID_VERSION` in `launcher/src/shared/sduVersion.ts` and run the checks.
+2. `npm run build:android`, then in `android/`: `gradle assembleRelease`. The release key stays on
+   the maintainer's computer (`%USERPROFILE%/.sdu-signing/signing.properties`, or the file named by
+   `SDU_SIGNING`), never in this repository or its secrets. Losing it means every Android TV must
+   uninstall and install SDU again, so keep an offline copy.
+3. Tag the commit `android-v<version>` and push it with `main`.
+4. Create the GitHub Release for that tag with `sdu-android-<version>.apk` and its `.sha256`, and
+   untick «Set as the latest release» so Samsung TVs keep finding their own latest release.
+
 ## بالعربي
 
 النظام يتثبّت من هذا المستودع: https://github.com/algnaas20/sdu

@@ -1,0 +1,100 @@
+# SDU for Android TV (guide for the AI assistant)
+
+You are putting SDU on an Android TV (Google TV or Android TV 11 or later) and making the TV lighter,
+the way SDU's maintainer did on his TCL (Android 14, armeabi-v7a, December 2026). Follow this file
+from top to bottom, talking to the owner in simple Arabic. After this one-time setup the TV updates
+itself from this repository's Android releases.
+
+Android TVs need no rooting and no certificate: SDU is an ordinary app that becomes the Home screen.
+Everything here can be undone, and each step says how.
+
+## 0. Rules (read first)
+
+- Before each change, say in one Arabic line what it is and what the owner loses, then ask. Do only
+  what the owner says yes to. In part D (lightening) list every item first and wait for the owner's
+  answer before turning any of them off.
+- Never uninstall a system app, never factory-reset, never change the account, the network, the
+  picture or the sound. Turning a system app off is always `pm disable-user`, undone with `pm enable`.
+- Before removing the owner's current launcher, copy its APK to the owner's computer (step C3).
+- Check, do not guess: before each package below, confirm it exists on this TV
+  (`adb shell pm list packages | grep <name>`) and leave out the ones that do not.
+- Talk to the TV with `adb` from the Android SDK platform-tools on the owner's computer.
+
+## A. Connect to the TV
+
+1. On the TV: Settings → System → About → press «Android TV OS build» seven times to show the
+   developer options. Then Settings → System → Developer options: turn on «USB debugging» and,
+   where the TV has it, «Network debugging» (port 5555).
+2. Find the TV: `adb mdns services` lists `_adb._tcp` with its address, or read the IP address in
+   Settings → Network.
+3. `adb connect <TV_IP>:5555`. The TV asks once to allow the computer: the owner chooses «Always
+   allow from this computer».
+
+## B. Install SDU
+
+1. Download the newest Android release from this repository: the release whose tag is
+   `android-v<version>`, file `sdu-android-<version>.apk` (Samsung releases are the `v<version>` ones
+   with a `.wgt` file; do not use those). Check its sha256 against the release page.
+2. `adb install -r sdu-android-<version>.apk` (an install from the computer clears the Home choice:
+   repeat C1 after it)
+3. Grants for the system status page (memory, processor, apps in the background):
+   `adb shell pm grant io.github.algnaas20.sdu android.permission.DUMP`
+   `adb shell appops set io.github.algnaas20.sdu GET_USAGE_STATS allow`
+4. Open it beside the current Home first, so the owner can try it:
+   `adb shell am start -n io.github.algnaas20.sdu/.MainActivity`
+
+## C. Make SDU the Home screen
+
+1. With the owner's yes: `adb shell cmd package set-home-activity io.github.algnaas20.sdu/.MainActivity`
+   then press Home on the remote. `adb shell cmd role get-role-holders android.app.role.HOME` must
+   print `io.github.algnaas20.sdu`.
+2. Undo: the same command with the previous Home (read it first with the role command above), or
+   `adb uninstall io.github.algnaas20.sdu`.
+3. Only if the owner asks to remove the previous launcher: copy it first
+   (`adb shell pm path <package>`, then `adb pull <path> <folder on the owner's computer>`), then
+   `adb uninstall <package>`. Undo: `adb install <the saved apk>`.
+4. The remote's settings key opens the TV settings (picture under «العرض والصوت»); on TCL it sends
+   key 83, which SDU handles.
+
+## D. A lighter Android (list first, then the owner's choice)
+
+These ran in the background on the maintainer's TCL. For each one say what it does and what the
+owner loses. Turn off only the ones the owner names:
+
+| Package | What it does | What the owner loses |
+|---|---|---|
+| `com.google.android.katniss` | Google Assistant, voice search | The remote's microphone |
+| `com.google.android.apps.mediashell` | Chromecast built-in | Casting from a phone (SDU can turn it back on, see E) |
+| `com.tcl.miracast` (TCL) | Screen sharing | Mirroring a phone screen (SDU can turn it back on) |
+| `com.realtek.airplay2` (Realtek TVs) | AirPlay | Casting from an iPhone (SDU can turn it back on) |
+| `com.tcl.ttvs` (TCL) | Sends viewing data to TCL | Nothing visible |
+| `com.google.android.tv.remote.service` | Control from the Google TV phone app | That phone control |
+
+Turn off: `adb shell pm disable-user --user 0 <package>`. Undo: `adb shell pm enable <package>`.
+Keep: Google Play services, Bluetooth, the TV input services, the TV settings app, the system UI.
+
+## E. Casting switches inside SDU
+
+Settings → «المصادر» has «البث من الجوال» (Chromecast and screen sharing) and «البث من الآيفون»
+(AirPlay), off by default; «كل التطبيقات» has a tile for each that turns it on and opens the screen
+the phone connects to. SDU switches them through the TV's own ADB service on `127.0.0.1:5555`
+(library `com.tananaev:adblib`, BSD 3-Clause), so network debugging must stay on. The first time,
+the TV asks to allow SDU: the owner chooses «Always allow». Once allowed, SDU also renews the
+grants of B3 and sets itself as Home again after each update.
+
+## F. Updates
+
+SDU reads this repository's releases and takes the newest one tagged `android-v<version>` that
+carries `sdu-android-<version>.apk`. The notice shows beside the gear; OK installs it through the
+TV's ADB service (the TV asks to allow SDU the first time). Settings stay. Android releases are
+signed with the maintainer's key; an APK signed with another key cannot update an installed SDU:
+uninstall first (`adb uninstall io.github.algnaas20.sdu`), and the owner's SDU settings are lost.
+
+## G. Health check after each step
+
+- `adb shell cmd role get-role-holders android.app.role.HOME` prints SDU.
+- Home key shows SDU; OK on an app opens it; Back inside an app returns.
+- `adb shell dumpsys meminfo | grep -E "TOTAL|algnaas20"` and `grep MemAvailable /proc/meminfo`
+  (through `adb shell`): note the numbers for the owner.
+- If the screen stays black after SDU starts: `adb logcat -d | grep -A20 AndroidRuntime` and
+  report it; undo with step C2.

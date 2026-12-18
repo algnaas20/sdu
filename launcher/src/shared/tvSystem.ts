@@ -1,3 +1,5 @@
+import type { SduReleaseSource, SduUpdateInstaller } from "../contracts/updates";
+
 // What differs between the TVs SDU runs on: the maker's name in the interface, the app store, the settings only the
 // Samsung build can apply, and where the system status comes from. Samsung is the default; the Android shell
 // replaces it before the launcher starts (launcher/src/android/installAndroidPlatform.ts).
@@ -44,6 +46,8 @@ export interface TvSystem {
   readonly samsungFeatures: boolean;
   /** App store name, e.g. "Samsung", "Google Play". */
   readonly store: string;
+  /** This TV type's own releases and installer; Samsung's when missing. */
+  readonly updates?: { installer: SduUpdateInstaller; release: SduReleaseSource; version: string };
 }
 
 const SAMSUNG: TvSystem = { brand: "Samsung", brandArabic: "سامسونج", store: "Samsung", samsungFeatures: true };

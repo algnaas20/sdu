@@ -4,10 +4,11 @@ import type { Translate } from "../../shared/i18n/createTranslations";
 import { brandArabicName, type CastingState, type CastKind, type TvHealth, type TvSystem } from "../../shared/tvSystem";
 
 import { ANDROID_ICON_ORIGIN } from "./androidIconOrigin";
+import { type AndroidUpdateBridge, createAndroidUpdates } from "./createAndroidUpdates";
 
 // The Android TV shell (`android/`, MainActivity) puts this object on the page. Every method is synchronous on the
 // Java side and returns at once; lists come back as JSON text.
-export interface SduAndroidBridge {
+export interface SduAndroidBridge extends AndroidUpdateBridge {
   /** Installed apps the TV can open: JSON `[{ "id": package, "name": label }]`. */
   apps(): string;
   /** The TV maker (Build.MANUFACTURER), e.g. "TCL". */
@@ -174,6 +175,7 @@ export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
     store: "Google Play",
     samsungFeatures: false,
     readHealth: () => Promise.resolve(readAndroidHealth(bridge)),
+    updates: createAndroidUpdates(bridge),
     casting: {
       open: (kind) => bridge.openCasting(kind),
       read: () => readAndroidCasting(bridge),

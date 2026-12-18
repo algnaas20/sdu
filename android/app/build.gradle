@@ -2,8 +2,8 @@ plugins {
     id "com.android.application"
 }
 
-// One version for both TVs: read SDU_VERSION from the launcher source.
-def sduVersion = (file("../../launcher/src/shared/sduVersion.ts").text =~ /SDU_VERSION = "(\d+)\.(\d+)\.(\d+)"/)[0]
+// Android has its own release number: SDU_ANDROID_VERSION in the launcher source.
+def sduVersion = (file("../../launcher/src/shared/sduVersion.ts").text =~ /SDU_ANDROID_VERSION = "(\d+)\.(\d+)\.(\d+)"/)[0]
 def versionParts = sduVersion[1..3].collect { it as int }
 
 def launcherBuild = file("../../dist/launcher-android")
@@ -25,7 +25,8 @@ android {
         applicationId "io.github.algnaas20.sdu"
         minSdk 28
         targetSdk 34
-        versionCode versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
+        // 100000 + the version: above the test builds of 2026-12-18 (10004), so updates are never a downgrade.
+        versionCode 100000 + versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
         versionName versionParts.join(".")
     }
 

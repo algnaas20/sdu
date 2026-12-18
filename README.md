@@ -1,6 +1,6 @@
-# SDU 1.0.0
+# SDU
 
-SDU is a home screen for Samsung TVs, styled after Sadu, the traditional Bedouin weave
+SDU is a home screen for Samsung TVs and Android TVs, styled after Sadu, the traditional Bedouin weave
 of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/helalaou/AeroTizen)
 (MIT) and adds:
 
@@ -13,8 +13,25 @@ of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/h
 - An optional native watcher that remembers picture settings per app, separately for SDR and
   HDR, and handles motion-based idle detection.
 
-It was built and tested on one TV only: a Samsung S90C (Tizen 9). Other models may work through
-AeroTizen's own support, but are untested with the SDU changes.
+It was built and tested on two TVs: a Samsung S90C (Tizen 9) and a TCL Google TV (Android 14).
+Other models may work, but are untested with the SDU changes.
+
+![SDU home on an Android TV](docs/screenshots/android-home.png)
+
+![All apps, inputs and casting tiles](docs/screenshots/android-all-apps.png)
+
+The same home runs on both TVs; the button at the top carries the TV maker's name («سامسونج», TCL).
+
+## Two TV types, two kinds of release
+
+| TV | Release tag | File | Install guide (for an AI assistant) | Lighter TV |
+|---|---|---|---|---|
+| Samsung (Tizen) | `v<version>` | `sdu-<version>.wgt` | [INSTALL.md](INSTALL.md), [SDU-SETUP.md](SDU-SETUP.md) | [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md) |
+| Android TV | `android-v<version>` | `sdu-android-<version>.apk` | [ANDROID.md](ANDROID.md) | [ANDROID.md](ANDROID.md), part D |
+
+Each TV type has its own version number (`SDU_VERSION` and `SDU_ANDROID_VERSION` in
+`launcher/src/shared/sduVersion.ts`) and updates only from releases of its own type. Android
+releases are not marked "latest", so Samsung TVs keep reading the latest Samsung release.
 
 The whole project is free and open source under the MIT licence. Change anything you like.
 
@@ -25,6 +42,8 @@ Requires Node.js 20.19 or later (or 22.12 and later).
 ```sh
 npm ci
 npm run build                          # launcher -> dist/launcher
+npm run build:android                  # Android bundle -> dist/launcher-android
+# Android app (JDK 17+, Android SDK): in android/, gradle assembleRelease -> app/build/outputs/apk
 node sdu/idle-app/build-global-idle.mjs  # screen-saver app -> dist/global-idle
 ```
 
@@ -175,10 +194,12 @@ apps mentioned in the code are trademarks of their owners. See [NOTICE.md](NOTIC
 
 ## العربية
 
-نظام SDU واجهة رئيسية لتلفزيونات سامسونج بتصميم السدو: نقشة السدو وخيوط ذهبية وحمراء، والواجهة
+نظام SDU واجهة رئيسية لتلفزيونات سامسونج وشاشات أندرويد بتصميم السدو: نقشة السدو وخيوط ذهبية وحمراء، والواجهة
 عربية من اليمين لليسار وفيها الإنجليزي. فيه بطاقات الصلاة والطقس والمباريات، وإعدادات تنزل من
 الترس، وشاشة سكون، ومراقب اختياري يحفظ إعدادات الصورة لكل برنامج، للعادي ولـHDR كل واحد لحاله.
-جُرّب على تلفزيون سامسونج S90C فقط. المشروع مفتوح المصدر برخصة MIT، وتقدر تعدّل عليه بحرية.
+جُرّب على تلفزيون سامسونج S90C وشاشة TCL بنظام أندرويد. لكل نوع إصدار لحاله: سامسونج `v<رقم>`
+بالملف `sdu-<رقم>.wgt`، وأندرويد `android-v<رقم>` بالملف `sdu-android-<رقم>.apk`، وكل شاشة تتحدث من
+إصدارات نوعها بس. تعليمات أندرويد للذكاء الاصطناعي في [ANDROID.md](ANDROID.md). المشروع مفتوح المصدر برخصة MIT، وتقدر تعدّل عليه بحرية.
 
 شعارات البرامج في `launcher/src/home/dock-icons/` ملك أصحابها، وما تدخل في رخصة MIT. نستخدم كل
 شعار بس على خانة برنامجه نفسه في الرئيسية، عشان يتحسن شكلها.
