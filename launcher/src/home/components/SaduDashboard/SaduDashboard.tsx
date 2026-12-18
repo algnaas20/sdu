@@ -5,6 +5,8 @@ import { shareSaduIdleChoices } from "../../../platform/tizen/saduIdleChoices";
 import {
   configureSaduAppProfiles,
   configureSaduIdle,
+  configureSaduWatcherOptions,
+  setSaduSleepTimer,
   startSamsungHomeCleanup,
 } from "../../../platform/tizen/saduSystem";
 import { setNativeScreensaver } from "../../../platform/tizen/setNativeScreensaver";
@@ -114,6 +116,17 @@ export const SaduDashboard = memo(
         console.warn("App profiles unavailable", error),
       );
     }, [preferences.saduAppProfilesEnabled]);
+    useEffect(() => {
+      void configureSaduWatcherOptions(
+        preferences.saduBackgroundCloseHours,
+        preferences.saduIdleOverHdmi,
+        preferences.saduRemoteRemap,
+      ).catch((error: unknown) => console.warn("Watcher options unavailable", error));
+    }, [preferences.saduBackgroundCloseHours, preferences.saduIdleOverHdmi, preferences.saduRemoteRemap]);
+    const sleepAt = preferences.saduSleep?.at ?? null;
+    useEffect(() => {
+      void setSaduSleepTimer(sleepAt).catch((error: unknown) => console.warn("Sleep timer unavailable", error));
+    }, [sleepAt]);
     setClockHours(preferences.timeFormat);
     useEffect(() => {
       configureSaduIdle(preferences.saduIdleEnabled, preferences.saduIdleMinutes);

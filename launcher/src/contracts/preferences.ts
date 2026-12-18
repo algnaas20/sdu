@@ -50,13 +50,21 @@ export interface SettingsValues {
   numerals: "latn" | "arab";
   performanceMode: boolean;
   saduAppProfilesEnabled: boolean;
+  /** Apps left in the background longer than this are closed by the watcher; 0 never closes them. */
+  saduBackgroundCloseHours: number;
   /** Prayer, weather and clock city of the Sadu home; null keeps Riyadh. */
   saduCity: WeatherLocation | null;
   saduDockCustomized: boolean;
   saduIdleEnabled: boolean;
   saduIdleMinutes: number;
+  /** Sadu idle also over an HDMI source (PC, console); off leaves those inputs to Samsung's own protection. */
+  saduIdleOverHdmi: boolean;
+  /** The remote's Prime Video key opens Emby and its Disney+ key opens YouTube (off by default). */
+  saduRemoteRemap: boolean;
   saduShowMatches: boolean;
   saduShowPrayer: boolean;
+  /** Sleep timer: when the TV turns off (epoch ms) and the minutes chosen; null when off. */
+  saduSleep: { at: number; minutes: number } | null;
   saduSourcePins: Record<string, boolean>;
   saduTeams: SaduTeam[];
   saduUpdateMode: SduUpdateMode;

@@ -64,6 +64,20 @@ export const normalizeSaduTeams = (value: unknown, fallback: readonly SaduTeam[]
 };
 
 // Validate current-schema values before publishing a snapshot or writing storage.
+/** Background-close limits offered in Settings (hours; 0 = never close). */
+export const SADU_CLOSE_HOURS = [0, 4, 8, 12, 24] as const;
+/** Sleep timer lengths offered in Settings (minutes). */
+export const SADU_SLEEP_MINUTES = [30, 60, 90, 120] as const;
+
+const normalizeSleep = (value: unknown): { at: number; minutes: number } | null => {
+  const sleep = record(value);
+  return typeof sleep.at === "number" &&
+    Number.isFinite(sleep.at) &&
+    SADU_SLEEP_MINUTES.includes(sleep.minutes as (typeof SADU_SLEEP_MINUTES)[number])
+    ? { at: sleep.at, minutes: sleep.minutes as number }
+    : null;
+};
+
 export const normalizeSettings = (
   value: unknown,
   defaults: SettingsDefaults,
@@ -132,6 +146,14 @@ export const normalizeSettings = (
         ? data.saduIdleMinutes
         : defaults.saduIdleMinutes,
     saduAppProfilesEnabled: boolean(data.saduAppProfilesEnabled, defaults.saduAppProfilesEnabled),
+    saduBackgroundCloseHours:
+      typeof data.saduBackgroundCloseHours === "number" &&
+      SADU_CLOSE_HOURS.includes(data.saduBackgroundCloseHours as (typeof SADU_CLOSE_HOURS)[number])
+        ? data.saduBackgroundCloseHours
+        : defaults.saduBackgroundCloseHours,
+    saduIdleOverHdmi: boolean(data.saduIdleOverHdmi, defaults.saduIdleOverHdmi),
+    saduRemoteRemap: boolean(data.saduRemoteRemap, defaults.saduRemoteRemap),
+    saduSleep: normalizeSleep(data.saduSleep),
     saduDockCustomized: boolean(data.saduDockCustomized, false),
     saduSourcePins: dictionary<boolean>(data.saduSourcePins, "boolean"),
     saduCity: normalizeWeatherLocation(data.saduCity),

@@ -215,3 +215,49 @@ export const configureSaduAppProfiles = (enabled: boolean): Promise<void> =>
       ? "touch /opt/usr/share/sadu-home/app-profiles-enabled"
       : "rm -f /opt/usr/share/sadu-home/app-profiles-enabled",
   });
+
+const SADU_ROOT = "/opt/usr/share/sadu-home";
+const replaceFile = (name: string, value: string) =>
+  "printf '%s\\n' " +
+  value +
+  " > " +
+  SADU_ROOT +
+  "/" +
+  name +
+  ".tmp && mv " +
+  SADU_ROOT +
+  "/" +
+  name +
+  ".tmp " +
+  SADU_ROOT +
+  "/" +
+  name;
+
+const flagFile = (name: string, on: boolean) => (on ? replaceFile(name, "1") : "rm -f " + SADU_ROOT + "/" + name);
+
+/** The watcher's options: how many hours an app may stay in the background (0 = never closed), Sadu idle over HDMI
+ * sources, and the remote's Prime Video and Disney+ keys opening Emby and YouTube. The watcher reads these files
+ * itself (every 5 s and every minute). */
+export const configureSaduWatcherOptions = (
+  closeHours: number,
+  idleOverHdmi: boolean,
+  remoteRemap: boolean,
+): Promise<void> =>
+  requestSaduSystem("/exec", {
+    cmd:
+      replaceFile("background-close-hours", String(Math.max(0, Math.min(999, Math.round(closeHours))))) +
+      "\n" +
+      flagFile("idle-hdmi", idleOverHdmi) +
+      "\n" +
+      flagFile("remote-remap", remoteRemap),
+  });
+
+/** Sleep timer: the watcher turns the TV off at this time (epoch ms) with the remote's power key. A time already
+ * past, or null, cancels it; the watcher also drops a time it missed by more than 2 minutes (the TV was off). */
+export const setSaduSleepTimer = (at: number | null): Promise<void> =>
+  requestSaduSystem("/exec", {
+    cmd:
+      at !== null && at > Date.now()
+        ? replaceFile("sleep-at", String(Math.floor(at / 1000)))
+        : "rm -f " + SADU_ROOT + "/sleep-at",
+  });

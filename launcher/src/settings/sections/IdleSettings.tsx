@@ -1,7 +1,9 @@
+import { SADU_SLEEP_MINUTES } from "../../services/preferences/normalizeSettings";
 import { useTranslation } from "../../shared/i18n/useTranslation";
 import { ChoiceGroup } from "../components/ChoiceGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
 import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
+import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../types";
 const DURATIONS = [
   { value: "1", labelKey: "sadu.idleOneMinute" },
@@ -10,7 +12,13 @@ const DURATIONS = [
   { value: "10", labelKey: "sadu.idleTenMinutes" },
 ] as const;
 export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
-  const { t } = useTranslation();
+  const { t, language } = useTranslation();
+  const environment = useSettingsEnvironment();
+  const sleep = settings.saduSleep && settings.saduSleep.at > Date.now() ? settings.saduSleep : null;
+  const sleepOptions = [
+    { value: "0", labelKey: "sadu.sleepOff" as const },
+    ...SADU_SLEEP_MINUTES.map((minutes) => ({ value: String(minutes), labelKey: `sadu.sleep${minutes}` as const })),
+  ];
   return (
     <>
       <SettingsField title={t("sadu.idleEnabled")} description={t("sadu.idleHint")}>
@@ -28,6 +36,38 @@ export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
           value={String(settings.saduIdleMinutes)}
           options={DURATIONS}
           onSelect={(minutes) => actions.setSaduIdleMinutes(Number(minutes))}
+        />
+      </SettingsField>
+      <SettingsField title={t("sadu.idleOverHdmi")} description={t("sadu.idleOverHdmiHint")}>
+        <SettingsToggle
+          focusKey="sadu-idle-hdmi"
+          label={t("sadu.idleOverHdmi")}
+          checked={settings.saduIdleOverHdmi}
+          onChange={(saduIdleOverHdmi) => environment.settings.update({ saduIdleOverHdmi })}
+        />
+      </SettingsField>
+      <SettingsField
+        title={t("sadu.sleepTimer")}
+        description={
+          sleep
+            ? t("sadu.sleepAt", {
+                time: new Date(sleep.at).toLocaleTimeString(language, { hour: "numeric", minute: "2-digit" }),
+              })
+            : t("sadu.sleepTimerHint")
+        }
+        topAligned
+      >
+        <ChoiceGroup
+          id="sadu-sleep-timer"
+          label={t("sadu.sleepTimer")}
+          value={sleep ? String(sleep.minutes) : "0"}
+          options={sleepOptions}
+          onSelect={(value) => {
+            const minutes = Number(value);
+            environment.settings.update({
+              saduSleep: minutes ? { at: Date.now() + minutes * 60000, minutes } : null,
+            });
+          }}
         />
       </SettingsField>
     </>

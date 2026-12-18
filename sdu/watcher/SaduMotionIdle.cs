@@ -35,6 +35,21 @@ public static class SaduMotionIdle {
   if(lastForeground!="vetrotvapp.app"&&Regex.IsMatch(running,@"(?m)^\s*vetrotvapp\.app\s+\(\d+\)"))Shell("app_launcher -k vetrotvapp.app >/dev/null 2>&1");
  }
  static int ReadCloseHours(){try{var m=Regex.Match(File.ReadAllText(Root+"background-close-hours"),@"^\s*(\d{1,3})\s*$");return m.Success?int.Parse(m.Groups[1].Value):12;}catch(FileNotFoundException){return 12;}catch{return 0;}}
+ // Sleep timer set in Sadu's settings: sleep-at holds the off time (epoch seconds). The TV is turned off with the
+ // remote's power key; a time missed by more than 2 minutes (the TV was off, or the clock jumped) is only dropped.
+ static void CheckSleepTimer(){
+  try{
+   string path=Root+"sleep-at";
+   if(!File.Exists(path))return;
+   long now=DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+   if(long.TryParse(File.ReadAllText(path).Trim(),out long at)&&now<at)return;
+   File.Delete(path);
+   if(at>0&&now-at<=120){
+    Shell("enlightenment_info -init_device --type=keyboard >/dev/null 2>&1; enlightenment_info -keygen --name=XF86PowerOff >/dev/null 2>&1");
+    File.WriteAllText("/tmp/sadu-sleep-status","off "+now);
+   }
+  }catch{}
+ }
  // Only apps the owner opens are closed: never Home, the idle screen, services or Samsung's own system apps.
  static bool Closable(string app)=>app=="org.tizen.netflix-app"||app=="com.samsung.tv.cobalt-yt"||app=="org.tizen.browser"||
   (Regex.IsMatch(app,@"^[A-Za-z0-9]{10}\.[A-Za-z0-9_-]+$")&&!Regex.IsMatch(app,@"^(DclHome001|SaduIdle01|vetrotvapp)\.|\.(service|svc|watcher)$|service$",RegexOptions.IgnoreCase));
@@ -57,7 +72,20 @@ public static class SaduMotionIdle {
  static bool ConsumeWake(){bool requested=false;try{foreach(string path in Directory.GetFiles("/home/owner/apps_rw/SaduIdle01/data","wake-request",SearchOption.AllDirectories)){requested=true;File.Delete(path);}}catch{}return requested;}
  static string Shell(string command)=>SaduShell.Run(command);
  static HashSet<string> Processes(){var names=new HashSet<string>();foreach(string dir in Directory.EnumerateDirectories("/proc")){if(char.IsDigit(Path.GetFileName(dir)[0])){try{names.Add(File.ReadAllText(dir+"/comm").Trim());}catch{}}}return names;}
- static void ReadKeys(){foreach(int fd in Inputs.Values){int count;while((count=read(fd,EventBuffer,EventBuffer.Length))>0){for(int offset=0;offset+16<=count;offset+=16)if(BitConverter.ToUInt16(EventBuffer,offset+8)==1 && BitConverter.ToInt32(EventBuffer,offset+12)!=0)activity=Clock.Elapsed.TotalSeconds;}}}
+ static void ReadKeys(){foreach(int fd in Inputs.Values){int count;while((count=read(fd,EventBuffer,EventBuffer.Length))>0){for(int offset=0;offset+16<=count;offset+=16)if(BitConverter.ToUInt16(EventBuffer,offset+8)==1 && BitConverter.ToInt32(EventBuffer,offset+12)!=0){activity=Clock.Elapsed.TotalSeconds;if(remapEnabled&&BitConverter.ToInt32(EventBuffer,offset+12)==1)RemapKey(BitConverter.ToUInt16(EventBuffer,offset+10));}}}}
+ // Remote app keys the owner moved in Sadu's settings (off by default): Prime Video opens Emby, Disney+ opens YouTube.
+ // Evdev codes are the TV's XKB codes minus 8 (tizen_key_layout: XF86Amazon 221, XF86Disney 626). Samsung still
+ // handles the key itself, so for 8 s whatever it opened for that key (the app, or the store when it is not
+ // installed) is closed and the owner's app opened again.
+ static bool remapEnabled=false;
+ static void RemapKey(ushort code){
+  string target=code==213?"vYmY3ACVaa.emby":code==618?"9Ur5IzDKqV.TizenYouTube":"";
+  if(target=="")return;
+  string script="T="+target+"; app_launcher -s $T >/dev/null 2>&1; i=0; while [ $i -lt 16 ]; do sleep 0.5; i=$((i+1)); "+
+   "for a in $(app_launcher -S | awk '{print $1}'); do case \"$a\" in *[Pp]rime*|*[Aa]mazon*|*[Dd]isney*|com.samsung.tv.store*) "+
+   "app_launcher -k \"$a\" >/dev/null 2>&1; app_launcher -s $T >/dev/null 2>&1;; esac; done; done";
+  Shell("nohup /bin/sh -c '"+script.Replace("'","'\\''")+"' >/dev/null 2>&1 </dev/null &");
+ }
  static void OpenInputs(){foreach(string path in Directory.GetFiles("/dev/input","event*"))if(!Inputs.ContainsKey(path)){int fd=open(path,0x800);if(fd>=0)Inputs.Add(path,fd);}}
  static bool Sample(IntPtr req,IntPtr y,IntPtr uv,out byte[] sample){
   sample=null;Marshal.Copy(new byte[512],0,req,512);Marshal.WriteInt32(req,0,960);Marshal.WriteInt32(req,4,540);Marshal.WriteInt32(req,0x24,2);Marshal.WriteInt32(req,0x28,6);
@@ -120,6 +148,8 @@ public static class SaduMotionIdle {
      }catch{}
     }
     if(tick%20==0){
+     CheckSleepTimer();
+     try{remapEnabled=File.ReadAllText(Root+"remote-remap").Trim()=="1";}catch{remapEnabled=false;}
      try{string config=File.ReadAllText(Root+"idle-config");bool nextEnabled=config.Contains("enabled=1");var duration=Regex.Match(config,@"seconds=(60|120|300|600)\b");int nextSeconds=duration.Success?int.Parse(duration.Groups[1].Value):60;
       if(nextEnabled!=enabled||nextSeconds!=seconds){motion=activity=now;baseline=null;}enabled=nextEnabled;seconds=nextSeconds;
       try{idleHdmi=File.ReadAllText(Root+"idle-hdmi").Trim()=="1";}catch{idleHdmi=false;}

@@ -49,7 +49,7 @@ export const SettingsContent = memo(({ active }: { active: boolean }) => {
               fireplaceId={services.config.FIREPLACE_ID}
             />
           ),
-          system: <SystemSettings settings={settings} actions={actions} />,
+          system: <SystemSettings settings={settings} actions={actions} active={active} />,
           about: <AboutSettings active={active} />,
           idle: <IdleSettings settings={settings} actions={actions} />,
           sources: (
