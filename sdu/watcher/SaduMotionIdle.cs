@@ -63,9 +63,14 @@ public static class SaduMotionIdle {
    OpenInputs();idlePid=IdlePid();active=IdleRunning();
    while(true){
     ReadKeys();double now=Clock.Elapsed.TotalSeconds;
-    if(active && !IdleRunning()){
-     if(ConsumeWake() && Regex.IsMatch(previous,@"^[A-Za-z0-9_.-]+$"))Shell("app_launcher -s "+previous);
-     previous=idlePid="";motion=activity=now;baseline=null;active=false;
+    // The idle window hides at once on a wake key but its process takes ~3 s to end;
+    // waiting for the process showed Home for those seconds, so the wake request alone returns the app.
+    if(active){
+     bool woke=ConsumeWake();
+     if(woke || !IdleRunning()){
+      if((woke || ConsumeWake()) && Regex.IsMatch(previous,@"^[A-Za-z0-9_.-]+$"))Shell("app_launcher -s "+previous+" >/dev/null 2>&1");
+      previous=idlePid="";motion=activity=now;baseline=null;active=false;
+     }
     }
     if(tick%8==0){
      try {
