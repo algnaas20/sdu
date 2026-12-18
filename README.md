@@ -86,8 +86,9 @@ rest of SDU works normally.
 - Picture profiles change only from edits made in Samsung's picture menus or quick panel; a mode the
   TV switches by itself (for example when a video starts) is put back, not saved.
 - Apps left in the background for 12 hours are closed to free memory (never Home, the screen saver
-  or services). Choose never, 4, 8, 12 or 24 hours in Settings «الأداء والصورة», where a status line
-  shows free memory and a button closes background apps now.
+  or services). Choose never, 4, 8, 12 or 24 hours in Settings «الأداء والصورة», which opens with the
+  system status (processor use, free memory, apps in the background, watcher; refreshed every 5 s
+  while the page is open) and a button that closes background apps now.
 - From SDU 1.0.3: the launcher reaches the root shell on `127.0.0.1` first, so nothing needs the
   network or the router; the always-running background service restarts the watcher within a minute
   if it stops (a watcher whose heartbeat `/tmp/sadu-watcher-beat` is older than 90 s is restarted).

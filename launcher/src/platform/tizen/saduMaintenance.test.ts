@@ -29,6 +29,13 @@ describe("system status", () => {
     expect(parseSaduHealth("--sadu--\n4\n--sadu--\n")).toBeUndefined();
   });
 
+  it("reads the processor use and ignores a missing or odd figure", () => {
+    const base = "1812000\n716800\n--sadu--\n4\n--sadu--\n" + LIST + "\n--sadu--\n";
+    expect(parseSaduHealth(base + "37\n")?.cpu).toBe(37);
+    expect(parseSaduHealth(base)?.cpu).toBeUndefined();
+    expect(parseSaduHealth(base + "250\n")?.cpu).toBeUndefined();
+  });
+
   it("lists running apps from app_launcher -S", () => {
     expect(runningApps(LIST)).toHaveLength(5);
   });

@@ -8,10 +8,11 @@ import { ChoiceGroup } from "../components/ChoiceGroup";
 import { ChoiceOption } from "../components/ChoiceOption/ChoiceOption";
 import { ControlGroup } from "../components/ControlGroup/ControlGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
-import { SettingsHint } from "../components/SettingsHint/SettingsHint";
 import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../types";
+
+import styles from "./SystemSettings.module.css";
 
 type Freeing = "idle" | "busy" | { closed: number; freedMb: number };
 
@@ -24,10 +25,14 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
     if (!active) {
       return;
     }
+    // Read now and every 5 s while the page is open (one root call each, about 1 s for the processor reading).
     let current = true;
-    void readSaduHealth().then((next) => current && setHealth(next ?? null));
+    const read = () => void readSaduHealth().then((next) => current && setHealth(next ?? null));
+    read();
+    const timer = window.setInterval(read, 5000);
     return () => {
       current = false;
+      window.clearInterval(timer);
     };
   }, [active]);
   const free = async () => {
@@ -40,21 +45,23 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
     setHealth(next ?? null);
     setFreeing({ closed, freedMb: next ? Math.max(0, next.availableMb - health.availableMb) : 0 });
   };
-  const healthText = () => {
+  const healthLines = () => {
     if (health === undefined) {
-      return t("sadu.healthReading");
+      return [t("sadu.healthReading")];
     }
     if (health === null) {
-      return t("sadu.healthUnavailable");
+      return [t("sadu.healthUnavailable")];
     }
-    const parts = [
-      t("sadu.healthSummary", { available: health.availableMb, total: health.totalMb, apps: health.background.length }),
+    const lines = [
+      t("sadu.healthCpu", { cpu: health.cpu ?? "-" }),
+      t("sadu.healthMemory", { available: health.availableMb, total: health.totalMb }),
+      t("sadu.healthApps", { apps: health.background.length }),
       t(health.watcher ? "sadu.watcherRunning" : "sadu.watcherStopped"),
     ];
     if (typeof freeing === "object") {
-      parts.push(t("sadu.memoryFreed", { count: freeing.closed, mb: freeing.freedMb }));
+      lines.push(t("sadu.memoryFreed", { count: freeing.closed, mb: freeing.freedMb }));
     }
-    return parts.join(" · ");
+    return lines;
   };
   const closeOptions = SADU_CLOSE_HOURS.map((hours) => ({
     value: String(hours),
@@ -62,6 +69,33 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
   }));
   return (
     <>
+      {/* First on the page: on the TV a status at the bottom wrapped below the panel's edge, out of reach. */}
+      <SettingsField
+        title={t("sadu.systemHealth")}
+        topAligned
+        description={
+          <span role="status" data-sadu-health>
+            {healthLines().map((line) => (
+              <span key={line} class={styles.healthLine}>
+                {line}
+              </span>
+            ))}
+          </span>
+        }
+      >
+        <ControlGroup id="system-health-actions">
+          <ChoiceOption
+            id="system:free-memory"
+            fill
+            inline
+            busy={freeing === "busy"}
+            disabled={!health || freeing === "busy" || health.background.length === 0}
+            onSelect={() => void free()}
+          >
+            {t("sadu.freeMemory")}
+          </ChoiceOption>
+        </ControlGroup>
+      </SettingsField>
       <SettingsField title={t("appearance.performanceMode")} description={t("sadu.performanceHint")}>
         <SettingsToggle
           focusKey="performance-mode"
@@ -94,28 +128,6 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
           options={closeOptions}
           onSelect={(hours) => environment.settings.update({ saduBackgroundCloseHours: Number(hours) })}
         />
-      </SettingsField>
-      <SettingsField
-        title={t("sadu.systemHealth")}
-        topAligned
-        details={
-          <SettingsHint role="status" data-sadu-health>
-            {healthText()}
-          </SettingsHint>
-        }
-      >
-        <ControlGroup id="system-health-actions">
-          <ChoiceOption
-            id="system:free-memory"
-            fill
-            inline
-            busy={freeing === "busy"}
-            disabled={!health || freeing === "busy" || health.background.length === 0}
-            onSelect={() => void free()}
-          >
-            {t("sadu.freeMemory")}
-          </ChoiceOption>
-        </ControlGroup>
       </SettingsField>
     </>
   );

@@ -424,7 +424,6 @@
   "sadu.systemHealth": "حالة النظام",
   "sadu.healthReading": "جارٍ القراءة…",
   "sadu.healthUnavailable": "غير متاحة الآن",
-  "sadu.healthSummary": "المتاح {{available}} من {{total}} ميجا · في الخلفية {{apps}}",
   "sadu.watcherRunning": "المراقب يعمل",
   "sadu.watcherStopped": "المراقب متوقف",
   "sadu.memoryFreed": "أُغلق {{count}} وتحرر {{mb}} ميجا",
@@ -440,5 +439,8 @@
   "sadu.sleep90": "ساعة ونصف",
   "sadu.sleep120": "ساعتان",
   "sadu.remoteRemap": "أزرار التطبيقات في الريموت",
-  "sadu.remoteRemapHint": "زر Prime Video يفتح Emby، وزر Disney+ يفتح YouTube."
+  "sadu.remoteRemapHint": "زر Prime Video يفتح Emby، وزر Disney+ يفتح YouTube.",
+  "sadu.healthCpu": "المعالج {{cpu}}٪",
+  "sadu.healthMemory": "الذاكرة المتاحة {{available}} من {{total}} ميجا",
+  "sadu.healthApps": "برامج في الخلفية: {{apps}}"
 }

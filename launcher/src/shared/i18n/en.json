@@ -424,7 +424,6 @@
   "sadu.systemHealth": "System status",
   "sadu.healthReading": "Reading…",
   "sadu.healthUnavailable": "Not available now",
-  "sadu.healthSummary": "{{available}} of {{total}} MB free · {{apps}} in the background",
   "sadu.watcherRunning": "Watcher running",
   "sadu.watcherStopped": "Watcher stopped",
   "sadu.memoryFreed": "{{count}} closed, {{mb}} MB freed",
@@ -440,5 +439,8 @@
   "sadu.sleep90": "1½ hours",
   "sadu.sleep120": "2 hours",
   "sadu.remoteRemap": "Remote app keys",
-  "sadu.remoteRemapHint": "The Prime Video key opens Emby and the Disney+ key opens YouTube."
+  "sadu.remoteRemapHint": "The Prime Video key opens Emby and the Disney+ key opens YouTube.",
+  "sadu.healthCpu": "Processor {{cpu}}%",
+  "sadu.healthMemory": "{{available}} of {{total}} MB memory free",
+  "sadu.healthApps": "Apps in the background: {{apps}}"
 }
