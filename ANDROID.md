@@ -32,9 +32,9 @@ Everything here can be undone, and each step says how.
 
 ## B. Install SDU
 
-1. Download the newest Android release from this repository: the release whose tag is
-   `android-v<version>`, file `sdu-android-<version>.apk` (Samsung releases are the `v<version>` ones
-   with a `.wgt` file; do not use those). Check its sha256 against the release page.
+1. Download `sdu-android-<version>.apk` from the newest release of this repository that has it
+   (tag `v<version>`; the same release also carries the Samsung `.wgt`, which is not for Android).
+   Check its sha256 against the release page or its `.sha256` file.
 2. `adb install -r sdu-android-<version>.apk` (an install from the computer clears the Home choice:
    repeat C1 after it)
 3. Grants for the system status page (memory, processor, apps in the background):
@@ -84,8 +84,8 @@ grants of B3 and sets itself as Home again after each update.
 
 ## F. Updates
 
-SDU reads this repository's releases and takes the newest one tagged `android-v<version>` that
-carries `sdu-android-<version>.apk`. The notice shows beside the gear; OK installs it through the
+SDU reads this repository's releases and takes the newest `v<version>` that carries
+`sdu-android-<version>.apk` (Samsung and Android share one version number). The notice shows beside the gear; OK installs it through the
 TV's ADB service (the TV asks to allow SDU the first time). Settings stay. Android releases are
 signed with the maintainer's key; an APK signed with another key cannot update an installed SDU:
 uninstall first (`adb uninstall io.github.algnaas20.sdu`), and the owner's SDU settings are lost.

@@ -60,16 +60,17 @@ enter the tag.
 
 ### Android releases (maintainers)
 
-Android TVs have their own number and releases; the workflow above never touches them.
+Android uses the same number and the same release: after the workflow above publishes `v<version>`,
+add the Android file to it.
 
-1. Raise `SDU_ANDROID_VERSION` in `launcher/src/shared/sduVersion.ts` and run the checks.
-2. `npm run build:android`, then in `android/`: `gradle assembleRelease`. The release key stays on
+1. Same `SDU_VERSION` as above, same checks.
+2. `npm run build:android`, then in `android/`: `gradlew assembleRelease` (Gradle 8.9). The release key stays on
    the maintainer's computer (`%USERPROFILE%/.sdu-signing/signing.properties`, or the file named by
    `SDU_SIGNING`), never in this repository or its secrets. Losing it means every Android TV must
    uninstall and install SDU again, so keep an offline copy.
-3. Tag the commit `android-v<version>` and push it with `main`.
-4. Create the GitHub Release for that tag with `sdu-android-<version>.apk` and its `.sha256`, and
-   untick «Set as the latest release» so Samsung TVs keep finding their own latest release.
+3. Rename the APK to `sdu-android-<version>.apk`, write its `sdu-android-<version>.apk.sha256`, and
+   attach both to the release `v<version>` (Edit release on GitHub). Android TVs look among the
+   repository's last 100 releases for the newest one that has the APK.
 
 ## بالعربي
 

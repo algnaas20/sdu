@@ -60,10 +60,14 @@ export const setTvSystem = (system: TvSystem) => {
   current = system;
 };
 
-/** Text variables for the maker and the store: {{brand}} and {{store}}. */
+/**
+ * Text variables for the maker and the store: {{brand}} and {{store}}. On other makers' TVs the older {{samsung}}
+ * texts («واجهة Samsung الرئيسية») name that maker too; on Samsung it keeps its fixed spelling.
+ */
 export const tvTextVariables = (language: string) => ({
   brand: language.startsWith("ar") ? current.brandArabic : current.brand,
   store: current.store,
+  ...(current.samsungFeatures ? {} : { samsung: current.brand }),
 });
 
 /** Arabic name of an Android TV maker, from Build.MANUFACTURER; unknown makers keep their own spelling. */

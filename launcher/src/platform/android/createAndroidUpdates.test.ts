@@ -18,20 +18,21 @@ const release = (tag: string, asset: string, extra: object = {}) => ({
 });
 
 describe("SDU Android updates", () => {
-  it("takes the newest android-v release with its apk and ignores Samsung releases", () => {
+  it("takes the newest release that carries the apk and skips Samsung-only releases", () => {
     const list = [
-      release("v1.0.5", "sdu-1.0.5.wgt"),
-      release("android-v1.0.2", "sdu-android-1.0.2.apk", { draft: true }),
-      release("android-v1.0.1", "sdu-android-1.0.1.apk"),
-      release("android-v1.0.0", "sdu-android-1.0.0.apk"),
+      release("v1.0.7", "sdu-1.0.7.wgt"),
+      release("v1.0.6", "sdu-android-1.0.6.apk", { draft: true }),
+      release("v1.0.5", "sdu-android-1.0.5.apk"),
+      release("v1.0.4", "sdu-android-1.0.4.apk"),
     ];
-    expect(ANDROID_RELEASES.read(list)).toEqual({ version: "1.0.1", sha256: "a".repeat(64) });
-    expect(ANDROID_RELEASES.read([release("android-v1.0.3", "other.apk")])).toBeNull();
+    expect(ANDROID_RELEASES.read(list)).toEqual({ version: "1.0.5", sha256: "a".repeat(64) });
+    expect(ANDROID_RELEASES.read([release("v1.0.3", "other.apk")])).toBeNull();
+    expect(ANDROID_RELEASES.read([release("android-v1.0.3", "sdu-android-1.0.3.apk")])).toBeNull();
     expect(ANDROID_RELEASES.read({})).toBeNull();
   });
 
-  it("keeps Samsung TVs on Samsung releases only", () => {
-    expect(readRelease(release("android-v1.0.1", "sdu-android-1.0.1.apk"))).toBeNull();
+  it("keeps Samsung TVs on releases that carry the Samsung package", () => {
+    expect(readRelease(release("v1.0.1", "sdu-android-1.0.1.apk"))).toBeNull();
     expect(readRelease(release("v1.0.5", "sdu-1.0.5.wgt"))).toEqual({ version: "1.0.5", sha256: "a".repeat(64) });
   });
 
@@ -44,9 +45,9 @@ describe("SDU Android updates", () => {
     const { installer, version } = createAndroidUpdates(bridge);
     expect(version).toMatch(/^\d+\.\d+\.\d+$/);
     await installer.fetch("1.0.1", "ab");
-    expect(bridge.updateFetch).toHaveBeenCalledWith(androidAssetUrl("1.0.1"), "ab", "1.0.1");
+    expect(bridge.updateFetch).toHaveBeenCalledWith("1.0.1", "ab");
     expect(androidAssetUrl("1.0.1")).toBe(
-      "https://github.com/algnaas20/sdu/releases/download/android-v1.0.1/sdu-android-1.0.1.apk",
+      "https://github.com/algnaas20/sdu/releases/download/v1.0.1/sdu-android-1.0.1.apk",
     );
     await installer.install("1.0.1");
     expect(bridge.updateInstall).toHaveBeenCalledWith("1.0.1");

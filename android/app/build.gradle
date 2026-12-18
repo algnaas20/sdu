@@ -2,8 +2,8 @@ plugins {
     id "com.android.application"
 }
 
-// Android has its own release number: SDU_ANDROID_VERSION in the launcher source.
-def sduVersion = (file("../../launcher/src/shared/sduVersion.ts").text =~ /SDU_ANDROID_VERSION = "(\d+)\.(\d+)\.(\d+)"/)[0]
+// One release number for both TVs: SDU_VERSION in the launcher source.
+def sduVersion = (file("../../launcher/src/shared/sduVersion.ts").text =~ /SDU_VERSION = "(\d+)\.(\d+)\.(\d+)"/)[0]
 def versionParts = sduVersion[1..3].collect { it as int }
 
 def launcherBuild = file("../../dist/launcher-android")

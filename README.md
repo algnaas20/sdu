@@ -27,11 +27,11 @@ The same home runs on both TVs; the button at the top carries the TV maker's nam
 | TV | Release tag | File | Install guide (for an AI assistant) | Lighter TV |
 |---|---|---|---|---|
 | Samsung (Tizen) | `v<version>` | `sdu-<version>.wgt` | [INSTALL.md](INSTALL.md), [SDU-SETUP.md](SDU-SETUP.md) | [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md) |
-| Android TV | `android-v<version>` | `sdu-android-<version>.apk` | [ANDROID.md](ANDROID.md) | [ANDROID.md](ANDROID.md), part D |
+| Android TV | `v<version>` | `sdu-android-<version>.apk` | [ANDROID.md](ANDROID.md) | [ANDROID.md](ANDROID.md), part D |
 
-Each TV type has its own version number (`SDU_VERSION` and `SDU_ANDROID_VERSION` in
-`launcher/src/shared/sduVersion.ts`) and updates only from releases of its own type. Android
-releases are not marked "latest", so Samsung TVs keep reading the latest Samsung release.
+Both TV types share one version number (`SDU_VERSION` in `launcher/src/shared/sduVersion.ts`) and
+one release per version, which carries both files. Each TV installs only its own file; a release
+without the Android file (a Samsung-only fix) leaves Android TVs on the last release that had one.
 
 The whole project is free and open source under the MIT licence. Change anything you like.
 
@@ -197,9 +197,9 @@ apps mentioned in the code are trademarks of their owners. See [NOTICE.md](NOTIC
 نظام SDU واجهة رئيسية لتلفزيونات سامسونج وشاشات أندرويد بتصميم السدو: نقشة السدو وخيوط ذهبية وحمراء، والواجهة
 عربية من اليمين لليسار وفيها الإنجليزي. فيه بطاقات الصلاة والطقس والمباريات، وإعدادات تنزل من
 الترس، وشاشة سكون، ومراقب اختياري يحفظ إعدادات الصورة لكل برنامج، للعادي ولـHDR كل واحد لحاله.
-جُرّب على تلفزيون سامسونج S90C وشاشة TCL بنظام أندرويد. لكل نوع إصدار لحاله: سامسونج `v<رقم>`
-بالملف `sdu-<رقم>.wgt`، وأندرويد `android-v<رقم>` بالملف `sdu-android-<رقم>.apk`، وكل شاشة تتحدث من
-إصدارات نوعها بس. تعليمات أندرويد للذكاء الاصطناعي في [ANDROID.md](ANDROID.md). المشروع مفتوح المصدر برخصة MIT، وتقدر تعدّل عليه بحرية.
+جُرّب على تلفزيون سامسونج S90C وشاشة TCL بنظام أندرويد. رقم النسخة واحد للاثنين، وكل إصدار
+`v<رقم>` فيه ملف سامسونج `sdu-<رقم>.wgt` وملف أندرويد `sdu-android-<رقم>.apk`، وكل شاشة تاخذ ملفها
+بس. تعليمات أندرويد للذكاء الاصطناعي في [ANDROID.md](ANDROID.md). المشروع مفتوح المصدر برخصة MIT، وتقدر تعدّل عليه بحرية.
 
 شعارات البرامج في `launcher/src/home/dock-icons/` ملك أصحابها، وما تدخل في رخصة MIT. نستخدم كل
 شعار بس على خانة برنامجه نفسه في الرئيسية، عشان يتحسن شكلها.

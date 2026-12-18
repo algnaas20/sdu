@@ -62,6 +62,10 @@ public final class MainActivity extends Activity {
     private static final int ICON_MAX = 640;
     /** The maker's own home app, opened by the maker's button at the top of SDU (TCL Home on TCL). */
     private static final String[] MAKER_HOMES = {"com.tcl.dashboard"};
+    // SDU's repository; a fork changes this and SDU_REPOSITORY in launcher/src/shared/sduVersion.ts.
+    private static final String REPOSITORY = "algnaas20/sdu";
+    private static final java.util.regex.Pattern VERSION = java.util.regex.Pattern.compile("\\d{1,3}\\.\\d{1,3}\\.\\d{1,3}");
+    private static final java.util.regex.Pattern SHA256 = java.util.regex.Pattern.compile("[0-9a-fA-F]{64}");
     private static final Pattern CPU_TOTAL = Pattern.compile("(\\d+)(?:[.,]\\d+)?% TOTAL");
     private static final Pattern LRU_PROCESS = Pattern.compile("\\s\\d+:([A-Za-z0-9_.]+)[:/]");
 
@@ -382,19 +386,76 @@ public final class MainActivity extends Activity {
         } catch (PackageManager.NameNotFoundException error) {
             return;
         }
-        if (prefs.getLong("version", -1) == version) {
+        String me = getPackageName();
+        String home = currentHome();
+        if (me.equals(home)) {
+            prefs.edit().putBoolean("home", true).apply();
+        } else if (home != null && !"android".equals(home)) {
+            // The owner chose another Home app: an update must not take it back.
+            prefs.edit().putBoolean("home", false).apply();
+        }
+        // An install clears the Home choice; set it again only when SDU was the Home app before it.
+        boolean restoreHome = prefs.getBoolean("home", false) && !me.equals(home);
+        if (prefs.getLong("version", -1) == version && !restoreHome) {
             return;
         }
-        String me = getPackageName();
         adbWorker.execute(() -> {
             try {
-                adb.run("pm grant " + me + " android.permission.DUMP; appops set " + me
-                        + " GET_USAGE_STATS allow; cmd package set-home-activity " + me + "/.MainActivity", 20000);
+                adb.run("pm grant " + me + " android.permission.DUMP; appops set " + me + " GET_USAGE_STATS allow"
+                        + (restoreHome ? "; cmd package set-home-activity " + me + "/.MainActivity" : ""), 20000);
                 prefs.edit().putLong("version", version).apply();
             } catch (Exception ignored) {
                 // Next start tries again.
             }
         });
+    }
+
+    /** Package of the default Home app; "android" while the system asks which one to use. */
+    private String currentHome() {
+        android.content.pm.ResolveInfo info = getPackageManager().resolveActivity(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME), PackageManager.MATCH_DEFAULT_ONLY);
+        return info == null || info.activityInfo == null ? null : info.activityInfo.packageName;
+    }
+
+    private static String sha256Of(File file) throws java.io.IOException, java.security.NoSuchAlgorithmException {
+        java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
+        try (java.io.InputStream in = new java.io.FileInputStream(file)) {
+            byte[] buffer = new byte[64 * 1024];
+            int read;
+            while ((read = in.read(buffer)) > 0) {
+                digest.update(buffer, 0, read);
+            }
+        }
+        StringBuilder hex = new StringBuilder();
+        for (byte b : digest.digest()) {
+            hex.append(String.format(java.util.Locale.ROOT, "%02x", b));
+        }
+        return hex.toString();
+    }
+
+    private static java.net.HttpURLConnection openHttps(String address) throws java.io.IOException {
+        java.net.HttpURLConnection connection = (java.net.HttpURLConnection) new java.net.URL(address).openConnection();
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(30000);
+        connection.setInstanceFollowRedirects(true);
+        if (connection.getResponseCode() != 200) {
+            connection.disconnect();
+            throw new java.io.IOException("HTTP " + connection.getResponseCode());
+        }
+        return connection;
+    }
+
+    /** sha256 from the release's sdu-android-X.Y.Z.apk.sha256 file, when GitHub gave no digest. */
+    private static String readChecksumFile(String address) throws java.io.IOException {
+        java.net.HttpURLConnection connection = openHttps(address);
+        try (java.io.InputStream in = connection.getInputStream()) {
+            byte[] head = new byte[200];
+            int length = in.read(head);
+            java.util.regex.Matcher match = SHA256.matcher(new String(head, 0, Math.max(length, 0), "US-ASCII"));
+            return match.find() ? match.group().toLowerCase(java.util.Locale.ROOT) : "";
+        } finally {
+            connection.disconnect();
+        }
     }
 
     private File updateFile() {
@@ -425,49 +486,53 @@ public final class MainActivity extends Activity {
             } else if ("installing".equals(status.optString("state"))) {
                 // The install did not take (SDU restarted on the old version).
                 saveUpdate("failed", "install", status.optString("version"));
+            } else if ("downloading".equals(status.optString("state"))) {
+                // SDU was closed while downloading; the next check starts again.
+                updateFile().delete();
+                saveUpdate("failed", "download", status.optString("version"));
             }
         } catch (JSONException | PackageManager.NameNotFoundException ignored) {
             prefs.edit().remove("status").apply();
         }
     }
 
-    private void downloadUpdate(String address, String sha256, String version) {
+    /**
+     * Downloads SDU's own release asset (the address is built here, never taken from the page) and keeps it only when
+     * its sha256 matches GitHub's digest or the release's .sha256 file.
+     */
+    private void downloadUpdate(String version, String sha256) {
+        if (!VERSION.matcher(version).matches()) {
+            return;
+        }
         saveUpdate("downloading", "download", version);
+        String address = "https://github.com/" + REPOSITORY + "/releases/download/v" + version
+                + "/sdu-android-" + version + ".apk";
         java.net.HttpURLConnection connection = null;
+        File target = updateFile();
         try {
-            java.net.URL url = new java.net.URL(address);
-            if (!"https".equals(url.getProtocol())) {
-                throw new java.io.IOException("not https");
+            String expected = SHA256.matcher(sha256).matches() ? sha256.toLowerCase(java.util.Locale.ROOT)
+                    : readChecksumFile(address + ".sha256");
+            if (expected.isEmpty()) {
+                throw new java.io.IOException("no checksum");
             }
-            connection = (java.net.HttpURLConnection) url.openConnection();
-            connection.setConnectTimeout(15000);
-            connection.setReadTimeout(30000);
-            connection.setInstanceFollowRedirects(true);
-            if (connection.getResponseCode() != 200) {
-                throw new java.io.IOException("HTTP " + connection.getResponseCode());
-            }
-            java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
-            File target = updateFile();
+            connection = openHttps(address);
             try (java.io.InputStream in = connection.getInputStream();
                     java.io.OutputStream out = new java.io.FileOutputStream(target)) {
                 byte[] buffer = new byte[64 * 1024];
                 int read;
                 while ((read = in.read(buffer)) > 0) {
-                    digest.update(buffer, 0, read);
                     out.write(buffer, 0, read);
                 }
             }
-            StringBuilder hex = new StringBuilder();
-            for (byte b : digest.digest()) {
-                hex.append(String.format(java.util.Locale.ROOT, "%02x", b));
-            }
-            if (!sha256.isEmpty() && !sha256.equalsIgnoreCase(hex.toString())) {
+            if (!expected.equals(sha256Of(target))) {
                 target.delete();
                 saveUpdate("failed", "checksum", version);
                 return;
             }
+            getSharedPreferences("sdu-update", MODE_PRIVATE).edit().putString("sha256", expected).apply();
             saveUpdate("ready", "download", version);
         } catch (Exception error) {
+            target.delete();
             saveUpdate("failed", "download", version);
         } finally {
             if (connection != null) {
@@ -481,6 +546,20 @@ public final class MainActivity extends Activity {
         File apk = updateFile();
         if (!apk.isFile()) {
             saveUpdate("failed", "download", version);
+            return;
+        }
+        try {
+            // Checked again right before installing: the file waited in shared storage since the download.
+            String expected = getSharedPreferences("sdu-update", MODE_PRIVATE).getString("sha256", "");
+            android.content.pm.PackageInfo archive = getPackageManager().getPackageArchiveInfo(apk.getAbsolutePath(), 0);
+            if (expected.isEmpty() || !expected.equals(sha256Of(apk)) || archive == null
+                    || !getPackageName().equals(archive.packageName)) {
+                apk.delete();
+                saveUpdate("failed", "checksum", version);
+                return;
+            }
+        } catch (Exception error) {
+            saveUpdate("failed", "checksum", version);
             return;
         }
         saveUpdate("installing", "install", version);
@@ -705,8 +784,8 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void updateFetch(String url, String sha256, String version) {
-            adbWorker.execute(() -> downloadUpdate(url, sha256 == null ? "" : sha256, version));
+        public void updateFetch(String version, String sha256) {
+            adbWorker.execute(() -> downloadUpdate(version == null ? "" : version, sha256 == null ? "" : sha256));
         }
 
         @JavascriptInterface
