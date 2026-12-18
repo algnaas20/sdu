@@ -10,7 +10,7 @@ import { SettingsHeading } from "../../components/SettingsHeading/SettingsHeadin
 import { SettingsPanel } from "../../components/SettingsPanel/SettingsPanel";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
 import type { VisibleCategory } from "../categories";
-import { categories } from "../categories";
+import { categories, categoryText } from "../categories";
 import { SettingsCategory } from "../SettingsCategory/SettingsCategory";
 import { SettingsFocusIndicator } from "../SettingsFocusIndicator/SettingsFocusIndicator";
 import { SettingsHelp } from "../SettingsHelp/SettingsHelp";
@@ -61,12 +61,12 @@ export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, Compo
               <SettingsCategory
                 key={category.id}
                 focusKey={"section:" + category.id}
-                accessibleLabel={t(category.title)}
+                accessibleLabel={t(categoryText(category).title)}
                 expanded={current && state.expanded}
                 current={current}
                 icon={category.icon}
-                label={t(category.title)}
-                hint={t(category.hint)}
+                label={t(categoryText(category).title)}
+                hint={t(categoryText(category).hint)}
                 onSelect={() => drawer.set({ category: category.id, expanded: true })}
               />
             );
@@ -75,7 +75,11 @@ export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, Compo
         <SettingsHelp />
       </aside>
       <div class={styles.main} data-settings-drawer="main" ref={categoryContent} hidden={!state.expanded}>
-        <SettingsHeading class={styles.contentHead} title={active ? t(active.title) : ""} data-settings-title>
+        <SettingsHeading
+          class={styles.contentHead}
+          title={active ? t(categoryText(active).title) : ""}
+          data-settings-title
+        >
           <SettingsControl
             class={styles.close}
             focusKey="settings-close"

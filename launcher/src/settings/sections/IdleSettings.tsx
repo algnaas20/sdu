@@ -1,5 +1,6 @@
 import { SADU_SLEEP_MINUTES } from "../../services/preferences/normalizeSettings";
 import { useTranslation } from "../../shared/i18n/useTranslation";
+import { tvSystem } from "../../shared/tvSystem";
 import { ChoiceGroup } from "../components/ChoiceGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
 import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
@@ -38,38 +39,43 @@ export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
           onSelect={(minutes) => actions.setSaduIdleMinutes(Number(minutes))}
         />
       </SettingsField>
-      <SettingsField title={t("sadu.idleOverHdmi")} description={t("sadu.idleOverHdmiHint")}>
-        <SettingsToggle
-          focusKey="sadu-idle-hdmi"
-          label={t("sadu.idleOverHdmi")}
-          checked={settings.saduIdleOverHdmi}
-          onChange={(saduIdleOverHdmi) => environment.settings.update({ saduIdleOverHdmi })}
-        />
-      </SettingsField>
-      <SettingsField
-        title={t("sadu.sleepTimer")}
-        description={
-          sleep
-            ? t("sadu.sleepAt", {
-                time: new Date(sleep.at).toLocaleTimeString(language, { hour: "numeric", minute: "2-digit" }),
-              })
-            : t("sadu.sleepTimerHint")
-        }
-        topAligned
-      >
-        <ChoiceGroup
-          id="sadu-sleep-timer"
-          label={t("sadu.sleepTimer")}
-          value={sleep ? String(sleep.minutes) : "0"}
-          options={sleepOptions}
-          onSelect={(value) => {
-            const minutes = Number(value);
-            environment.settings.update({
-              saduSleep: minutes ? { at: Date.now() + minutes * 60000, minutes } : null,
-            });
-          }}
-        />
-      </SettingsField>
+      {/* Idle over HDMI and the sleep timer run in the Samsung watcher. */}
+      {tvSystem().samsungFeatures && (
+        <>
+          <SettingsField title={t("sadu.idleOverHdmi")} description={t("sadu.idleOverHdmiHint")}>
+            <SettingsToggle
+              focusKey="sadu-idle-hdmi"
+              label={t("sadu.idleOverHdmi")}
+              checked={settings.saduIdleOverHdmi}
+              onChange={(saduIdleOverHdmi) => environment.settings.update({ saduIdleOverHdmi })}
+            />
+          </SettingsField>
+          <SettingsField
+            title={t("sadu.sleepTimer")}
+            description={
+              sleep
+                ? t("sadu.sleepAt", {
+                    time: new Date(sleep.at).toLocaleTimeString(language, { hour: "numeric", minute: "2-digit" }),
+                  })
+                : t("sadu.sleepTimerHint")
+            }
+            topAligned
+          >
+            <ChoiceGroup
+              id="sadu-sleep-timer"
+              label={t("sadu.sleepTimer")}
+              value={sleep ? String(sleep.minutes) : "0"}
+              options={sleepOptions}
+              onSelect={(value) => {
+                const minutes = Number(value);
+                environment.settings.update({
+                  saduSleep: minutes ? { at: Date.now() + minutes * 60000, minutes } : null,
+                });
+              }}
+            />
+          </SettingsField>
+        </>
+      )}
     </>
   );
 };

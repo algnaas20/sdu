@@ -1,6 +1,8 @@
 package io.github.algnaas20.sdu;
 
+import android.Manifest;
 import android.app.Activity;
+import android.app.ActivityManager;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -9,10 +11,14 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.content.pm.ApplicationInfo;
+import android.os.Build;
 import android.os.Bundle;
 import android.util.Log;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
+import android.media.tv.TvContract;
+import android.media.tv.TvInputInfo;
+import android.media.tv.TvInputManager;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
@@ -30,7 +36,16 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
+import java.io.InputStreamReader;
+import java.util.HashSet;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -44,6 +59,15 @@ public final class MainActivity extends Activity {
     /** Must match ANDROID_ICON_ORIGIN in launcher/src/platform/android/installAndroidPlatform.ts. */
     private static final String ICON_ORIGIN = "https://sdu-android.invalid/icon/";
     private static final int ICON_MAX = 640;
+    /** The maker's own home app, opened by the maker's button at the top of SDU (TCL Home on TCL). */
+    private static final String[] MAKER_HOMES = {"com.tcl.dashboard"};
+    private static final Pattern CPU_TOTAL = Pattern.compile("(\\d+)(?:[.,]\\d+)?% TOTAL");
+    private static final Pattern LRU_PROCESS = Pattern.compile("\\s\\d+:([A-Za-z0-9_.]+)[:/]");
+
+    /** System status is read off the page's thread; the page gets the last reading at once. */
+    private final ExecutorService healthReader = Executors.newSingleThreadExecutor();
+    private final AtomicBoolean healthBusy = new AtomicBoolean();
+    private volatile String lastHealth = "{}";
 
     private WebView web;
 
@@ -127,6 +151,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        healthReader.shutdownNow();
         if (web != null) {
             web.destroy();
             web = null;
@@ -194,6 +219,133 @@ public final class MainActivity extends Activity {
         }
     }
 
+    private boolean open(String packageName) {
+        PackageManager pm = getPackageManager();
+        Intent intent = pm.getLeanbackLaunchIntentForPackage(packageName);
+        if (intent == null) {
+            intent = pm.getLaunchIntentForPackage(packageName);
+        }
+        if (intent == null) {
+            return false;
+        }
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        try {
+            startActivity(intent);
+            return true;
+        } catch (RuntimeException error) {
+            return false;
+        }
+    }
+
+    private void openSettings() {
+        try {
+            startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException ignored) {
+            // No settings screen on this TV.
+        }
+    }
+
+    /** Output of a dumpsys command; empty when SDU has no DUMP permission (granted once over adb, see ANDROID.md). */
+    private String dumpsys(String... args) {
+        if (checkSelfPermission(Manifest.permission.DUMP) != PackageManager.PERMISSION_GRANTED) {
+            return "";
+        }
+        String[] command = new String[args.length + 1];
+        command[0] = "dumpsys";
+        System.arraycopy(args, 0, command, 1, args.length);
+        StringBuilder out = new StringBuilder();
+        Process process = null;
+        try {
+            process = new ProcessBuilder(command).redirectErrorStream(true).start();
+            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
+                String line;
+                while ((line = reader.readLine()) != null && out.length() < 200_000) {
+                    out.append(line).append('\n');
+                }
+            }
+        } catch (Exception error) {
+            return "";
+        } finally {
+            if (process != null) {
+                process.destroy();
+            }
+        }
+        return out.toString();
+    }
+
+    private Set<String> launchablePackages() {
+        PackageManager pm = getPackageManager();
+        Set<String> found = new HashSet<>();
+        for (String category : new String[] {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
+            for (ResolveInfo row : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(category), 0)) {
+                found.add(row.activityInfo.packageName);
+            }
+        }
+        found.remove(getPackageName());
+        return found;
+    }
+
+    /** Sorts hardware inputs by the number at the end of their id (TCL: .../HW15 is HDMI 1). */
+    private static int portNumber(String id) {
+        Matcher digits = Pattern.compile("(\\d+)$").matcher(id);
+        return digits.find() ? Integer.parseInt(digits.group(1)) : Integer.MAX_VALUE;
+    }
+
+    private long[] lastCpu;
+
+    /** Processor use since the last reading, from /proc/stat, or dumpsys cpuinfo where the TV allows it. */
+    private Integer processorUse() {
+        try (BufferedReader reader = new BufferedReader(new java.io.FileReader("/proc/stat"))) {
+            String[] parts = reader.readLine().trim().split("\\s+");
+            long total = 0;
+            for (int i = 1; i < parts.length; i++) {
+                total += Long.parseLong(parts[i]);
+            }
+            long idle = Long.parseLong(parts[4]) + (parts.length > 5 ? Long.parseLong(parts[5]) : 0);
+            long[] before = lastCpu;
+            lastCpu = new long[] {total, idle};
+            if (before != null && total > before[0]) {
+                return (int) Math.round(100.0 * (1 - (double) (idle - before[1]) / (total - before[0])));
+            }
+        } catch (Exception ignored) {
+            // Not readable for apps on this TV.
+        }
+        Matcher cpu = CPU_TOTAL.matcher(dumpsys("cpuinfo"));
+        return cpu.find() ? Integer.valueOf(Integer.parseInt(cpu.group(1))) : null;
+    }
+
+    private void readHealth() {
+        try {
+            ActivityManager.MemoryInfo memory = new ActivityManager.MemoryInfo();
+            ((ActivityManager) getSystemService(ACTIVITY_SERVICE)).getMemoryInfo(memory);
+            JSONObject health = new JSONObject()
+                    .put("availableMb", memory.availMem / (1024 * 1024))
+                    .put("totalMb", memory.totalMem / (1024 * 1024));
+            Integer cpu = processorUse();
+            if (cpu != null) {
+                health.put("cpu", cpu);
+            }
+            String lru = dumpsys("activity", "lru");
+            if (lru.contains("ACTIVITY MANAGER LRU")) {
+                // Apps with a process that are not on screen: the ones Android keeps in the background.
+                Set<String> launchable = launchablePackages();
+                Set<String> background = new java.util.LinkedHashSet<>();
+                for (String line : lru.split("\n")) {
+                    Matcher process = LRU_PROCESS.matcher(line);
+                    if (process.find() && !line.contains(" TOP ") && launchable.contains(process.group(1))) {
+                        background.add(process.group(1));
+                    }
+                }
+                health.put("background", new JSONArray(background));
+            }
+            lastHealth = health.toString();
+        } catch (JSONException | RuntimeException ignored) {
+            // Keep the last reading.
+        } finally {
+            healthBusy.set(false);
+        }
+    }
+
     /** What the page calls as window.SduAndroid (launcher/src/platform/android/installAndroidPlatform.ts). */
     private final class Bridge {
         @JavascriptInterface
@@ -222,18 +374,72 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public boolean launch(String id) {
-            PackageManager pm = getPackageManager();
-            Intent intent = pm.getLeanbackLaunchIntentForPackage(id);
-            if (intent == null) {
-                intent = pm.getLaunchIntentForPackage(id);
+        public String brand() {
+            return Build.MANUFACTURER == null ? "" : Build.MANUFACTURER;
+        }
+
+        @JavascriptInterface
+        public String health() {
+            if (healthBusy.compareAndSet(false, true)) {
+                try {
+                    healthReader.execute(MainActivity.this::readHealth);
+                } catch (RuntimeException error) {
+                    healthBusy.set(false);
+                }
             }
-            if (intent == null) {
-                return false;
+            return lastHealth;
+        }
+
+        /** HDMI inputs, port order: JSON [{ "id", "number", "name"?, "connected" }]. */
+        @JavascriptInterface
+        public String inputs() {
+            TvInputManager tv = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
+            if (tv == null) {
+                return "[]";
             }
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            List<TvInputInfo> all = tv.getTvInputList();
+            List<TvInputInfo> ports = new java.util.ArrayList<>();
+            Map<String, String> devices = new LinkedHashMap<>();
+            for (TvInputInfo info : all) {
+                if (info.getType() != TvInputInfo.TYPE_HDMI) {
+                    continue;
+                }
+                if (info.getParentId() == null) {
+                    ports.add(info);
+                } else {
+                    // A device found over HDMI-CEC (e.g. a console) is a child input whose label names its port.
+                    devices.put(info.getParentId(), String.valueOf(info.loadLabel(MainActivity.this)));
+                }
+            }
+            ports.sort((a, b) -> Integer.compare(portNumber(a.getId()), portNumber(b.getId())));
+            JSONArray list = new JSONArray();
             try {
-                startActivity(intent);
+                for (int i = 0; i < ports.size(); i++) {
+                    TvInputInfo info = ports.get(i);
+                    JSONObject row = new JSONObject()
+                            .put("id", info.getId())
+                            .put("number", i + 1)
+                            // A device on standby (TCL reports most HDMI devices so) is still plugged in.
+                            .put("connected", tv.getInputState(info.getId()) != TvInputManager.INPUT_STATE_DISCONNECTED);
+                    CharSequence custom = info.loadCustomLabel(MainActivity.this);
+                    String name = custom != null && custom.length() > 0 ? custom.toString() : devices.get(info.getId());
+                    if (name != null && !name.isEmpty()) {
+                        row.put("name", name);
+                    }
+                    list.put(row);
+                }
+            } catch (JSONException | RuntimeException error) {
+                return "[]";
+            }
+            return list.toString();
+        }
+
+        /** Shows an input full screen in the TV's own player. */
+        @JavascriptInterface
+        public boolean openInput(String id) {
+            try {
+                startActivity(new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(id))
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
                 return true;
             } catch (RuntimeException error) {
                 return false;
@@ -241,12 +447,25 @@ public final class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void openSettings() {
-            try {
-                startActivity(new Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-            } catch (RuntimeException ignored) {
-                // No settings screen on this TV.
+        public boolean launch(String id) {
+            return open(id);
+        }
+
+        @JavascriptInterface
+        public void openStore() {
+            if (!open("com.android.vending")) {
+                openSettings();
             }
+        }
+
+        @JavascriptInterface
+        public void openTvHome() {
+            for (String home : MAKER_HOMES) {
+                if (open(home)) {
+                    return;
+                }
+            }
+            openSettings();
         }
     }
 }

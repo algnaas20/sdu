@@ -1,0 +1,50 @@
+// What differs between the TVs SDU runs on: the maker's name in the interface, the app store, the settings only the
+// Samsung build can apply, and where the system status comes from. Samsung is the default; the Android shell
+// replaces it before the launcher starts (launcher/src/android/installAndroidPlatform.ts).
+
+export interface TvHealth {
+  readonly availableMb: number;
+  /** Apps left running in the background, when the TV lets SDU see them. */
+  readonly background?: readonly string[];
+  /** Processor use in percent, when the TV lets SDU read it. */
+  readonly cpu?: number;
+  readonly totalMb: number;
+  /** Samsung only: whether the SDU watcher answers. */
+  readonly watcher?: boolean;
+}
+
+export interface TvSystem {
+  /** Maker in Latin letters, e.g. "Samsung", "TCL". */
+  readonly brand: string;
+  /** Maker as Arabic text shows it, e.g. «سامسونج», "TCL". */
+  readonly brandArabic: string;
+  /** Closes the given background apps; resolves to how many closed. Missing where the TV does not allow it. */
+  freeMemory?(apps: readonly string[]): Promise<number>;
+  readHealth?(): Promise<TvHealth | undefined>;
+  /** Settings that need the Samsung watcher: picture per app, remote keys, background close, idle over HDMI, sleep. */
+  readonly samsungFeatures: boolean;
+  /** App store name, e.g. "Samsung", "Google Play". */
+  readonly store: string;
+}
+
+const SAMSUNG: TvSystem = { brand: "Samsung", brandArabic: "سامسونج", store: "Samsung", samsungFeatures: true };
+
+let current: TvSystem = SAMSUNG;
+
+export const tvSystem = () => current;
+
+export const setTvSystem = (system: TvSystem) => {
+  current = system;
+};
+
+/** Text variables for the maker and the store: {{brand}} and {{store}}. */
+export const tvTextVariables = (language: string) => ({
+  brand: language.startsWith("ar") ? current.brandArabic : current.brand,
+  store: current.store,
+});
+
+/** Arabic name of an Android TV maker, from Build.MANUFACTURER; unknown makers keep their own spelling. */
+export const brandArabicName = (maker: string) =>
+  ({ samsung: "سامسونج", lg: "إل جي", sony: "سوني", xiaomi: "شاومي", hisense: "هايسنس", philips: "فيليبس" })[
+    maker.toLowerCase()
+  ] ?? maker;

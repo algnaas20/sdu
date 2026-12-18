@@ -1,9 +1,9 @@
 import { useEffect, useState } from "preact/hooks";
 
-import type { SaduHealth } from "../../platform/tizen/saduMaintenance";
 import { freeSaduMemory, readSaduHealth } from "../../platform/tizen/saduMaintenance";
 import { SADU_CLOSE_HOURS } from "../../services/preferences/normalizeSettings";
 import { useTranslation } from "../../shared/i18n/useTranslation";
+import { type TvHealth, tvSystem } from "../../shared/tvSystem";
 import { ChoiceGroup } from "../components/ChoiceGroup";
 import { ChoiceOption } from "../components/ChoiceOption/ChoiceOption";
 import { ControlGroup } from "../components/ControlGroup/ControlGroup";
@@ -16,10 +16,17 @@ import styles from "./SystemSettings.module.css";
 
 type Freeing = "idle" | "busy" | { closed: number; freedMb: number };
 
+// Samsung reads its status through the root shell; another TV brings its own reader (shared/tvSystem.ts).
+const readHealth = () => (tvSystem().readHealth ?? readSaduHealth)();
+const freeMemory = () => {
+  const system = tvSystem();
+  return system.samsungFeatures ? freeSaduMemory : system.freeMemory;
+};
+
 export const SystemSettings = ({ settings, actions, active }: SettingsSectionProps & { active: boolean }) => {
   const { t } = useTranslation();
   const environment = useSettingsEnvironment();
-  const [health, setHealth] = useState<SaduHealth | null | undefined>(undefined);
+  const [health, setHealth] = useState<TvHealth | null | undefined>(undefined);
   const [freeing, setFreeing] = useState<Freeing>("idle");
   useEffect(() => {
     if (!active) {
@@ -27,7 +34,7 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
     }
     // Read now and every 5 s while the page is open (one root call each, about 1 s for the processor reading).
     let current = true;
-    const read = () => void readSaduHealth().then((next) => current && setHealth(next ?? null));
+    const read = () => void readHealth().then((next) => current && setHealth(next ?? null));
     read();
     const timer = window.setInterval(read, 5000);
     return () => {
@@ -39,9 +46,13 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
     if (!health || freeing === "busy") {
       return;
     }
+    const close = freeMemory();
+    if (!close) {
+      return;
+    }
     setFreeing("busy");
-    const closed = await freeSaduMemory(health.background);
-    const next = await readSaduHealth();
+    const closed = await close(health.background ?? []);
+    const next = await readHealth();
     setHealth(next ?? null);
     setFreeing({ closed, freedMb: next ? Math.max(0, next.availableMb - health.availableMb) : 0 });
   };
@@ -55,9 +66,11 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
     const lines = [
       t("sadu.healthCpu", { cpu: health.cpu ?? "-" }),
       t("sadu.healthMemory", { available: health.availableMb, total: health.totalMb }),
-      t("sadu.healthApps", { apps: health.background.length }),
-      t(health.watcher ? "sadu.watcherRunning" : "sadu.watcherStopped"),
+      t("sadu.healthApps", { apps: health.background?.length ?? "-" }),
     ];
+    if (health.watcher !== undefined) {
+      lines.push(t(health.watcher ? "sadu.watcherRunning" : "sadu.watcherStopped"));
+    }
     if (typeof freeing === "object") {
       lines.push(t("sadu.memoryFreed", { count: freeing.closed, mb: freeing.freedMb }));
     }
@@ -83,18 +96,20 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
           </span>
         }
       >
-        <ControlGroup id="system-health-actions">
-          <ChoiceOption
-            id="system:free-memory"
-            fill
-            inline
-            busy={freeing === "busy"}
-            disabled={!health || freeing === "busy" || health.background.length === 0}
-            onSelect={() => void free()}
-          >
-            {t("sadu.freeMemory")}
-          </ChoiceOption>
-        </ControlGroup>
+        {freeMemory() && (
+          <ControlGroup id="system-health-actions">
+            <ChoiceOption
+              id="system:free-memory"
+              fill
+              inline
+              busy={freeing === "busy"}
+              disabled={!health || freeing === "busy" || !health.background?.length}
+              onSelect={() => void free()}
+            >
+              {t("sadu.freeMemory")}
+            </ChoiceOption>
+          </ControlGroup>
+        )}
       </SettingsField>
       <SettingsField title={t("appearance.performanceMode")} description={t("sadu.performanceHint")}>
         <SettingsToggle
@@ -104,31 +119,36 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
           onChange={actions.setPerformanceMode}
         />
       </SettingsField>
-      <SettingsField title={t("sadu.appProfiles")} description={t("sadu.appProfilesHint")}>
-        <SettingsToggle
-          focusKey="app-profiles"
-          label={t("sadu.appProfiles")}
-          checked={settings.saduAppProfilesEnabled}
-          onChange={actions.setSaduAppProfilesEnabled}
-        />
-      </SettingsField>
-      <SettingsField title={t("sadu.remoteRemap")} description={t("sadu.remoteRemapHint")}>
-        <SettingsToggle
-          focusKey="sadu-remote-remap"
-          label={t("sadu.remoteRemap")}
-          checked={settings.saduRemoteRemap}
-          onChange={(saduRemoteRemap) => environment.settings.update({ saduRemoteRemap })}
-        />
-      </SettingsField>
-      <SettingsField title={t("sadu.backgroundClose")} description={t("sadu.backgroundCloseHint")} topAligned>
-        <ChoiceGroup
-          id="background-close"
-          label={t("sadu.backgroundClose")}
-          value={String(settings.saduBackgroundCloseHours)}
-          options={closeOptions}
-          onSelect={(hours) => environment.settings.update({ saduBackgroundCloseHours: Number(hours) })}
-        />
-      </SettingsField>
+      {/* Picture per app, remote keys and background close run in the Samsung watcher. */}
+      {tvSystem().samsungFeatures && (
+        <>
+          <SettingsField title={t("sadu.appProfiles")} description={t("sadu.appProfilesHint")}>
+            <SettingsToggle
+              focusKey="app-profiles"
+              label={t("sadu.appProfiles")}
+              checked={settings.saduAppProfilesEnabled}
+              onChange={actions.setSaduAppProfilesEnabled}
+            />
+          </SettingsField>
+          <SettingsField title={t("sadu.remoteRemap")} description={t("sadu.remoteRemapHint")}>
+            <SettingsToggle
+              focusKey="sadu-remote-remap"
+              label={t("sadu.remoteRemap")}
+              checked={settings.saduRemoteRemap}
+              onChange={(saduRemoteRemap) => environment.settings.update({ saduRemoteRemap })}
+            />
+          </SettingsField>
+          <SettingsField title={t("sadu.backgroundClose")} description={t("sadu.backgroundCloseHint")} topAligned>
+            <ChoiceGroup
+              id="background-close"
+              label={t("sadu.backgroundClose")}
+              value={String(settings.saduBackgroundCloseHours)}
+              options={closeOptions}
+              onSelect={(hours) => environment.settings.update({ saduBackgroundCloseHours: Number(hours) })}
+            />
+          </SettingsField>
+        </>
+      )}
     </>
   );
 };

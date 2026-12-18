@@ -4,14 +4,27 @@ import {
   ANDROID_APP_FILTERS,
   ANDROID_ICON_ORIGIN,
   createAndroidPlatforms,
+  createAndroidSystem,
   readAndroidApps,
+  readAndroidHealth,
+  readAndroidInputs,
   type SduAndroidBridge,
 } from "./createAndroidPlatforms";
 
-const bridge = (apps: string): SduAndroidBridge => ({
+const bridge = (apps: string, health = "{}"): SduAndroidBridge => ({
   apps: () => apps,
+  brand: () => "TCL",
+  health: () => health,
+  inputs: () =>
+    JSON.stringify([
+      { id: "tcl/HW15", number: 1, connected: true, name: "PS5" },
+      { id: "tcl/HW16", number: 2, connected: false },
+      { number: 3 },
+    ]),
+  openInput: vi.fn(() => true),
   launch: vi.fn(() => true),
-  openSettings: vi.fn(),
+  openStore: vi.fn(),
+  openTvHome: vi.fn(),
 });
 
 describe("SDU Android platform", () => {
@@ -41,7 +54,32 @@ describe("SDU Android platform", () => {
     expect(ANDROID_APP_FILTERS.STORE_PACKAGE.test("net.mbc.shahidTV")).toBe(true);
   });
 
-  it("launches by package and opens TV settings for the store and the home button", () => {
+  it("names the TV maker and its store, and keeps Samsung-only settings off", () => {
+    const system = createAndroidSystem(bridge("[]"));
+    expect(system).toMatchObject({ brand: "TCL", brandArabic: "TCL", store: "Google Play", samsungFeatures: false });
+  });
+
+  it("reads memory, processor and background apps, without SDU or hidden launchers", () => {
+    const health = readAndroidHealth(
+      bridge(
+        "[]",
+        JSON.stringify({
+          availableMb: 860,
+          totalMb: 1900,
+          cpu: 21,
+          background: ["com.netflix.ninja", "com.gathin.tvhome", 3],
+        }),
+      ),
+    );
+    expect(health).toEqual({ availableMb: 860, totalMb: 1900, cpu: 21, background: ["com.netflix.ninja"] });
+    expect(readAndroidHealth(bridge("[]", JSON.stringify({ availableMb: 900, totalMb: 1900 })))).toEqual({
+      availableMb: 900,
+      totalMb: 1900,
+    });
+    expect(readAndroidHealth(bridge("[]", "oops"))).toBeUndefined();
+  });
+
+  it("launches by package and opens the store and the maker's home", () => {
     const shell = bridge("[]");
     const platforms = createAndroidPlatforms(shell);
     const apps = platforms.apps?.({
@@ -55,7 +93,18 @@ describe("SDU Android platform", () => {
     apps?.launch({ id: "com.netflix.ninja", name: "Netflix" }, () => undefined);
     apps?.openStore();
     expect(shell.launch).toHaveBeenCalledWith("com.netflix.ninja");
-    expect(shell.openSettings).toHaveBeenCalledTimes(1);
+    expect(shell.openStore).toHaveBeenCalledTimes(1);
     expect(apps?.cacheInventory).toBe(false);
+  });
+  it("lists HDMI ports with their names and opens one by its Android input id", () => {
+    const shell = bridge("[]");
+    expect(readAndroidInputs(shell)).toEqual([
+      { type: "HDMI", number: 1, connected: true, raw: "tcl/HW15", editName: "PS5" },
+      { type: "HDMI", number: 2, connected: false, raw: "tcl/HW16" },
+    ]);
+    const inputs = createAndroidPlatforms(shell).inputs?.({} as never);
+    expect(inputs?.openNative({ type: "HDMI", number: 1, raw: "tcl/HW15" }, null)).toBe(true);
+    expect(shell.openInput).toHaveBeenCalledWith("tcl/HW15");
+    expect(inputs?.openNative({ type: "HDMI", number: 2 }, null)).toBe(false);
   });
 });

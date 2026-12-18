@@ -853,6 +853,12 @@ html[data-performance-mode="true"] .wallpaper::after {
     sans-serif;
 }
 
+/* On the home page the heading sits just below the screen and its top edge peeked out (TCL, 2026-12-18); it shows
+   when the page moves to all apps. */
+[data-page="home"] > .libraryTitle {
+  visibility: hidden;
+}
+
 .libraryTitle small {
   display: inline-block;
   min-width: 44px;

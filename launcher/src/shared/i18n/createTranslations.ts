@@ -4,6 +4,7 @@ import { createInstance } from "i18next";
 import { FIXED_NAMES } from "../fixedNames";
 import type { Store } from "../state/createStore";
 import { createStore } from "../state/createStore";
+import { tvTextVariables } from "../tvSystem";
 
 import type { MessageKey } from "./catalogues";
 import { catalogues, fallbackLanguage } from "./catalogues";
@@ -35,7 +36,8 @@ export const createTranslations = (initialLanguage: string) => {
   });
   const snapshot = (language: string): TranslationSnapshot => {
     const translate = engine.getFixedT(language);
-    return { language, t: (key, values) => translate(key, { replace: values }) };
+    // {{brand}} and {{store}} name the TV this build runs on (shared/tvSystem.ts), read at each call.
+    return { language, t: (key, values) => translate(key, { replace: { ...tvTextVariables(language), ...values } }) };
   };
   const store = createStore(snapshot(initialLanguage));
   return {

@@ -13,18 +13,21 @@ const manualIcon = dockIcon("manual.png");
 const netflixIcon = dockIcon("netflix.png");
 const vetroIcon = dockIcon("vetro.png");
 const youtubeIcon = dockIcon("youtube.png");
+// TizenTube (YouTube without ads) on both TVs: the red logo, so it is not confused with the official YouTube.
+const tizenTubeIcon = dockIcon("tizentube.png");
 
 const homeLogos: Record<string, string> = {
   "25emanual3.emanual": manualIcon,
   "com.samsung.tv.gaminghub": gamingIcon,
   "vetrotvapp.app": vetroIcon,
-  "9Ur5IzDKqV.TizenYouTube": youtubeIcon,
+  "9Ur5IzDKqV.TizenYouTube": tizenTubeIcon,
   "vYmY3ACVaa.emby": embyIcon,
   "org.tizen.netflix-app": netflixIcon,
   "SL8B277PEZ.Thmanyah": thmanyahIcon,
   "org.tizen.browser": browserIcon,
   "3TVGToDHoQ.ZeroPlayer": playerIcon,
   // Android TV builds of the same apps (SDU Android); the others use the TV banner the shell serves.
+  "io.gh.reisxd.tizentube.cobalt": tizenTubeIcon,
   "com.google.android.youtube.tv": youtubeIcon,
   "com.netflix.ninja": netflixIcon,
   "com.thmanyah.shasha.tv": thmanyahIcon,
