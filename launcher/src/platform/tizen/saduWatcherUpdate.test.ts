@@ -19,7 +19,9 @@ test("tries each bundled build once and waits for a launcher update to be confir
 });
 
 test("keeps the previous watcher, skips the idle screen, and puts it back when the new one stops", () => {
-  expect(line("[S]aduIdle01")).toBeLessThan(line("stopw ||"));
+  // By process name: the arguments of a command sent at the same moment name the idle app too.
+  expect(line("ps -eo comm | grep -q \"^SaduIdle01\"")).toBeLessThan(line("stopw ||"));
+  expect(script).not.toContain("ps -eo args");
   expect(line("cp -f \"$I\" prev")).toBeLessThan(line('cp -f new "$I"'));
   const lines = script.split("\n");
   expect(lines[lines.length - 1]).toBe("stopw; restore; mark failed; : > pending; start");

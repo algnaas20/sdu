@@ -60,7 +60,8 @@ export const watcherUpdateScript = (paths: WatcherUpdatePaths = WATCHER_PATHS) =
     // A power cut during an earlier attempt of this build: put the previous watcher back and do not try again.
     'if [ "$(cat pending 2>/dev/null)" = "$H" ]; then stopw; restore; mark failed; : > pending; start; exit 0; fi',
     'if [ "$(sha256sum "$I" | cut -d" " -f1)" = "$H" ]; then mark applied; exit 0; fi',
-    'ps -eo args | grep -q "[S]aduIdle01" && exit 0',
+    // By the name of the process: the cleanup Home sends at the same moment has this name in its text.
+    'ps -eo comm | grep -q "^SaduIdle01" && exit 0',
     // Home itself is the idle screen over an app: only the running watcher knows which app to bring back.
     "[ -e /tmp/sadu-idle-shown ] && exit 0",
     'cp -f "$B" new && [ "$(sha256sum new | cut -d" " -f1)" = "$H" ] || exit 0',

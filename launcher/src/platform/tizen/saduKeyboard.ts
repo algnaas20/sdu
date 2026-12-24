@@ -39,7 +39,8 @@ export const keyboardRepairScript = ({ database, done, home, recheck }: Keyboard
     '    N=$(printf "%s\\n" "$N" | sed "s|$B|$E|");;',
     "  esac; fi",
     '  [ "$N" = "$T" ] && continue',
-    '  printf "%s\\n" "$N" > "$W/new" && sh -n "$W/new" || continue',
+    // Read in, not named: a Samsung TV refuses `sh <file>` for a file nobody signed, even only to check it.
+    '  printf "%s\\n" "$N" > "$W/new" && sh -n -c "$(cat "$W/new")" || continue',
     '  [ "$(wc -l < "$W/new")" -ge "$(printf "%s\\n" "$T" | wc -l)" ] || continue',
     // Beside the script, so that the change of names is one step; never through a file somebody else put there.
     '  rm -f "$F.sadu"; (set -C; cat "$W/new" > "$F.sadu") && chmod "$(stat -c %a "$F")" "$F.sadu" && mv -f "$F.sadu" "$F"',
