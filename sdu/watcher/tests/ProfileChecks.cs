@@ -5,6 +5,8 @@ public static class ProfileChecks {
  sealed class Fake:SaduAppProfiles.Backend{
   public Dictionary<string,int> values=new(){{"hdr",0},{"picture",1},{"sound",5},{"backlight",36}}; public int writes=0; public bool changeFormat=false; public bool failOnce=false; public HashSet<string> locked=new(); public Dictionary<string,int> forced=new();
   public Dictionary<string,int> Read()=>new(values);
+  public bool homeLock=false;public int released=0,releasedMode=0;
+  public bool ReleaseHomeLock(){if(!homeLock)return false;homeLock=false;released++;if(releasedMode>0)values["picture"]=releasedMode;return true;}
   public bool Apply(Dictionary<string,int> saved){writes++;if(failOnce){failOnce=false;return false;}var held=new Dictionary<string,int>();foreach(var name in locked)if(values.ContainsKey(name))held[name]=values[name];values=new(saved);foreach(var pair in held)values[pair.Key]=pair.Value;foreach(var pair in forced)values[pair.Key]=pair.Value;if(changeFormat){values["hdr"]=1;values["rawHdr"]=8;changeFormat=false;return false;}return true;}
  }
  static void Check(bool result){if(!result)throw new Exception("Profile regression");}
@@ -125,6 +127,23 @@ public static class ProfileChecks {
    Check(File.ReadAllText(Cut+"/app-profiles.json").Contains("\"picture\":4")&&File.ReadAllText(Cut+"/app-profiles.json.bak").Contains("\"picture\":3"));
    Directory.Delete(Cut,true);
    Console.WriteLine("PASS a profile file cut short by a power cut is recovered from the copy kept before the last save");
+   // Samsung's "Home is on screen" left behind locks the picture mode everywhere until it is taken back.
+   string Lock=folder+"-lock";long lockMs=1000000;var lockFake=new Fake{values=new(){{"hdr",0},{"rawHdr",0},{"picture",2},{"sound",5},{"backlight",20}}};
+   var guard=new SaduAppProfiles(Lock,lockFake){AdoptAfterMs=0,WritesPerBurst=1000,Now=()=>lockMs};
+   guard.Observe(Yt,true);guard.Observe(Yt,true);Check(lockFake.released==0);
+   lockFake.homeLock=true;guard.Observe("DclHome001.Home",true);guard.Observe("com.samsung.tv.coba.newhome",true);Check(lockFake.homeLock);
+   guard.Observe(Yt,true);Check(!lockFake.homeLock&&lockFake.released==1);
+   // Raised again and again it is taken back a few times, not at every look; the next app starts afresh.
+   for(int i=0;i<60;i++){lockFake.homeLock=true;lockMs+=500;guard.Observe(Yt,true);}
+   Check(lockFake.released==3);guard.Observe(App,true);Check(lockFake.released==4);
+   // In an open menu the mode that comes back with it is not saved as his choice.
+   guard=new SaduAppProfiles(Lock,lockFake){WritesPerBurst=1000,Now=()=>lockMs};lockFake.homeLock=false;guard.Observe(Yt,true);
+   string kept=File.ReadAllText(Lock+"/app-profiles.json");
+   guard.Observe("org.tizen.menu",true);lockFake.homeLock=true;lockFake.releasedMode=9;guard.Observe("org.tizen.menu",true);
+   lockMs+=500;guard.Observe("org.tizen.menu",true);Check(lockFake.values["picture"]==9&&File.ReadAllText(Lock+"/app-profiles.json")==kept);
+   lockMs+=4000;guard.Observe("org.tizen.menu",true);lockFake.values["picture"]=4;guard.Observe("org.tizen.menu",true);
+   Check(File.ReadAllText(Lock+"/app-profiles.json").Contains("\"picture\":4"));Directory.Delete(Lock,true);
+   Console.WriteLine("PASS a picture mode locked by Samsung's Home flag is released, and what comes back with it is not saved");
    if(File.Exists("/bin/sh")){
     var clock=System.Diagnostics.Stopwatch.StartNew();Check(SaduShell.Run("sleep 10",1000)==""&&clock.ElapsedMilliseconds<4000&&SaduShell.Run("echo ok")=="ok\n");
     Console.WriteLine("PASS a stuck system command is stopped after its time limit and the watcher carries on");

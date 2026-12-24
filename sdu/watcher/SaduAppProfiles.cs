@@ -10,7 +10,7 @@ using System.Text.RegularExpressions;
 // the TV is put back on the stored profile: the firmware switches values on its own when a video starts
 // or stops, and those switches must never become the profile.
 public sealed class SaduAppProfiles {
- public interface Backend { Dictionary<string,int> Read(); bool Apply(Dictionary<string,int> values); }
+ public interface Backend { Dictionary<string,int> Read(); bool Apply(Dictionary<string,int> values); bool ReleaseHomeLock()=>false; }
  readonly Backend backend; readonly string folder;
  readonly Dictionary<string,Dictionary<string,int>> profiles = new();
  // Samsung windows in which the owner edits picture settings (full menu, quick settings, quick panels, and the side
@@ -31,6 +31,17 @@ public sealed class SaduAppProfiles {
  long quietUntil=0;
  // However the TV answers, this many writes in half a minute are enough.
  public int WritesPerBurst=6;const long BurstMs=30000;long burstSince=0;int burst=0;
+ // Samsung's Home tells the picture service that it is on screen, and the service then refuses every change of picture
+ // mode. Closed at the wrong moment it never takes that back, and the choice stays grey in every app. A few tries per
+ // app are enough: whoever keeps raising the flag has a reason.
+ static readonly Regex HomeScreens=new(@"^(DclHome001|SaduIdle01)\.|^com\.samsung\.tv\.(csfs|homeupdateview|gamehome|ambient|home\.|coba\.)");
+ const int MaxReleases=3;const long ReleaseEveryMs=5000;int releases=0;long releaseAt=0;string releaseApp="";
+ void ReleaseHomeLock(string app,bool editor){
+  if(!editor){if(HomeScreens.IsMatch(app)){releaseApp="";releases=0;return;}if(app!=releaseApp){releaseApp=app;releases=0;releaseAt=0;}}
+  if(releases>=MaxReleases||Now()<releaseAt||!backend.ReleaseHomeLock())return;
+  // The service may put another mode back with it; that is not his edit.
+  releases++;releaseAt=Now()+ReleaseEveryMs;quietUntil=Now()+AdoptAfterMs;baseline=null;Invalidate();
+ }
  bool inEditor=false;
  string observedApp="", current="", currentApp="";
  int currentRaw=-1, tries=0, stable=0;
@@ -81,6 +92,7 @@ public sealed class SaduAppProfiles {
   if(app=="")return "unavailable";
   bool editor=Editors.Contains(app);
   try{
+   ReleaseHomeLock(app,editor);
    // The poll after an editor closes commits only when he is back in the same app (not Home or another app).
    if(editor||((inEditor||settling>0)&&app==currentApp)){Invalidate();CommitEdits(!editor&&!inEditor);}
    inEditor=editor;
@@ -130,6 +142,8 @@ public sealed class SaduAppProfiles {
   public void DispatchEvents()=>advanced?.Pump();
   // The TV reported a change of picture or HDR since the last question.
   public bool Reported()=>advanced!=null&&advanced.Reported();
+  [DllImport("libvconf.so.0")] static extern int vconf_get_int(string key,out int value);
+  public bool ReleaseHomeLock()=>vconf_get_int("memory/avoc/home_shown",out int shown)==0&&shown==1&&Advanced.Do("SetNewHome",0);
   const string Lib="libavoc.so";
   [DllImport(Lib)] static extern int avoc_get_picture_mode(int id,out int value,int defaults);
   [DllImport(Lib)] static extern int avoc_set_picture_mode(int id,int value,int defaults);

@@ -41,6 +41,7 @@ public sealed class SaduNativePicture {
  public void Invalidate()=>dirty=true;
  public bool Reported(){Pump();bool now=reported;reported=false;return now;}
  public void Pump(){for(int i=0;i<64&&g_main_context_iteration(IntPtr.Zero,false);i++){} }
+ public bool Do(string method,params object[] arguments)=>Call(method,arguments)!=null;
  int[] Call(string method,params object[] arguments){
   var children=new IntPtr[arguments.Length];
   for(int i=0;i<arguments.Length;i++){
