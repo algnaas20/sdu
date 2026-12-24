@@ -1,11 +1,72 @@
 /* The match sheet: the game on top, its sections on the reading side, one section beside them. Everything is still. */
 
-/* What the remote stands on is always the one bright thing. */
+/*
+ * Every piece is cut from the same glass as the sheet: its light is worked out once (references/wallpapers/
+ * light_pieces.mjs) and stretched between its corners. Rows at rest are only text; there is one bright drop, and it is
+ * what the remote stands on.
+ */
+.menu,
+.side,
+.pitch,
+.numbers > div,
+.strip > b,
+.foot kbd,
+.menu [aria-selected="true"],
+.choices [aria-selected="true"],
+.teamLink,
+.page [data-stop]:focus {
+  position: relative;
+  z-index: 0;
+}
+
+.menu::before,
+.side::before,
+.pitch::before,
+.numbers > div::before,
+.strip > b::before,
+.foot kbd::before,
+.menu [aria-selected="true"]::before,
+.choices [aria-selected="true"]::before,
+.teamLink::before,
+.page [data-stop]:focus::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  /* A little under half the height, so that the middle of the picture closes the piece without a seam. */
+  border: 27px solid transparent;
+  border-image: var(--glass-light-pill) 34 fill stretch;
+  pointer-events: none;
+}
+
+.menu::before,
+.side::before,
+.pitch::before {
+  border-width: 40px;
+  border-image: var(--glass-light-panel) 56 fill stretch;
+}
+
+/* The two big panes stay as they are while everything on them changes: painted once, in a layer of their own. */
+.menu::before,
+.side::before {
+  will-change: transform;
+}
+
+.numbers > div::before,
+.page .player:focus::before {
+  border-width: 24px;
+  border-image: var(--glass-light-panel) 56 fill stretch;
+}
+
 .menu [aria-selected="true"]:focus,
 .page [data-stop]:focus {
   outline: 0;
-  background: #ffe9c8;
-  box-shadow: 0 6px 20px #0006;
+  background: linear-gradient(180deg, #fffaf0, #ffecd0 45%, #ffd69c);
+  box-shadow: 0 6px 16px #00000059;
   color: #3a1c0c;
 }
 
@@ -16,7 +77,7 @@
 
 .strip {
   display: grid;
-  grid-template-columns: 1fr 250px 1fr;
+  grid-template-columns: 1fr 270px 1fr;
   align-items: center;
 
   > span {
@@ -26,8 +87,9 @@
 
     > :first-child {
       flex: none;
-      width: 72px;
-      height: 72px;
+      width: 84px;
+      height: 84px;
+      margin: 0 26px;
       object-fit: contain;
     }
   }
@@ -38,29 +100,35 @@
   }
 
   strong {
-    margin: 0 20px;
     overflow: hidden;
     font:
-      600 38px "Sadu Kufi",
+      600 40px "Sadu Kufi",
       sans-serif;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
 
   > b {
-    color: #fff3dd;
-    font-size: 58px;
+    height: 92px;
+    border-radius: 46px;
+    background: #2a12083d;
+    color: #fff8ec;
+    font-size: 56px;
     font-variant-numeric: tabular-nums;
-    line-height: 1.2;
+    line-height: 88px;
     text-align: center;
     white-space: nowrap;
   }
 
+  > b::before {
+    border-width: 43px;
+  }
+
   > small {
     grid-column: 1 / 4;
-    margin-top: 2px;
+    margin-top: 8px;
     overflow: hidden;
-    color: #ecd4b8;
+    color: #f1dcc0;
     font-size: 25px;
     text-align: center;
     text-overflow: ellipsis;
@@ -77,25 +145,32 @@
   grid-template-columns: 320px calc(100% - 346px);
   justify-content: space-between;
   height: 690px;
-  margin-top: 16px;
+  margin-top: 14px;
+}
+
+.menu {
+  box-sizing: border-box;
+  height: 690px;
+  padding: 17px 16px;
+  border-radius: 38px;
+  background: #2a120833;
 }
 
 .menu > div {
   display: flex;
   align-items: center;
-  height: 74px;
-  margin-bottom: 12px;
-  padding: 0 24px;
-  border-radius: 20px;
-  background: #1c0d0640;
-  color: #f1dcc0;
+  height: 72px;
+  margin-bottom: 10px;
+  padding: 0 26px;
+  border-radius: 36px;
+  color: #f6e4cb;
   font-size: 32px;
 
   > :first-child:not(:last-child) {
     display: block;
     flex: none;
-    width: 44px;
-    height: 44px;
+    width: 46px;
+    height: 46px;
     margin: 0;
     object-fit: contain;
   }
@@ -103,29 +178,50 @@
   strong {
     margin: 0 14px;
     overflow: hidden;
-    font-weight: 400;
+    font-weight: inherit;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+}
 
-  &[aria-selected="true"] {
-    background: #ffe6c842;
-    color: #fff8ea;
-    font-weight: 600;
-  }
+.menu > [aria-selected="true"]::before {
+  border-width: 34px;
+}
+
+/* The two teams stand apart from the pages. */
+.menu > [data-section="home"] {
+  position: relative;
+}
+
+.menu > [data-section="home"]::after {
+  content: "";
+  position: absolute;
+  top: -6px;
+  right: 8px;
+  left: 8px;
+  height: 1px;
+  background: linear-gradient(90deg, #ffe6c800, #ffe6c861 25%, #ffe6c861 75%, #ffe6c800);
+}
+
+.menu > [aria-selected="true"] {
+  background: #ffe6c82b;
+  color: #fffaf0;
+  font-weight: 600;
 }
 
 .side {
   min-width: 0;
+  height: 690px;
+  border-radius: 38px;
+  background: #2a120833;
 }
 
 .page {
   display: flex;
   flex-direction: column;
+  box-sizing: border-box;
   height: 690px;
-  padding: 14px;
-  border-radius: 26px;
-  background: #1c0d0640;
+  padding: 18px;
 
   &[hidden] {
     display: none;
@@ -136,7 +232,7 @@
   display: flex;
   flex: none;
   align-items: center;
-  min-height: 62px;
+  min-height: 57px;
   margin: 0 12px 10px;
 
   > img,
@@ -173,10 +269,14 @@
 .choices {
   display: flex;
   flex: none;
-  margin-bottom: 14px;
-  padding: 5px;
-  border-radius: 22px;
-  background: #1c0d0640;
+  height: 72px;
+  margin-bottom: 24px;
+  border-radius: 36px;
+  /* A groove the drop slides in. */
+  background: #1a0b0466;
+  box-shadow:
+    inset 0 2px 5px #0000004d,
+    inset 0 -1px 0 #ffe9cc33;
 
   > span {
     display: flex;
@@ -184,24 +284,28 @@
     align-items: center;
     justify-content: center;
     min-width: 0;
-    height: 58px;
-    border-radius: 18px;
-    color: #f1dcc0;
+    margin: 5px;
+    border-radius: 31px;
+    color: #f6e4cb;
     font-size: 29px;
     white-space: nowrap;
 
     > :first-child {
       flex: none;
-      width: 40px;
-      height: 40px;
+      width: 42px;
+      height: 42px;
       margin: 0 12px;
       object-fit: contain;
     }
   }
 
+  > span[aria-selected="true"]::before {
+    border-width: 29px;
+  }
+
   > span[aria-selected="true"] {
-    background: #ffe6c842;
-    color: #fff8ea;
+    background: #ffe6c82b;
+    color: #fffaf0;
     font-weight: 600;
   }
 }
@@ -215,19 +319,33 @@
 
 /* Every line of every list has the same height and the same large type. */
 .list > [data-stop] {
-  height: 63px;
-  padding: 0 20px;
-  border-radius: 18px;
+  box-sizing: border-box;
+  height: 57px;
+  margin-bottom: 5px;
+  padding: 0 24px;
+  border-radius: 29px;
+  position: relative;
   font-size: 30px;
+}
+
+/* A hair of light between two lines, fading out at both ends. */
+.list > [data-stop]:not(:focus)::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: -3px;
+  left: 0;
+  height: 1px;
+  background: linear-gradient(90deg, #ffe6c800, #ffe6c838 14%, #ffe6c838 86%, #ffe6c800);
 }
 
 .list > [data-lit="true"]:not(:focus),
 .list > .tie[data-own="true"]:not(:focus) {
-  background: #ffe6c824;
+  background: #ffe6c826;
 }
 
 .list > .tableRow {
-  height: 61.8px;
+  height: 56px;
 }
 
 .list [data-stop] > img,
@@ -258,6 +376,8 @@
   grid-template-columns: 48.5% 48.5%;
   justify-content: space-between;
   min-height: 0;
+  /* One line of light parts the two halves. */
+  background: linear-gradient(180deg, #ffe6c800, #ffe6c842 14%, #ffe6c842 86%, #ffe6c800) 50% 0 / 1px 100% no-repeat;
 }
 
 .panel {
@@ -359,7 +479,7 @@
   display: grid;
   grid-template-columns: 110px 1fr 110px;
   align-items: center;
-  margin-bottom: 17px;
+  margin-bottom: 15px;
   font-size: 28px;
   text-align: center;
 
@@ -369,31 +489,44 @@
   }
 
   b[data-more="true"] {
-    color: #fff3dd;
+    color: #fffaf0;
     font-weight: 700;
   }
 
+  /* A glass tube, filled from both ends. */
   i {
+    position: relative;
     grid-column: 1 / 4;
-    height: 8px;
+    height: 12px;
     margin-top: 8px;
     overflow: hidden;
-    border-radius: 8px;
-    background: #7fb0e0;
+    border-radius: 6px;
+    background: #a9c9e6;
+  }
+
+  i::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: 0;
+    height: 12px;
+    background: linear-gradient(180deg, #ffffffa6, #ffffff1a 45%, #0000 60%, #00000040);
   }
 
   u {
     display: block;
     height: 100%;
-    background: #ffcf8a;
+    background: #ffb95e;
+    box-shadow: 0 0 0 2px #2a1208a6;
   }
 }
 
 .formRow {
   display: flex;
   align-items: center;
-  height: 74px;
-  border-top: 1px solid #ffe6c826;
+  height: 76px;
+  background: linear-gradient(90deg, #ffe6c800, #ffe6c838 14%, #ffe6c838 86%, #ffe6c800) 0 0 / 100% 1px no-repeat;
   font-size: 30px;
 
   i {
@@ -403,18 +536,19 @@
     width: 44px;
     height: 44px;
     border-radius: 50%;
-    background: #b98a4a;
+    background: radial-gradient(circle at 34% 24%, #ffe2ad, #c99242 52%, #94631f);
     color: #fff;
     font-size: 24px;
     font-style: normal;
+    text-shadow: 0 1px 2px #0009;
   }
 
   i[data-result="W"] {
-    background: #3f8f5a;
+    background: radial-gradient(circle at 34% 24%, #b9f0c9, #3f9a60 52%, #246b3e);
   }
 
   i[data-result="L"] {
-    background: #b4483c;
+    background: radial-gradient(circle at 34% 24%, #ffc3b5, #c5503f 52%, #8a2d21);
   }
 
   span {
@@ -580,10 +714,10 @@
 }
 
 .open {
-  height: 63px;
-  color: #d9bf9f;
+  height: 62px;
+  color: #e0c8a8;
   font-size: 28px;
-  line-height: 63px;
+  line-height: 62px;
   text-align: center;
 }
 
@@ -604,9 +738,8 @@
   min-height: 0;
   padding: 6px 0;
   overflow: hidden;
-  border: 2px solid #ffffff73;
-  border-radius: 20px;
-  background: repeating-linear-gradient(#35664599 0 90px, #40725099 90px 180px);
+  border-radius: 34px;
+  background: repeating-linear-gradient(#2f6b4499 0 90px, #3b7a5099 90px 180px);
 
   > i {
     position: absolute;
@@ -615,7 +748,7 @@
     width: 220px;
     height: 220px;
     margin-left: -110px;
-    border: 2px solid #ffffff59;
+    border: 2px solid #ffffff4d;
     border-radius: 50%;
   }
 
@@ -626,13 +759,13 @@
     width: 520px;
     height: 104px;
     margin-left: -260px;
-    border: 2px solid #ffffff59;
+    border: 2px solid #ffffff4d;
   }
 
   > small {
     position: absolute;
-    top: 12px;
-    left: 18px;
+    top: 16px;
+    left: 28px;
     color: #fff3dd;
     font-size: 26px;
     font-weight: 600;
@@ -650,10 +783,10 @@
 
 .player {
   position: relative;
-  min-width: 150px;
+  min-width: 188px;
   max-width: 230px;
-  padding: 3px 12px 4px;
-  border-radius: 18px;
+  padding: 4px 14px 5px;
+  border-radius: 24px;
   text-align: center;
 
   > b {
@@ -663,7 +796,8 @@
     height: 48px;
     margin: 0 auto;
     border-radius: 50%;
-    background: radial-gradient(circle at 35% 25%, #ffd9b4, #c58a5f 60%, #a9683f);
+    background: radial-gradient(circle at 34% 22%, #fff3e2, #eab283 34%, #b87446 72%, #8a4f29);
+    box-shadow: 0 3px 6px #0000004d;
     color: #2a1207;
     font-size: 25px;
     line-height: 48px;
@@ -698,12 +832,17 @@
     line-height: 22px;
   }
 
+  &:focus > span {
+    text-shadow: none;
+  }
+
   > span {
     display: block;
     overflow: hidden;
     color: #fff;
     font-size: 25px;
     line-height: 1.25;
+    text-shadow: 0 1px 3px #0009;
     text-overflow: ellipsis;
     white-space: nowrap;
   }
@@ -713,8 +852,9 @@
   display: inline-block;
   min-width: 52px;
   padding: 0 7px;
-  border-radius: 10px;
-  background: #d99a2b;
+  border-radius: 15px;
+  background: linear-gradient(180deg, #ffdf9a, #e2a438 55%, #c98a22);
+  box-shadow: 0 2px 4px #0000004d;
   color: #1d1005;
   font-size: 23px;
   font-style: normal;
@@ -723,15 +863,15 @@
   text-align: center;
 
   &[data-level="high"] {
-    background: #7fd6a0;
+    background: linear-gradient(180deg, #cdf7dc, #79d49b 55%, #56b97c);
   }
 
   &[data-level="good"] {
-    background: #b9d977;
+    background: linear-gradient(180deg, #ecf8c4, #bddb79 55%, #9dc053);
   }
 
   &[data-level="low"] {
-    background: #e98a72;
+    background: linear-gradient(180deg, #ffd0c2, #ec8d75 55%, #d46d54);
   }
 }
 
@@ -790,10 +930,10 @@
 .teamLink {
   display: flex;
   align-items: center;
-  height: 58px;
-  padding: 0 14px;
-  border-radius: 18px;
-  background: #ffe6c833;
+  height: 60px;
+  padding: 0 18px;
+  border-radius: 30px;
+  background: #ffe6c82b;
   font-size: 28px;
 
   > :first-child {
@@ -812,8 +952,8 @@
 
   .rating {
     margin: 0 18px;
-    padding: 4px 18px 6px;
-    border-radius: 16px;
+    padding: 4px 24px 6px;
+    border-radius: 32px;
     font-size: 44px;
     line-height: 1.2;
   }
@@ -846,9 +986,9 @@
 
   > div {
     margin-bottom: 14px;
-    padding: 10px 8px 14px;
-    border-radius: 18px;
-    background: #ffe6c81f;
+    padding: 12px 8px 16px;
+    border-radius: 24px;
+    background: #2a12082e;
     text-align: center;
   }
 
@@ -870,8 +1010,8 @@
 .foot {
   display: flex;
   align-items: center;
-  margin-top: 18px;
-  color: #f1dcc0;
+  margin-top: 14px;
+  color: #f6e4cb;
   font-size: 26px;
 
   > span {
@@ -884,17 +1024,22 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    min-width: 54px;
-    height: 40px;
+    min-width: 60px;
+    height: 44px;
     margin: 0 12px;
-    padding: 0 10px;
-    border-radius: 12px;
-    background: #ffe6c833;
+    padding: 0 14px;
+    box-sizing: border-box;
+    border-radius: 22px;
+    background: #ffe6c824;
     color: #fff3dd;
     font:
       600 22px "Sadu Plex",
       sans-serif;
     direction: ltr;
+  }
+
+  kbd::before {
+    border-width: 20px;
   }
 
   svg {
