@@ -1,6 +1,7 @@
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
-import type { Match, Team } from "../dashboardData";
+import type { Team } from "../dashboardData";
 import { teamName } from "../names";
+import { TeamBadge } from "../TeamBadge";
 
 import styles from "./MatchCenter.module.css";
 import {
@@ -27,7 +28,10 @@ const STAT_NAMES = {
 const NOTES = { own: "sadu.own", penalty: "sadu.penaltyGoal", missed: "sadu.penaltyMissed" } as const;
 const FORM = { W: "sadu.formW", D: "sadu.formD", L: "sadu.formL" } as const;
 
-/** Before kick-off: how both teams have been doing. Afterwards: what happened, and the numbers. */
+/**
+ * Before kick-off: how both teams have been doing, only to be read. Afterwards: one list of what happened, and beside
+ * it the numbers, which the remote does not stop at.
+ */
 export const MatchSummary = ({
   report,
   home,
@@ -35,16 +39,12 @@ export const MatchSummary = ({
   table,
   started,
   ended,
-  onMatch,
   onPlayer,
-  onTeam,
 }: {
   away?: Team;
   ended: boolean;
   home?: Team;
-  onMatch(match: Match): void;
   onPlayer(moment: Moment): void;
-  onTeam(team: Team): void;
   report?: CenterReport;
   started: boolean;
   table?: readonly TableRow[];
@@ -58,13 +58,13 @@ export const MatchSummary = ({
           const form = formOf(report, team?.team.id, team?.team.displayName);
           return (
             <section class={styles.panel} key={team?.team.id}>
-              <Stop class={styles.panelHead} onPress={() => team && onTeam(team)}>
+              <h3>
                 {team && teamName(team.team.displayName, team.team.id)}
                 {row && <small>{t("sadu.rankPoints", { rank: row.rank, points: row.points })}</small>}
-              </Stop>
-              <p class={styles.formTitle}>{t("sadu.form")}</p>
+              </h3>
+              <p>{t("sadu.form")}</p>
               {form.map((game) => (
-                <Stop class={styles.formRow} key={game.id} onPress={() => onMatch(game.match)}>
+                <div class={styles.formRow} key={game.id}>
                   <i data-result={game.result}>{t(FORM[game.result])}</i>
                   <span>{teamName(game.opponent, game.opponentId)}</span>
                   {game.penalties && (
@@ -73,7 +73,7 @@ export const MatchSummary = ({
                     </small>
                   )}
                   <b dir="ltr">{game.score}</b>
-                </Stop>
+                </div>
               ))}
               {!form.length && <p class={styles.note}>{report ? "—" : t("sadu.centerLoading")}</p>}
             </section>
@@ -90,20 +90,14 @@ export const MatchSummary = ({
   }
   return (
     <div class={styles.columns}>
-      <section class={styles.panel} data-scroll>
+      <section class={styles.list} data-scroll>
         {moments.map((moment) => (
-          <Stop
-            class={styles.moment}
-            key={moment.id}
-            data-side={moment.teamId === away?.team.id ? "away" : "home"}
-            onPress={() => onPlayer(moment)}
-          >
-            <span>
-              <i data-kind={moment.kind} />
-              {moment.player}
-              {moment.kind in NOTES && <small>{t(NOTES[moment.kind as keyof typeof NOTES])}</small>}
-            </span>
+          <Stop class={styles.moment} key={moment.id} onPress={() => onPlayer(moment)}>
             <b dir="ltr">{moment.minute}</b>
+            <TeamBadge team={(moment.teamId === away?.team.id ? away : home) ?? { team: { displayName: "" } }} />
+            <span dir="ltr">{moment.player}</span>
+            {moment.kind in NOTES && <small>{t(NOTES[moment.kind as keyof typeof NOTES])}</small>}
+            <i data-kind={moment.kind} />
           </Stop>
         ))}
         {!moments.length && <p class={styles.note}>{t(report ? "sadu.noMoments" : "sadu.centerLoading")}</p>}

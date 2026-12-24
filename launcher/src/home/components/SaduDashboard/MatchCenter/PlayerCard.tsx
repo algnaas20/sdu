@@ -3,11 +3,12 @@ import { teamName } from "../names";
 import { byLanguage } from "../saduLanguage";
 import { TeamBadge } from "../TeamBadge";
 
+import { Mark } from "./Mark";
 import styles from "./MatchCenter.module.css";
 import type { PitchPlayer, Season } from "./matchReport";
 import type { TeamRef } from "./opened";
 import { Stop } from "./Stop";
-import { usePlayer } from "./useMatchCenter";
+import { type RatedGame, usePlayer, useRatings } from "./useMatchCenter";
 
 const POSITIONS: readonly (readonly [RegExp, string, string])[] = [
   [/^G/, "حارس مرمى", "Goalkeeper"],
@@ -48,6 +49,7 @@ export const PlayerCard = ({
   season,
   team,
   league,
+  rated,
   onTeam,
 }: {
   id?: string;
@@ -55,11 +57,13 @@ export const PlayerCard = ({
   name: string;
   onTeam(team: TeamRef): void;
   player?: PitchPlayer;
+  rated?: RatedGame;
   season?: Season;
   team?: TeamRef;
 }) => {
   const { t } = useTranslation();
   const facts = usePlayer(league, id);
+  const rating = useRatings(rated, team?.id, player ? [player] : [])?.[id ?? ""];
   const line = [
     positionName(player?.position ?? ""),
     facts?.citizenship ? teamName(facts.citizenship) : "",
@@ -76,8 +80,8 @@ export const PlayerCard = ({
     ["sadu.assists", season?.assists],
   ] as const;
   return (
-    <div class={styles.cardPage}>
-      <div class={styles.cardHead}>
+    <div class={styles.playerPage}>
+      <div class={styles.pageHead}>
         {player?.number && <b>{player.number}</b>}
         <strong dir="ltr">{player?.fullName || name}</strong>
         <span>{line.join(" · ")}</span>
@@ -88,6 +92,11 @@ export const PlayerCard = ({
           </Stop>
         )}
       </div>
+      {rating !== undefined && (
+        <p class={styles.mark}>
+          {t("sadu.rating")} <Mark value={rating} /> <small>{t("sadu.ratingNote")}</small>
+        </p>
+      )}
       {season && (
         <div class={styles.numbers}>
           <h3>{t("sadu.thisSeason")}</h3>
@@ -116,7 +125,7 @@ export const PlayerCard = ({
           ))}
         </div>
       )}
-      {!season && !game.length && <p class={styles.note}>{t("sadu.noPlayerNumbers")}</p>}
+      {!season && !game.length && rating === undefined && <p class={styles.note}>{t("sadu.noPlayerNumbers")}</p>}
     </div>
   );
 };

@@ -11,6 +11,7 @@ import {
   type CupRound,
   type CupTie,
   knockoutStart,
+  type PitchPlayer,
   roundsOf,
   type Scorer,
   scorersOf,
@@ -20,6 +21,7 @@ import {
   tablesOf,
   tiesOf,
 } from "./matchReport";
+import { type PlayerNumbers, ratingFrom } from "./rating";
 
 const TABLE_URL = "https://site.api.espn.com/apis/v2/sports/soccer/";
 const LIVE_MS = 20 * 1000;
@@ -135,7 +137,7 @@ export const useScorers = (league: string | undefined, wanted: boolean) =>
     return { goals: scorersOf(statistics, "goalsLeaders"), assists: scorersOf(statistics, "assistsLeaders") };
   });
 
-const RESULTS = 5;
+const RESULTS = 10;
 const FRESH_RESULT_MS = 200 * 24 * 3600 * 1000;
 /** The team's last results, oldest first, to look back from its next game. */
 export const useResults = (teamId: number | undefined) =>
@@ -154,7 +156,7 @@ export const useResults = (teamId: number | undefined) =>
     return games.length ? games : recent(await read("?season=" + new Date().getFullYear()));
   });
 
-const COMING = 5;
+const COMING = 10;
 /** The next games of any team, nearest first. */
 export const useComing = (teamId: number | undefined) =>
   useKept<Match[]>(teamId ? "coming " + teamId : undefined, async () =>
@@ -172,6 +174,68 @@ export interface PlayerFacts {
   /** Inches. */
   readonly height?: number;
 }
+interface PlayerSheet {
+  readonly splits?: {
+    readonly categories?: readonly {
+      readonly stats?: readonly { readonly name: string; readonly value?: number }[];
+    }[];
+  };
+}
+/** One game as the marks need it. */
+export interface RatedGame {
+  readonly id: string;
+  readonly league: string;
+}
+/** A player's sheet is 25 KB of text; only his mark is kept. */
+const ratingOf = (game: RatedGame, teamId: string, player: PitchPlayer) =>
+  keep(["rating", game.id, player.id].join(" "), async () => {
+    const event = PLAYER_URL + game.league + "/events/" + game.id + "/competitions/" + game.id;
+    const sheet = await loadJson<PlayerSheet>(
+      event + "/competitors/" + teamId + "/roster/" + player.id + "/statistics/0",
+    );
+    const numbers: Record<string, number | undefined> = {};
+    sheet.splits?.categories?.forEach((group) =>
+      group.stats?.forEach(({ name, value }) => {
+        numbers[name] = value;
+      }),
+    );
+    return ratingFrom(player.position, numbers satisfies PlayerNumbers);
+  });
+
+const AT_ONCE = 4;
+/** The marks of these players by their ids, all at once when the last has come; one that fails is left out. */
+export const useRatings = (
+  game: RatedGame | undefined,
+  teamId: string | undefined,
+  players: readonly PitchPlayer[],
+): Readonly<Record<string, number>> | undefined => {
+  const [answer, setAnswer] = useState<{ key: string; marks: Record<string, number> }>();
+  const known = players.filter((player) => player.id && /^\d+$/.test(player.id));
+  const key = game && teamId && known.length ? [game.id, teamId, ...known.map((player) => player.id)].join(" ") : "";
+  useEffect(() => {
+    if (!key || !game || !teamId) {
+      return;
+    }
+    let active = true;
+    const marks: Record<string, number> = {};
+    const queue = [...known];
+    const work = async () => {
+      for (let player = queue.shift(); active && player; player = queue.shift()) {
+        const mark = await ratingOf(game, teamId, player).catch(() => undefined);
+        if (mark !== undefined && player.id) {
+          marks[player.id] = mark;
+        }
+      }
+    };
+    void Promise.all(Array.from({ length: AT_ONCE }, work)).then(() => active && setAnswer({ key, marks }));
+    return () => {
+      active = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names the game, the team and the players
+  }, [key]);
+  return answer?.key === key ? answer.marks : undefined;
+};
+
 export const usePlayer = (league: string | undefined, id: string | undefined) =>
   useKept<PlayerFacts>(league && id && /^\d+$/.test(id) ? "player " + league + " " + id : undefined, async () => {
     const { age, citizenship, height } = await loadJson<PlayerFacts>(PLAYER_URL + league + "/athletes/" + id);

@@ -57,10 +57,3 @@ test("the pitch is five rows: left runs along one, down along a line of players"
   expect(nextBox(all[9], all, "ArrowLeft")).toBeUndefined();
   expect(nextBox(dahal, all, "ArrowRight")).toBeUndefined();
 });
-
-test("a short list beside a long table is entered where it is closest, but only when it is another list", () => {
-  const rows = Array.from({ length: 18 }, (_, row) => box(600, row * 30, 900, 30));
-  const games = [box(100, 0, 400, 76), box(100, 85, 400, 76)];
-  expect(nextBox(rows[15], games, "ArrowLeft", () => true)).toBe(1);
-  expect(nextBox(rows[15], games, "ArrowLeft")).toBeUndefined();
-});

@@ -1,6 +1,6 @@
-import { CalendarDays, MapPin, Trophy } from "lucide-preact";
-import type { Ref } from "preact";
-import { useImperativeHandle, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Undo2 } from "lucide-preact";
+import type { ComponentChildren, Ref } from "preact";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import type { SaduTeam } from "../../../../contracts/preferences";
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
@@ -23,208 +23,232 @@ import { CupRounds } from "./CupRounds";
 import { LeagueTable } from "./LeagueTable";
 import { Lineups } from "./Lineups";
 import styles from "./MatchCenter.module.css";
-import { ANY_LEAGUE, cupRoad, lineupOf, playerOf, tableFor } from "./matchReport";
+import { ANY_LEAGUE, lineupOf, playerOf, tableFor } from "./matchReport";
 import { MatchSummary } from "./MatchSummary";
 import type { Opened, TeamRef } from "./opened";
 import { PlayerCard } from "./PlayerCard";
 import { Scorers } from "./Scorers";
-import { Stop } from "./Stop";
-import { type Arrow, focusStop, inListBeside, nextBox, OPPOSITE, stopsIn } from "./stops";
-import { TeamCard } from "./TeamCard";
+import { type Arrow, entryOf, focusStop, nextStop, stopsIn } from "./stops";
+import { TeamGames } from "./TeamGames";
+import { TieRow } from "./TieRow";
+import { type Choices as ChoiceMemory } from "./useChoice";
 import { leagueOf, useCup, useLeague, useReport, useResults, useScorers } from "./useMatchCenter";
 
-const TAB_NAMES = {
+const SECTION_NAMES = {
   summary: "sadu.tabSummary",
   lineup: "sadu.tabLineup",
   table: "sadu.tabTable",
+  round: "sadu.tabRound",
   cup: "sadu.tabCup",
   scorers: "sadu.tabScorers",
 } as const;
-type Tab = keyof typeof TAB_NAMES;
+/** The last two are the teams of the game, with the games of each. */
+type Section = "away" | "home" | keyof typeof SECTION_NAMES;
 
-/** A game opened from a list on the sheet, and where to go back to. */
+/** A game opened from a list, and where to go back to. */
 interface Visit {
+  /** The place on the page of what was pressed. */
+  readonly at: number;
   readonly match: Match;
   readonly opened?: Opened;
-  readonly tab: Tab;
+  readonly section: Section;
 }
 
+/** Walking down the sections must not load every one of them on the way. */
+const SETTLE_MS = 300;
+
 /**
- * The match sheet, a small app of its own: the game on top, its pages below. The arrows move over everything on it and
- * OK opens what they stand on: a player, a team, another game. Back returns one step, and from the first one closes.
+ * The match sheet: the game on top, its sections in a list on the reading side, and one section beside it. Up and down
+ * choose a section and show it at once, a step sideways or OK goes into it, Back comes out again step by step.
  */
 export const MatchCenter = ({
   team,
   upcoming,
   first,
   keys,
-  onClose,
 }: {
   /** The game the card showed when it was opened. */
   first?: string;
   /** Takes a key of the remote; false when the sheet has nothing left to go back from. */
   keys: Ref<(key: string) => boolean>;
-  onClose(): void;
   team: SaduTeam;
   upcoming: readonly Match[];
 }) => {
   const { t } = useTranslation();
-  const [chosenId, setChosenId] = useState(first);
-  const [wantedTab, setTab] = useState<Tab>("summary");
+  const [wantedSection, setSection] = useState<Section>("summary");
+  const [settled, setSettled] = useState<Section>("summary");
   const [opened, setOpened] = useState<Opened>();
   const [visits, setVisits] = useState<readonly Visit[]>([]);
-  const [cupPage, setCupPage] = useState<number>();
-  const head = useRef<HTMLDivElement>(null);
-  const details = useRef<HTMLDivElement>(null);
+  /** What the remote stands on: the sections, the choice above a page, or what the page lists. */
+  const [zone, setZone] = useState<"choice" | "list" | "menu">("menu");
+  const menu = useRef<HTMLDivElement>(null);
   /** What was pressed to open the details: the remote stands on it again when they close. */
   const pressed = useRef<HTMLElement | null>(null);
-  /** The last step taken, for the way back. */
-  const trail = useRef<{ back: Arrow; from: HTMLElement; to: HTMLElement }>();
-  const results = useResults(team.id)?.value ?? [];
-  const games = [...results.filter((past) => !upcoming.some((game) => game.id === past.id)), ...upcoming];
-  const found = games.findIndex((game) => game.id === chosenId);
-  const chosen = found >= 0 ? found : Math.max(0, games.length - upcoming.length);
+  /** Details were open until now. */
+  const hadDetails = useRef(false);
+  const choices = useRef<ChoiceMemory>(new Map());
+  /** The place to stand on as soon as the list it is in has come; any key gives it up. */
+  const awaited = useRef<number>();
+  const results = useResults(upcoming.length ? undefined : team.id)?.value ?? [];
   const visit = visits.length ? visits[visits.length - 1] : undefined;
-  const match = visit?.match ?? games[chosen];
+  const match =
+    visit?.match ?? upcoming.find((game) => game.id === first) ?? upcoming[0] ?? results[results.length - 1];
   const report = useReport(match);
   const league = leagueOf(match) === ANY_LEAGUE ? report?.header?.league?.slug : leagueOf(match);
-  const about = useLeague(league);
+  const about = useLeague(league)?.value;
   const game = report?.header?.competitions?.[0];
   const teams = match ? matchTeams(game?.competitors?.length ? { ...match, competitions: [game] } : match) : [];
   const [home, away] = teams as (Team | undefined)[];
-  const table = tableFor(about?.value?.tables ?? [], [home?.team.id, away?.team.id]);
-  const tabs: Tab[] = [
+  const table = tableFor(about?.tables ?? [], [home?.team.id, away?.team.id]);
+  const sections: Section[] = [
     "summary",
     "lineup",
     ...(table ? (["table"] as const) : []),
-    ...(about?.value?.knockout ? (["cup"] as const) : []),
+    ...(table && about?.round.length ? (["round"] as const) : []),
+    ...(about?.knockout ? (["cup"] as const) : []),
     // Friendlies have neither a table nor rounds, and no scorers worth a page.
-    ...(table || about?.value?.knockout ? (["scorers"] as const) : []),
+    ...(table || about?.knockout ? (["scorers"] as const) : []),
+    ...(home ? (["home"] as const) : []),
+    ...(away ? (["away"] as const) : []),
   ];
-  const tab = tabs.includes(wantedTab) ? wantedTab : "summary";
-  const cup = useCup(league, tab === "cup");
-  const scorers = useScorers(league, tab === "scorers");
-  const { earlier, road } = cupRoad(cup?.value ?? []);
-  const pages = earlier.length + (road.length ? 1 : 0);
-  const page = Math.min(cupPage ?? pages - 1, pages - 1);
+  const section = sections.includes(wantedSection) ? wantedSection : "summary";
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(section), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, [section]);
+  const cup = useCup(league, settled === "cup");
+  const scorers = useScorers(league, settled === "scorers");
 
-  const selectedTab = () =>
-    head.current?.parentElement?.querySelector<HTMLElement>("[data-match-tab][aria-selected=true]");
+  const menuItem = () => menu.current?.querySelector<HTMLElement>("[aria-selected=true]");
+  const page = () => menu.current?.parentElement?.querySelector<HTMLElement>("[data-match-page]:not([hidden])");
+  const settle = () => {
+    const open = page();
+    const stop = awaited.current !== undefined && open ? stopsIn(open)[awaited.current] : undefined;
+    if (stop) {
+      awaited.current = undefined;
+      focusStop(stop);
+    }
+  };
+  // Another game starts at its sections; what waits for its list is stood on after that.
+  useLayoutEffect(() => menuItem()?.focus({ preventScroll: true }), [visits.length]);
+  useLayoutEffect(settle);
+
   const open = (next: Opened) => {
     if (!opened) {
       pressed.current = document.activeElement as HTMLElement | null;
     }
+    awaited.current = 0;
     setOpened(next);
   };
   const openMatch = (next: Match) => {
-    if (next.id === match?.id) {
-      setOpened(undefined);
-      setTab("summary");
-      return;
+    if (next.id !== match?.id) {
+      const from = page();
+      const at = from ? stopsIn(from).indexOf(document.activeElement as HTMLElement) : -1;
+      setVisits([...visits, { match: next, section, opened, at }]);
     }
-    setVisits([...visits, { match: next, tab, opened }]);
+    awaited.current = undefined;
     setOpened(undefined);
-    setTab("summary");
-    setCupPage(undefined);
+    setSection("summary");
+    menuItem()?.focus({ preventScroll: true });
   };
-  const turnTo = (index: number) => {
-    setChosenId(games[index].id);
+  const choose = (next: Section) => {
+    awaited.current = undefined;
     setOpened(undefined);
-    setCupPage(undefined);
+    setSection(next);
+    menu.current?.querySelector<HTMLElement>(`[data-section="${next}"]`)?.focus({ preventScroll: true });
   };
   /** One step back; false when there is none. */
   const back = () => {
     if (opened) {
+      awaited.current = undefined;
       setOpened(undefined);
+      return true;
+    }
+    if (zone !== "menu") {
+      menuItem()?.focus({ preventScroll: true });
       return true;
     }
     if (visit) {
       setVisits(visits.slice(0, -1));
-      setTab(visit.tab);
+      setSection(visit.section);
       setOpened(visit.opened);
+      awaited.current = visit.at < 0 ? undefined : visit.at;
       return true;
     }
     return false;
   };
-
-  /** Details just opened and their list is still on its way: the remote steps onto it unless he moves first. */
-  const awaited = useRef(false);
-  const enterDetails = () => {
-    const inside = details.current && stopsIn(details.current)[0];
-    if (awaited.current && inside) {
-      awaited.current = false;
-      focusStop(inside);
-    }
-  };
-  // The remote stands on the tabs when the sheet opens or shows a game from a list, on the first stop of details that
-  // open, and where it was when they close. Turning to the match before or after leaves it on that button.
+  // Details closed: back onto what opened them.
   useLayoutEffect(() => {
-    awaited.current = Boolean(opened);
-    enterDetails();
-    if (opened && !awaited.current) {
-      return;
-    }
-    const before =
-      !opened && pressed.current?.isConnected && pressed.current.offsetParent ? pressed.current : undefined;
-    const next = before ?? selectedTab();
-    if (next) {
-      focusStop(next);
-    }
-    if (!opened) {
+    const closed = hadDetails.current && !opened;
+    hadDetails.current = Boolean(opened);
+    if (closed) {
+      const from = pressed.current;
       pressed.current = null;
+      if (from?.isConnected && from.offsetParent) {
+        focusStop(from);
+      } else {
+        menuItem()?.focus({ preventScroll: true });
+      }
     }
-  }, [opened, visits.length]);
+  }, [opened]);
 
+  const refOf = (entry: Team): TeamRef => ({
+    id: entry.team.id,
+    name: entry.team.displayName,
+    logo: entry.team.logo,
+  });
+  const sideRef = (which: "away" | "home") => {
+    const entry = which === "home" ? home : away;
+    return entry && refOf(entry);
+  };
+  const rtl = saduLanguage() === "ar";
+  const into: Arrow = rtl ? "ArrowLeft" : "ArrowRight";
+  const outOf: Arrow = rtl ? "ArrowRight" : "ArrowLeft";
   useImperativeHandle(keys, () => (key: string) => {
-    const root = head.current?.parentElement;
     if (key === "Escape") {
       return back();
     }
-    if (!root) {
-      return true;
-    }
-    awaited.current = false;
+    awaited.current = undefined;
+    const shown = page();
     const active = document.activeElement as HTMLElement | null;
-    // A tab that is not open any more (its page is still loading after a step back) is not a place to stand on.
-    const lost = !active || !root.contains(active) || !active.hasAttribute("data-stop") || active.dataset.matchTab;
-    const from = lost ? selectedTab() : active;
-    if (key === "Enter") {
-      from?.click();
-      return true;
-    }
-    if (!from || !/^Arrow(Up|Down|Left|Right)$/.test(key)) {
-      return true;
-    }
-    if (from.dataset.matchTab && (key === "ArrowLeft" || key === "ArrowRight")) {
-      const forward = saduLanguage() === "ar" ? "ArrowLeft" : "ArrowRight";
-      const next = tabs[tabs.indexOf(tab) + (key === forward ? 1 : -1)] as Tab | undefined;
-      if (next) {
-        setOpened(undefined);
-        pressed.current = null;
-        setTab(next);
-        const button = root.querySelector<HTMLElement>(`[data-match-tab="${next}"]`);
-        if (button) {
-          focusStop(button);
+    const from = active && shown?.contains(active) && active.dataset.stop !== undefined ? active : undefined;
+    const arrow = /^Arrow(Up|Down|Left|Right)$/.test(key) ? (key as Arrow) : undefined;
+    if (from && shown) {
+      if (key === "Enter" && !from.dataset.choice) {
+        from.click();
+        return true;
+      }
+      const named =
+        section === "lineup" && !opened ? sideRef(from.dataset.choice === "away" ? "away" : "home") : undefined;
+      if (key === "Enter" && named) {
+        // OK on the name of a team above the pitch: its games.
+        open({ kind: "team", team: named });
+        return true;
+      }
+      // OK on any other choice goes into what it shows, as down does.
+      const next = arrow ?? (key === "Enter" ? "ArrowDown" : undefined);
+      const to = next && nextStop(shown, from, next);
+      if (to) {
+        focusStop(to);
+        if (to.dataset.choice) {
+          to.click();
         }
+      } else if (next === outOf && !opened) {
+        menuItem()?.focus({ preventScroll: true });
       }
       return true;
     }
-    const stops = stopsIn(root).filter((stop) => stop !== from);
-    const next = nextBox(
-      from.getBoundingClientRect(),
-      stops.map((stop) => stop.getBoundingClientRect()),
-      key as Arrow,
-      (index) => inListBeside(from, stops[index], key as Arrow),
-    );
-    // Turning round leads back to where he came from, also where the two lists do not line up.
-    const last = trail.current;
-    const before = last?.to === from && last.back === key && stopsIn(root).includes(last.from) ? last.from : undefined;
-    const found = next === undefined ? undefined : stops[next];
-    // The row of tabs is entered at the page that is open, not at the tab that happens to be nearest.
-    const to = before ?? (found?.dataset.matchTab ? (selectedTab() ?? found) : found);
-    if (to) {
-      trail.current = { from, to, back: OPPOSITE[key as Arrow] };
-      focusStop(to);
+    if (opened) {
+      return true;
+    }
+    if (arrow === "ArrowUp" || arrow === "ArrowDown") {
+      const next = sections[sections.indexOf(section) + (arrow === "ArrowDown" ? 1 : -1)] as Section | undefined;
+      choose(next ?? section);
+    } else if ((key === "Enter" || arrow === into) && shown) {
+      const entry = entryOf(shown);
+      if (entry) {
+        focusStop(entry);
+      }
     }
     return true;
   });
@@ -235,194 +259,230 @@ export const MatchCenter = ({
   const status = game?.status ?? matchState(match);
   const live = status?.type?.state === "in";
   const ended = status?.type?.state === "post";
+  const started = live || ended;
   const venue = venueName(report?.gameInfo?.venue?.fullName ?? match.competitions[0]?.venue?.fullName ?? "");
   const clock =
     status?.type?.name === "STATUS_HALFTIME"
       ? t("sadu.halfTime")
       : t("sadu.matchMinute", { minute: status?.displayClock ?? "" });
-  const refOf = (entry: Team): TeamRef => ({
-    id: entry.team.id,
-    name: entry.team.displayName,
-    logo: entry.team.logo,
-  });
-  const openTeam = (next: TeamRef) => open({ kind: "team", team: next });
-  const sideRef = (which: "away" | "home") => {
-    const entry = which === "home" ? home : away;
-    return entry && refOf(entry);
-  };
-  const side = (entry: Team | undefined) =>
-    entry && (
-      <Stop class={styles.side} onPress={() => openTeam(refOf(entry))}>
-        <TeamBadge team={entry} />
-        <strong>{teamName(entry.team.displayName, entry.team.id)}</strong>
-      </Stop>
-    );
   const ids = [home?.team.id, away?.team.id] as const;
   const shootout = home?.shootoutScore !== undefined && away?.shootoutScore !== undefined;
+  const rated = started && league ? { id: match.id, league } : undefined;
+  const facts = [
+    (live && clock) || (ended ? t("sadu.elapsed") : ""),
+    matchLeague(report?.header?.league && !match.league?.name ? { ...match, league: report.header.league } : match),
+    formatDate(match.date),
+    venue,
+  ].filter(Boolean);
+  const badge = (entry: Team | undefined) =>
+    entry && (
+      <>
+        <TeamBadge team={entry} />
+        <strong>{teamName(entry.team.displayName, entry.team.id)}</strong>
+      </>
+    );
+  const hint = (icons: ComponentChildren, text: string) => (
+    <span>
+      <kbd>{icons}</kbd>
+      {text}
+    </span>
+  );
+  const upDown = (
+    <>
+      <Icon icon={ArrowUp} />
+      <Icon icon={ArrowDown} />
+    </>
+  );
+  const sideways = (
+    <>
+      <Icon icon={ArrowLeft} />
+      <Icon icon={ArrowRight} />
+    </>
+  );
+  const side = section === "home" || section === "away" ? section : undefined;
+  const sideTeam = side && sideRef(side);
   return (
     <>
-      <div ref={head} class={styles.head}>
-        {side(home)}
-        <div class={styles.score} data-live={live ? "true" : undefined}>
-          {live || ended ? (
-            <b>
+      <div class={styles.strip} data-live={live ? "true" : undefined}>
+        <span data-side="home">{badge(home)}</span>
+        <b>
+          {started ? (
+            <>
               <bdi>{home && displayScore(home)}</bdi>
               {" – "}
               <bdi>{away && displayScore(away)}</bdi>
-            </b>
+            </>
           ) : (
-            <b>{formatTime(match.date)}</b>
+            formatTime(match.date)
           )}
+        </b>
+        <span data-side="away">{badge(away)}</span>
+        <small>
           {shootout && (
-            <small>
+            <>
               {t("sadu.shootout")} <bdi>{home.shootoutScore}</bdi>
               {" – "}
               <bdi>{away.shootoutScore}</bdi>
               {" · "}
-            </small>
+            </>
           )}
-          <small>{(live && clock) || (ended ? t("sadu.elapsed") : formatDate(match.date))}</small>
+          {facts.join(" · ")}
+        </small>
+      </div>
+      <div class={styles.main}>
+        <div ref={menu} class={styles.menu} role="tablist">
+          {sections.map((name) => (
+            <div
+              key={name}
+              role="tab"
+              tabIndex={-1}
+              aria-selected={name === section}
+              data-section={name}
+              onClick={() => choose(name)}
+              onFocus={() => setZone("menu")}
+            >
+              {name === "home" || name === "away" ? badge(name === "home" ? home : away) : t(SECTION_NAMES[name])}
+            </div>
+          ))}
         </div>
-        {side(away)}
-        <Stop class={styles.back} onPress={() => back() || onClose()}>
-          {t("sadu.back")}
-        </Stop>
-      </div>
-      <div class={styles.facts}>
-        {!visit && chosen > 0 && (
-          <Stop class={styles.turn} data-side="before" onPress={() => turnTo(chosen - 1)}>
-            {t("sadu.matchBefore")}
-          </Stop>
-        )}
-        <span>
-          <Icon icon={Trophy} />
-          {matchLeague(
-            report?.header?.league && !match.league?.name ? { ...match, league: report.header.league } : match,
+        <div
+          class={styles.side}
+          onFocusCapture={(event) => setZone((event.target as HTMLElement).dataset.choice ? "choice" : "list")}
+        >
+          {opened && (
+            <div class={styles.page} data-match-page="opened" data-match-details={opened.kind} key={visits.length}>
+              {opened.kind === "team" ? (
+                <TeamGames
+                  choices={choices.current}
+                  key={opened.team.id}
+                  team={opened.team}
+                  row={table?.find((row) => row.id === opened.team.id)}
+                  onOpen={openMatch}
+                  onReady={settle}
+                />
+              ) : (
+                <PlayerCard
+                  {...opened}
+                  league={league}
+                  rated={rated}
+                  player={playerOf(report, opened.id)}
+                  onTeam={(next) => setOpened({ kind: "team", team: next })}
+                />
+              )}
+            </div>
           )}
-        </span>
-        {(live || ended) && (
-          <span>
-            <Icon icon={CalendarDays} />
-            {formatDate(match.date)}
-          </span>
-        )}
-        {venue && (
-          <span>
-            <Icon icon={MapPin} />
-            {venue}
-          </span>
-        )}
-        {!visit && chosen < games.length - 1 && (
-          <Stop class={styles.turn} data-side="after" onPress={() => turnTo(chosen + 1)}>
-            {t("sadu.matchAfter")}
-          </Stop>
-        )}
-      </div>
-      <div class={styles.tabs} role="tablist">
-        {tabs.map((name) => (
-          <span
-            key={name}
-            role="tab"
-            tabIndex={-1}
-            aria-selected={name === tab}
-            data-match-tab={name}
-            data-stop
-            onClick={() => {
-              setOpened(undefined);
-              setTab(name);
-            }}
-          >
-            {t(TAB_NAMES[name])}
-          </span>
-        ))}
-      </div>
-      {opened && (
-        <div ref={details} class={styles.page} data-match-details={opened.kind} key={visits.length}>
-          {opened.kind === "team" ? (
-            <TeamCard
-              key={opened.team.id}
-              team={opened.team}
-              row={table?.find((row) => row.id === opened.team.id)}
-              onOpen={openMatch}
-              onReady={enterDetails}
-            />
-          ) : (
-            <PlayerCard
-              {...opened}
-              league={league}
-              player={playerOf(report, opened.id)}
-              onTeam={(next) => setOpened({ kind: "team", team: next })}
-            />
-          )}
+          {/* Under open details the page stays as it was, scrolled where it was. */}
+          <div class={styles.page} data-match-page={section} hidden={Boolean(opened)} key={match.id + section}>
+            {section === "summary" && (
+              <MatchSummary
+                report={report}
+                home={home}
+                away={away}
+                table={table}
+                started={started}
+                ended={ended}
+                onPlayer={(moment) =>
+                  open({
+                    kind: "player",
+                    id: moment.playerId,
+                    name: moment.player,
+                    team: sideRef(moment.teamId === away?.team.id ? "away" : "home"),
+                  })
+                }
+              />
+            )}
+            {section === "lineup" && (
+              <Lineups
+                choices={choices.current}
+                first={away?.team.id === String(team.id) ? "away" : "home"}
+                lineups={{ home: lineupOf(report, ids[0]), away: lineupOf(report, ids[1]) }}
+                teams={{ home, away }}
+                game={settled === "lineup" ? rated : undefined}
+                loading={!report}
+                onPlayer={(player, which) =>
+                  open({ kind: "player", id: player.id, name: player.fullName, team: sideRef(which) })
+                }
+              />
+            )}
+            {section === "table" && table && (
+              <LeagueTable
+                rows={table}
+                ownId={String(team.id)}
+                teamIds={ids}
+                onTeam={(row) => open({ kind: "team", team: { id: row.id, name: row.name } })}
+              />
+            )}
+            {section === "round" && (
+              <div class={styles.list} data-scroll>
+                {about?.round.map((tie) => (
+                  <TieRow key={tie.id} tie={tie} teamIds={ids} onOpen={openMatch} />
+                ))}
+              </div>
+            )}
+            {section === "cup" && (
+              <CupRounds
+                choices={choices.current}
+                rounds={cup?.value ?? []}
+                teamIds={[String(team.id)]}
+                state={(cup?.failed && "failed") || (cup?.value ? "ready" : "loading")}
+                onMatch={openMatch}
+              />
+            )}
+            {section === "scorers" && (
+              <Scorers
+                choices={choices.current}
+                answer={scorers?.value}
+                failed={scorers?.failed}
+                teamIds={ids}
+                onPlayer={({ id, name, season, team: club, teamId }) =>
+                  open({ kind: "player", id, name, season, team: club ? { id: teamId, name: club } : undefined })
+                }
+              />
+            )}
+            {side && sideTeam && (
+              <TeamGames
+                choices={choices.current}
+                team={sideTeam}
+                row={table?.find((row) => row.id === sideTeam.id)}
+                wanted={settled === side}
+                onOpen={openMatch}
+                onReady={settle}
+              />
+            )}
+          </div>
         </div>
-      )}
-      {/* Under open details the page stays as it was, scrolled where it was. */}
-      <div class={styles.page} data-match-page={tab} hidden={Boolean(opened)}>
-        {tab === "summary" && (
-          <MatchSummary
-            report={report}
-            home={home}
-            away={away}
-            table={table}
-            started={live || ended}
-            ended={ended}
-            onMatch={openMatch}
-            onTeam={(entry) => openTeam(refOf(entry))}
-            onPlayer={(moment) =>
-              open({
-                kind: "player",
-                id: moment.playerId,
-                name: moment.player,
-                team: sideRef(moment.teamId === away?.team.id ? "away" : "home"),
-              })
-            }
-          />
-        )}
-        {tab === "lineup" && (
-          <Lineups
-            home={lineupOf(report, ids[0])}
-            away={lineupOf(report, ids[1])}
-            loading={!report}
-            onPlayer={(player, which) =>
-              open({ kind: "player", id: player.id, name: player.fullName, team: sideRef(which) })
-            }
-          />
-        )}
-        {tab === "table" && table && (
-          <LeagueTable
-            rows={table}
-            teamIds={ids}
-            round={about?.value?.round ?? []}
-            onMatch={openMatch}
-            onTeam={(row) => openTeam({ id: row.id, name: row.name })}
-          />
-        )}
-        {tab === "cup" && (
-          <CupRounds
-            earlier={page < earlier.length ? earlier[page] : undefined}
-            road={road}
-            teamIds={[String(team.id)]}
-            state={(cup?.failed && "failed") || (cup?.value ? "ready" : "loading")}
-            page={page}
-            pages={pages}
-            onPage={setCupPage}
-            onMatch={openMatch}
-          />
-        )}
-        {tab === "scorers" && (
-          <Scorers
-            answer={scorers?.value}
-            failed={scorers?.failed}
-            teamIds={ids}
-            onPlayer={({ id, name, season, team: club, teamId }) =>
-              open({ kind: "player", id, name, season, team: club ? { id: teamId, name: club } : undefined })
-            }
-          />
-        )}
       </div>
       <div class={styles.foot}>
-        <span>{t("sadu.keysHint")}</span>
-        {!visit && <span>{t("sadu.matchOf", { index: chosen + 1, count: games.length })}</span>}
+        {zone === "choice" && (
+          <>
+            {hint(sideways, t("sadu.keySwitch"))}
+            {hint(<Icon icon={ArrowDown} />, t("sadu.keyDown"))}
+            {section === "lineup" && !opened && hint("OK", t("sadu.keyGames"))}
+          </>
+        )}
+        {zone === "list" && (
+          <>
+            {hint(
+              <>
+                {upDown}
+                {section === "lineup" && !opened && sideways}
+              </>,
+              t("sadu.keyMove"),
+            )}
+            {hint("OK", t("sadu.keyOpen"))}
+          </>
+        )}
+        {zone !== "menu" ? (
+          hint(<Icon icon={Undo2} />, t(opened ? "sadu.keyReturn" : "sadu.keyMenu"))
+        ) : (
+          <>
+            {hint(upDown, t("sadu.keyPick"))}
+            {/* Before kick-off the first section is only read. */}
+            {(section !== "summary" || started) &&
+              hint(<Icon icon={rtl ? ArrowLeft : ArrowRight} />, t("sadu.keyEnter"))}
+            {hint(<Icon icon={Undo2} />, t(visit ? "sadu.keyReturn" : "sadu.keyExit"))}
+          </>
+        )}
       </div>
     </>
   );

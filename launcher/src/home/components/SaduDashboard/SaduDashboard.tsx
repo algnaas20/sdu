@@ -396,7 +396,6 @@ export const SaduDashboard = memo(
               team={preferences.saduTeams[teamSlot(shown)]}
               upcoming={fixtures[teamSlot(shown)] ?? []}
               first={rows[teamSlot(shown)]?.id}
-              onClose={onClose}
             />
           )}
         </DetailSheet>
