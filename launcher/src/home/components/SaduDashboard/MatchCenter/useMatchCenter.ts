@@ -1,6 +1,7 @@
 import { useEffect, useState } from "preact/hooks";
 
 import { ESPN, loadJson, type Match, matchState } from "../dashboardData";
+import { slimMatch } from "../matchFeed";
 
 import {
   type CenterReport,
@@ -89,6 +90,10 @@ export const useReport = (match: Match | undefined) => {
   return saved?.id === id ? saved?.data : undefined;
 };
 
+/** A scoreboard does not repeat on each game which league it belongs to. */
+const inLeague = (board: CupBoard | undefined, slug: string | undefined): CupEvent[] =>
+  (board?.events ?? []).map((event) => ({ ...event, league: { name: board?.leagues?.[0]?.name, slug } }));
+
 /** The league's tables, and whether it has a knock-out part. */
 export const useLeague = (league: string | undefined) =>
   useKept<{ knockout: boolean; round: CupTie[]; tables: TableRow[][] }>(league && "league " + league, async () => {
@@ -102,7 +107,7 @@ export const useLeague = (league: string | undefined) =>
     return {
       tables: tablesOf(standings),
       knockout: knockoutStart(board) !== undefined,
-      round: tiesOf(board?.events ?? []),
+      round: tiesOf(inLeague(board, league)),
     };
   });
 
@@ -115,7 +120,7 @@ export const useCup = (league: string | undefined, wanted: boolean) =>
     for (const dates of cupDates(board, Date.now())) {
       // One after another: each file is big for a TV.
       const part = await loadJson<CupBoard>(ESPN + league + "/scoreboard?dates=" + dates);
-      events.push(...(part.events ?? []));
+      events.push(...inLeague(part, league));
       if (events.some((event) => event.season?.year === year && event.season?.slug === "final")) {
         break;
       }
@@ -140,8 +145,35 @@ export const useResults = (teamId: number | undefined) =>
         .filter((match) => matchState(match)?.type?.state === "post")
         .sort((one, other) => Date.parse(one.date) - Date.parse(other.date));
     const recent = (games: readonly Match[]) =>
-      games.filter((match) => Date.now() - Date.parse(match.date) < FRESH_RESULT_MS).slice(-RESULTS);
+      games
+        .filter((match) => Date.now() - Date.parse(match.date) < FRESH_RESULT_MS)
+        .slice(-RESULTS)
+        .map(slimMatch);
     // A national team has no running season: ESPN answers with an old one until it is asked for this year.
     const games = recent(await read(""));
     return games.length ? games : recent(await read("?season=" + new Date().getFullYear()));
+  });
+
+const COMING = 5;
+/** The next games of any team, nearest first. */
+export const useComing = (teamId: number | undefined) =>
+  useKept<Match[]>(teamId ? "coming " + teamId : undefined, async () =>
+    ((await loadJson<{ events?: Match[] }>(ESPN + "all/teams/" + teamId + "/schedule?fixture=true")).events ?? [])
+      .filter((match) => matchState(match)?.type?.state !== "post")
+      .sort((one, other) => Date.parse(one.date) - Date.parse(other.date))
+      .slice(0, COMING)
+      .map(slimMatch),
+  );
+
+const PLAYER_URL = "https://sports.core.api.espn.com/v2/sports/soccer/leagues/";
+export interface PlayerFacts {
+  readonly age?: number;
+  readonly citizenship?: string;
+  /** Inches. */
+  readonly height?: number;
+}
+export const usePlayer = (league: string | undefined, id: string | undefined) =>
+  useKept<PlayerFacts>(league && id && /^\d+$/.test(id) ? "player " + league + " " + id : undefined, async () => {
+    const { age, citizenship, height } = await loadJson<PlayerFacts>(PLAYER_URL + league + "/athletes/" + id);
+    return { age, citizenship, height };
   })?.value;

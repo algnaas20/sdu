@@ -1,4 +1,15 @@
 /* The match sheet: everything on it is still; only the page under the tabs changes. */
+/* What the remote stands on. */
+.head [data-stop]:focus,
+.facts [data-stop]:focus,
+.page [data-stop]:focus {
+  border-radius: 18px;
+  outline: 0;
+  background: #fff3dd38;
+  box-shadow: 0 0 0 3px #ffe4b8;
+  color: #fff8ea;
+}
+
 .head {
   position: relative;
   display: grid;
@@ -71,8 +82,11 @@
 }
 
 .facts {
+  position: relative;
   display: flex;
+  align-items: center;
   justify-content: center;
+  min-height: 44px;
   margin-top: 10px;
   color: #ecd4b8;
   font-size: 23px;
@@ -90,12 +104,32 @@
   }
 }
 
+.turn {
+  position: absolute;
+  top: 0;
+  padding: 5px 22px 8px;
+  border-radius: 18px;
+  background: #ffe6c826;
+  color: #ffe6c2;
+  font-size: 23px;
+}
+
+[dir="rtl"] .turn[data-side="before"],
+[dir="ltr"] .turn[data-side="after"] {
+  right: 0;
+}
+
+[dir="rtl"] .turn[data-side="after"],
+[dir="ltr"] .turn[data-side="before"] {
+  left: 0;
+}
+
 .tabs {
   display: flex;
-  margin: 18px 0 16px;
+  margin: 12px 0 14px;
   padding: 6px;
   border-radius: 999px;
-  background: #2a120840;
+  background: #1c0d0633;
 
   span {
     flex: 1 1 0;
@@ -108,9 +142,13 @@
 
   span[aria-selected="true"] {
     background: linear-gradient(#fff3dd52, #fff3dd1f);
-    box-shadow: 0 0 0 3px #ffe4b8;
     color: #fff8ea;
     font-weight: 600;
+  }
+
+  span:focus {
+    outline: 0;
+    box-shadow: 0 0 0 3px #ffe4b8;
   }
 }
 
@@ -148,10 +186,13 @@
   height: 100%;
   padding: 16px 24px;
   border-radius: 28px;
-  background: #2a12083d;
+  background: #1c0d0638;
 }
 
 .panel h3,
+.panelHead,
+.turner h3,
+.numbers h3,
 .round h3,
 .road h3,
 .roundTitle {
@@ -165,7 +206,9 @@
     sans-serif;
 }
 
-.panel h3 small {
+.panel h3 small,
+.panelHead small,
+.numbers h3 small {
   color: #ecd4b8;
   font:
     24px "Sadu Plex",
@@ -383,6 +426,24 @@
   }
 }
 
+.pitch .player:focus {
+  background: none;
+  box-shadow: none;
+}
+
+.pitch .player:focus b {
+  background: #fff3dd;
+  box-shadow:
+    0 0 0 4px #2a1208,
+    0 0 0 8px #ffe4b8;
+}
+
+.pitch .player:focus > span {
+  max-width: none;
+  color: #ffe4b8;
+  font-weight: 600;
+}
+
 .player {
   position: absolute;
   display: flex;
@@ -516,6 +577,13 @@
 
 [dir="ltr"] .round {
   margin-left: 20px;
+}
+
+/* 18 teams fit; a longer league scrolls with the remote. */
+.tableRows {
+  position: relative;
+  overflow: hidden;
+  height: 540px;
 }
 
 .tableHead,
@@ -770,5 +838,183 @@
 
   &[data-own="true"] {
     background: #ffe3b829;
+  }
+}
+
+.panel[data-scroll] {
+  position: relative;
+  overflow: hidden;
+}
+
+.panelHead {
+  margin: -6px -12px 4px;
+  padding: 6px 12px;
+  border-radius: 18px;
+}
+
+.turner {
+  display: grid;
+  grid-template-columns: 220px 1fr 220px;
+  align-items: center;
+  height: 48px;
+  margin-bottom: 8px;
+
+  h3 {
+    justify-content: center;
+    margin: 0;
+  }
+
+  > div {
+    padding: 5px 0 8px;
+    border-radius: 18px;
+    background: #ffe6c826;
+    color: #ffe6c2;
+    font-size: 23px;
+    text-align: center;
+  }
+}
+
+.road[data-turned="true"] {
+  height: 540px;
+}
+
+.cardPage {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+
+  .columns {
+    flex: 1 1 0;
+    min-height: 0;
+  }
+}
+
+.cardHead {
+  display: flex;
+  align-items: center;
+  height: 78px;
+  margin-bottom: 14px;
+  padding: 0 24px;
+  border-radius: 28px;
+  background: #1c0d0638;
+  color: #ecd4b8;
+  font-size: 25px;
+
+  > img {
+    width: 58px;
+    height: 58px;
+    object-fit: contain;
+  }
+
+  > b {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 26%, #ffe9cc, #a86a43 62%);
+    color: #2a1208;
+    font-size: 27px;
+    line-height: 54px;
+    text-align: center;
+  }
+
+  > strong {
+    margin: 0 20px;
+    color: #fff3dd;
+    font-size: 34px;
+  }
+
+  > span {
+    flex: 1 1 0;
+  }
+}
+
+.teamLink {
+  display: flex;
+  align-items: center;
+  padding: 7px 18px 9px;
+  border-radius: 18px;
+  background: #ffe6c826;
+  color: #ffe6c2;
+
+  img {
+    width: 34px;
+    height: 34px;
+    margin: 0 10px;
+    object-fit: contain;
+  }
+}
+
+.gameRow {
+  display: flex;
+  align-items: center;
+  height: 78px;
+  padding: 0 10px;
+  border-top: 1px solid #ffe6c81f;
+  font-size: 26px;
+
+  img {
+    width: 42px;
+    height: 42px;
+    object-fit: contain;
+  }
+
+  strong {
+    margin: 0 16px;
+    font-weight: 500;
+    white-space: nowrap;
+  }
+
+  small {
+    flex: 1 1 0;
+    overflow: hidden;
+    color: #dcc3a6;
+    font-size: 20px;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  b {
+    color: #ffd9a0;
+    font-size: 29px;
+  }
+
+  time {
+    display: flex;
+    flex-direction: column;
+    color: #ecd4b8;
+    font-size: 20px;
+    text-align: center;
+  }
+}
+
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+  padding: 16px 24px 8px;
+  border-radius: 28px;
+  background: #1c0d0638;
+
+  h3 {
+    flex: 0 0 100%;
+  }
+
+  > div {
+    width: 20%;
+    padding: 6px 0 14px;
+    text-align: center;
+  }
+
+  b {
+    display: block;
+    color: #ffd9a0;
+    font-size: 40px;
+    font-variant-numeric: tabular-nums;
+    line-height: 1.2;
+  }
+
+  span {
+    color: #ecd4b8;
+    font-size: 22px;
   }
 }

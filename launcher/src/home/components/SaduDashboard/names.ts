@@ -71,14 +71,17 @@ const venues: Record<string, string> = {
 const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
 
 const byId = new Map<string, string>();
+/** For a name that comes without an id: a player's country. */
+const byName = new Map<string, string>();
 for (const country of teamCatalog) {
   for (const team of country.teams) {
     byId.set(String(team.id), team.ar);
+    byName.set(key(team.en), team.ar);
   }
 }
 
 /** Arabic team name: by ESPN id from the team catalogue first, then by the English name. In English, ESPN's name. */
 export const teamName = (name: string, id?: string) =>
-  saduLanguage() === "en" ? name : (id && byId.get(id)) || teams[key(name)] || name;
+  saduLanguage() === "en" ? name : (id && byId.get(id)) || teams[key(name)] || byName.get(key(name)) || name;
 
 export const venueName = (name: string) => (saduLanguage() === "en" ? name : venues[key(name)] || name);

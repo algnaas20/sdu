@@ -14,14 +14,28 @@ const TAU = Math.PI * 2;
 
 /** How deep the brown of the glass is at each hour: cream text must stay readable over a bright sky. */
 const GLASS_TINT: Record<TuraifScene, number> = {
-  night: 0.12,
-  dawn: 0.26,
-  sunrise: 0.84,
-  noon: 0.82,
-  asr: 0.84,
-  sunset: 0.54,
-  dusk: 0.28,
+  night: 0.04,
+  dawn: 0.16,
+  sunrise: 0.62,
+  noon: 0.6,
+  asr: 0.62,
+  sunset: 0.36,
+  dusk: 0.16,
 };
+
+/** How much of the wallpaper the glass lets through, in percent: the owner's choice in Settings. */
+export const GLASS_CLARITY = [20, 40, 60, 80, 100] as const;
+export const DEFAULT_CLARITY = 60;
+let clarity: number = DEFAULT_CLARITY;
+/** True when it changed and every pane has to be painted again. */
+export const setGlassClarity = (percent: number) => {
+  const changed = percent !== clarity;
+  clarity = percent;
+  return changed;
+};
+/** At 60 the tint of the hour as it is; above, less of it; below, more, and a body of its own. */
+const tintShare = () => (clarity >= DEFAULT_CLARITY ? 1 - (clarity - DEFAULT_CLARITY) / 62 : 1 + (60 - clarity) / 60);
+const bodyShare = () => Math.max(0, DEFAULT_CLARITY - clarity) / 60;
 
 const makeCanvas = (width: number, height: number) => {
   const canvas = document.createElement("canvas");
@@ -220,7 +234,7 @@ export const paintTuraif = (
 export const clearCopy = (picture: HTMLCanvasElement, clear = makeCanvas(CLEAR_WIDTH, CLEAR_HEIGHT)) => {
   const context = clear.getContext("2d");
   if (context) {
-    context.filter = "blur(0.8px) sepia(0.62) saturate(1.5) brightness(1.1)";
+    context.filter = "sepia(0.04) saturate(1.5) contrast(1.1) brightness(1.06)";
     context.drawImage(picture, -4, -2, CLEAR_WIDTH + 8, CLEAR_HEIGHT + 4);
     context.filter = "none";
   }
@@ -235,7 +249,7 @@ export const softCopy = (picture: HTMLCanvasElement, soft = makeCanvas(SOFT_WIDT
   }
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
-  context.filter = "blur(1.6px) sepia(0.36) saturate(1.25)";
+  context.filter = "blur(0.8px) sepia(0.16) saturate(1.4)";
   // Drawn a little larger than the canvas, so the blur does not pull in empty edges.
   context.drawImage(picture, -8, -5, SOFT_WIDTH + 16, SOFT_HEIGHT + 10);
   context.filter = "none";
@@ -336,7 +350,7 @@ export const paintGlass = (
   const rim = rimWidth(box);
   const ring = large ? 4 : 2;
   for (let inset = rim - ring; inset >= 0; inset -= ring) {
-    const bend = 70 * Math.pow(1 - inset / rim, 2.4);
+    const bend = 96 * Math.pow(1 - inset / rim, 2.4);
     context.save();
     context.beginPath();
     roundedPath(context, inset, box, false);
@@ -357,21 +371,25 @@ export const paintGlass = (
   }
   const tint = Math.min(
     1,
-    GLASS_TINT[moment.from] + (GLASS_TINT[moment.to] - GLASS_TINT[moment.from]) * moment.mix + depth,
+    (GLASS_TINT[moment.from] + (GLASS_TINT[moment.to] - GLASS_TINT[moment.from]) * moment.mix + depth) * tintShare(),
   );
   context.globalCompositeOperation = "multiply";
-  context.fillStyle = `rgba(168,108,74,${tint})`;
+  context.fillStyle = `rgba(142,126,124,${tint})`;
   context.fillRect(0, 0, width, height);
   // The sky brightens toward the horizon; the glass deepens with it, so the lower lines read as well as the upper.
   const horizon = context.createLinearGradient(0, 300 - y, 0, 680 - y);
-  horizon.addColorStop(0, "rgba(112,76,56,0)");
-  horizon.addColorStop(1, `rgba(112,76,56,${0.54 * tint})`);
+  horizon.addColorStop(0, "rgba(150,96,62,0)");
+  horizon.addColorStop(1, `rgba(150,96,62,${0.7 * tint})`);
   context.fillStyle = horizon;
   context.fillRect(0, 0, width, height);
   context.globalCompositeOperation = "lighter";
-  context.fillStyle = `rgba(92,54,32,${0.36 - tint * 0.27})`;
+  context.fillStyle = `rgba(96,52,26,${0.12 - tint * 0.1})`;
   context.fillRect(0, 0, width, height);
   context.globalCompositeOperation = "source-over";
+  if (bodyShare()) {
+    context.fillStyle = `rgba(74,46,32,${bodyShare() * 0.85})`;
+    context.fillRect(0, 0, width, height);
+  }
   context.drawImage(lightOf(box, size), 0, 0, width, height);
   context.restore();
 };

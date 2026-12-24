@@ -4,15 +4,18 @@ import { TeamBadge } from "../TeamBadge";
 
 import styles from "./MatchCenter.module.css";
 import type { Scorer } from "./matchReport";
+import { Stop } from "./Stop";
 
 /** Ten best scorers and ten best at setting goals up. */
 export const Scorers = ({
   answer,
   failed,
   teamIds,
+  onPlayer,
 }: {
   answer?: { assists: Scorer[]; goals: Scorer[] };
   failed?: boolean;
+  onPlayer(scorer: Scorer): void;
   teamIds: readonly (string | undefined)[];
 }) => {
   const { t } = useTranslation();
@@ -25,7 +28,8 @@ export const Scorers = ({
         <section class={styles.panel} key={kind}>
           <h3>{t(kind === "goals" ? "sadu.goals" : "sadu.assists")}</h3>
           {answer[kind].map((scorer, index) => (
-            <div
+            <Stop
+              onPress={() => onPlayer(scorer)}
               class={styles.scorer}
               key={scorer.name}
               data-own={scorer.teamId && teamIds.includes(scorer.teamId) ? "true" : undefined}
@@ -35,7 +39,7 @@ export const Scorers = ({
               <strong dir="ltr">{scorer.name}</strong>
               <span>{scorer.team && teamName(scorer.team, scorer.teamId)}</span>
               <b>{scorer.count}</b>
-            </div>
+            </Stop>
           ))}
         </section>
       ))}

@@ -85,6 +85,22 @@ public static class ProfileChecks {
    Check(Stored(Sdr,"backlight")==33);
    var reread=new SaduAppProfiles(Held,fake);Check(reread.Observe(Yt,true)=="restored"&&fake.values["backlight"]==33);
    Console.WriteLine("PASS an edit survives the idle screen, Home menus save nothing, profiles persist");
+   // (h) a new picture mode in the side panel: its own values come a moment later and belong to the choice.
+   Check(p.Observe(Yt,true)=="kept"&&p.Observe("com.samsung.tv.home.sidebar",true)=="editing");
+   fake.values["picture"]=7;Check(p.Observe("com.samsung.tv.home.sidebar",true)=="editing");
+   Check(p.Observe(Yt,true)=="kept");fake.values["backlight"]=21;w=fake.writes;
+   Check(p.Observe(Yt,true)=="kept"&&fake.writes==w&&Stored(Sdr,"picture")==7&&Stored(Sdr,"backlight")==21);
+   for(int i=0;i<6;i++)p.Observe(Yt,true);
+   fake.values["backlight"]=48;Check(p.Observe(Yt,true)=="restored"&&fake.values["backlight"]==21&&Stored(Sdr,"backlight")==21);
+   Console.WriteLine("PASS a new picture mode is saved whole, and what the TV changes by itself later is not");
+   // (i) motion settings the TV refuses without video are tried again by the clock, although nothing else moves.
+   long clockMs=1000000;p.Now=()=>clockMs;p.Observe("DclHome001.Home",true);
+   fake.locked.Add("motionPlus");fake.values["motionPlus"]=0;Check(p.Observe(Yt,true)=="held"&&p.Observe(Yt,true)=="held");
+   w=fake.writes;clockMs+=4000;Check(p.Observe(Yt,true)=="held"&&fake.writes==w);
+   clockMs+=2000;Check(p.Observe(Yt,true)=="held"&&fake.writes==w+1);
+   fake.locked.Clear();clockMs+=6000;Check(p.Observe(Yt,true)=="held"&&fake.writes==w+1);
+   clockMs+=6000;Check(p.Observe(Yt,true)=="restored"&&fake.values["motionPlus"]==3);
+   Console.WriteLine("PASS motion settings are tried again at growing intervals until a video lets them in");
    Directory.Delete(Held,true);
    // A profile file cut short by a power cut: the copy kept before the last save is loaded.
    string Cut=folder+"-cut";Directory.CreateDirectory(Cut);

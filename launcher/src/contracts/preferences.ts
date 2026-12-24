@@ -56,6 +56,8 @@ export interface SettingsValues {
   saduCity: WeatherLocation | null;
   saduDockCustomized: boolean;
   /** Days added to the Hijri date (-1, 0, 1), for a sighting that differs from Umm al-Qura. */
+  /** How much of the wallpaper the glass lets through, percent (shared/turaif/turaifPainter.ts). */
+  saduGlassClarity: number;
   saduHijriShift: number;
   saduIdleEnabled: boolean;
   saduIdleMinutes: number;

@@ -95,7 +95,7 @@ export const SaduDashboard = memo(
       minutes: preferences.saduIdleMinutes,
       mediaPlaying: () => isMediaPlaying(inputPlayback),
     });
-    const matchKeys = useRef<(key: string) => void>(null);
+    const matchKeys = useRef<(key: string) => boolean>(null);
     // The card whose details are on screen; it outlives `card` while the sheet shrinks back.
     const [shown, setShown] = useState<Card>();
     const [pageVisible, setPageVisible] = useState(!document.hidden);
@@ -227,7 +227,10 @@ export const SaduDashboard = memo(
         if (idle) {
           wake();
         } else if (event.key === "Escape" || event.keyCode === 10009) {
-          onClose();
+          // Inside the match sheet Back first returns one step (a player, a team, another game).
+          if (teamSlot(card) < 0 || !matchKeys.current?.("Escape")) {
+            onClose();
+          }
         } else if (teamSlot(card) >= 0) {
           matchKeys.current?.(event.key);
         } else if (event.key === "Enter") {

@@ -13,11 +13,17 @@ public sealed class SaduAppProfiles {
  public interface Backend { Dictionary<string,int> Read(); bool Apply(Dictionary<string,int> values); }
  readonly Backend backend; readonly string folder;
  readonly Dictionary<string,Dictionary<string,int>> profiles = new();
- // Samsung windows in which the owner edits picture settings (full menu, quick settings, quick panels).
- static readonly HashSet<string> Editors=new(){"org.tizen.menu","com.samsung.tv.quicksetting","com.samsung.tv.coba.setting","com.samsung.tv.quicklaunch","com.samsung.tv.quickpanel"};
+ // Samsung windows in which the owner edits picture settings (full menu, quick settings, quick panels, and the side
+ // panel the remote's Settings key opens over an app).
+ public static readonly HashSet<string> Editors=new(){"org.tizen.menu","com.samsung.tv.home.sidebar","com.samsung.tv.quicksetting","com.samsung.tv.coba.setting","com.samsung.tv.quicklaunch","com.samsung.tv.quickpanel"};
  // The firmware holds these at a fixed value while no video plays, so a first-seen app does not adopt them.
  static readonly HashSet<string> VideoOnly=new(){"motionPlus","cleanView"};
  const int MaxWrites=3, StablePolls=3;
+ // After a new picture mode its own values arrive over the next reads; they belong to that choice.
+ const int SettleReads=4;int settling=0;
+ // What the TV holds back while no video plays is tried again at growing intervals, for the moment a video starts.
+ const long FirstRetryMs=5000,LongestRetryMs=60000;long retryAt=0,retryWait=FirstRetryMs;
+ public Func<long> Now=()=>Environment.TickCount64;
  bool inEditor=false;
  string observedApp="", current="", currentApp="";
  int currentRaw=-1, tries=0, stable=0;
@@ -34,21 +40,28 @@ public sealed class SaduAppProfiles {
  static bool FormatKey(string key)=>key=="hdr"||key=="rawHdr";
  // The profile's own keys that the TV reports; a key the TV does not report is not compared.
  static bool Matches(Dictionary<string,int> profile,Dictionary<string,int> live){foreach(var pair in profile)if(!FormatKey(pair.Key)&&live.TryGetValue(pair.Key,out int value)&&value!=pair.Value)return false;return true;}
+ // Only motion settings differ: the TV refuses them until a video plays.
+ static bool OnlyVideoMissing(Dictionary<string,int> profile,Dictionary<string,int> live){foreach(var pair in profile)if(!FormatKey(pair.Key)&&!VideoOnly.Contains(pair.Key)&&live.TryGetValue(pair.Key,out int value)&&value!=pair.Value)return false;return true;}
  static Dictionary<string,int> Adopt(Dictionary<string,int> live){var result=new Dictionary<string,int>(live);foreach(var name in VideoOnly)result.Remove(name);return result;}
  static bool Valid(Dictionary<string,int> v)=>v.ContainsKey("hdr")&&v.ContainsKey("picture")&&v.ContainsKey("sound")&&v.GetValueOrDefault("rawHdr",v["hdr"])>=0;
- void Reset(){current=currentApp="";currentRaw=-1;baseline=refused=null;tries=stable=0;}
+ void Reset(){current=currentApp="";currentRaw=-1;baseline=refused=null;tries=stable=settling=0;}
  void Invalidate(){if(backend is NativeBackend native)native.Invalidate();}
  // Values that moved since the last read while an editor was up (or on the first poll after it closed) are
  // his edit: they go onto the profile of the app that was open and the HDR class that is live.
- void CommitEdits(){
+ void CommitEdits(bool afterwards){
   if(currentApp=="")return;
   var live=backend.Read();if(!Valid(live))return;
+  if(settling>0)settling--;
   if(baseline==null||!SameFormat(baseline,live)){baseline=live;return;}
   var edits=new Dictionary<string,int>();
   foreach(var pair in live)if(!FormatKey(pair.Key)&&(!baseline.TryGetValue(pair.Key,out int old)||old!=pair.Value))edits[pair.Key]=pair.Value;
+  // Back in the app only the values of his new mode still arrive; another mode by now is the TV's own doing.
+  if(afterwards&&edits.ContainsKey("picture")){settling=0;return;}
   baseline=live;if(edits.Count==0)return;
   string key=currentApp+"|hdr="+live["hdr"];
   var profile=profiles.TryGetValue(key,out var stored)?new Dictionary<string,int>(stored):Adopt(live);
+  // Another picture mode is another set of values: mixed with those of the mode before, neither would be right.
+  if(edits.ContainsKey("picture")){settling=SettleReads;foreach(var pair in Adopt(live))profile[pair.Key]=pair.Value;}
   foreach(var pair in edits)profile[pair.Key]=pair.Value;
   profile["hdr"]=live["hdr"];profile["rawHdr"]=live.GetValueOrDefault("rawHdr",live["hdr"]);
   profiles[key]=profile;Persist();refused=null;tries=stable=0;current=key;
@@ -61,7 +74,7 @@ public sealed class SaduAppProfiles {
   bool editor=Editors.Contains(app);
   try{
    // The poll after an editor closes commits only when he is back in the same app (not Home or another app).
-   if(editor||(inEditor&&app==currentApp)){Invalidate();CommitEdits();}
+   if(editor||((inEditor||settling>0)&&app==currentApp)){Invalidate();CommitEdits(!editor&&!inEditor);}
    inEditor=editor;
    if(editor)return currentApp==""?"native-input-or-system":"editing";
    if(!Eligible(app)){Reset();return "native-input-or-system";}
@@ -69,21 +82,24 @@ public sealed class SaduAppProfiles {
    var live=backend.Read();if(!Valid(live))return "unavailable";
    int raw=live.GetValueOrDefault("rawHdr",live["hdr"]);
    string key=app+"|hdr="+live["hdr"];
-   if(key!=current||raw!=currentRaw||app!=currentApp){current=key;currentApp=app;currentRaw=raw;refused=null;tries=stable=0;}
+   if(key!=current||raw!=currentRaw||app!=currentApp){current=key;currentApp=app;currentRaw=raw;refused=null;tries=stable=0;retryWait=FirstRetryMs;}
    baseline=live;
    if(!profiles.TryGetValue(key,out var profile)){profiles[key]=Adopt(live);Persist();return "saved";}
    if(Matches(profile,live)){if(++stable>=StablePolls){refused=null;tries=0;}return "kept";}
    stable=0;
    // The same foreign values coming back after a write: a few more writes, then wait for the TV to move.
    if(refused!=null&&!Same(refused,live)){refused=null;tries=0;}
-   if(tries>=MaxWrites)return "held";
+   if(tries>=MaxWrites){
+    if(!OnlyVideoMissing(profile,live)||Now()<retryAt)return "held";
+    retryWait=Math.Min(LongestRetryMs,retryWait*2);
+   }
    var target=new Dictionary<string,int>(live);
    foreach(var pair in profile)if(!FormatKey(pair.Key))target[pair.Key]=pair.Value;
    backend.Apply(target);tries++;Invalidate();
    var after=backend.Read();baseline=after;
    if(!SameFormat(target,after)){current="";return "waiting-for-format";}
    if(Matches(profile,after)){refused=live;return "restored";}
-   refused=after;tries=MaxWrites;return "held";
+   refused=after;tries=MaxWrites;retryAt=Now()+retryWait;return "held";
   }catch{return "unavailable";}
  }
  // Written to disk before the swap, and the previous good file is kept as .bak.
@@ -98,6 +114,8 @@ public sealed class SaduAppProfiles {
   SaduNativePicture Advanced=>advanced??=new SaduNativePicture();
   public void Invalidate()=>advanced?.Invalidate();
   public void DispatchEvents()=>advanced?.Pump();
+  // The TV reported a change of picture or HDR since the last question.
+  public bool Reported()=>advanced!=null&&advanced.Reported();
   const string Lib="libavoc.so";
   [DllImport(Lib)] static extern int avoc_get_picture_mode(int id,out int value,int defaults);
   [DllImport(Lib)] static extern int avoc_set_picture_mode(int id,int value,int defaults);

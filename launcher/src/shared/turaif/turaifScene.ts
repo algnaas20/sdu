@@ -7,6 +7,7 @@ import {
   paintGlass,
   paintTuraif,
   type PaneBox,
+  setGlassClarity,
   softCopy,
   type TuraifArt,
 } from "./turaifPainter";
@@ -127,6 +128,12 @@ export const createTuraifScene = () => {
       };
     },
     repaintPane: paintPane,
+    /** The owner chose how clear the glass is: every pane on screen follows at once. */
+    setClarity(percent: number) {
+      if (setGlassClarity(percent)) {
+        paintPanes();
+      }
+    },
     async show(moment: TuraifMoment, hijriDay: number) {
       const key = momentKey(moment, hijriDay);
       if (!picture || key === wanted || Date.now() < retryAt) {

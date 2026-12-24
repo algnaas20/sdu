@@ -17,6 +17,9 @@ that shell, do part A only and stop.
   anything the owner uses stopped working, undo that group (section B5) before going on.
 - Model years differ. Before a group, check that each app id or unit exists on this TV
   (section B2) and leave out the ones that do not. Never guess a name.
+- Never touch the keyboard, `com.samsung.tv.sboard-app` (S-Board, not "Daily Board" as this guide
+  said until SDU 1.2.0): without it nothing can be typed in any app. If it was turned off, SDU 1.2.0
+  puts it back by itself; restart the TV once.
 - Never touch: picture, sound, HDMI and its control (CEC), network, Bluetooth, the remote,
   Samsung account and store login, DRM, the TV's own menus, or any app the owner opens.
   The protected list in B1 is never changed, whatever a group says.
@@ -167,8 +170,7 @@ Present them in this order. The words in brackets say why the maintainer turned 
    (Samsung device trust chain), `com.samsung.tv.wakeupless`. After each, check the account
    login and the store (B4); the maintainer's TV kept both.
 6. **Lighter Samsung Home and ads** (December 2026, about 80 MB of memory in all):
-   `com.samsung.tv.sboard-app` (Daily Board), `com.samsung.tv.adagent-service` (ads and usage
-   statistics), `com.samsung.tv.preview-updater` (Samsung Home previews),
+   `com.samsung.tv.adagent-service` (ads and usage statistics), `com.samsung.tv.preview-updater` (Samsung Home previews),
    `org.tizen.art-app` (Art mode: never on a Frame TV), `com.samsung.tizen.samsung-pass-agent`,
    `org.tizen.autofilld` (Samsung Pass and password autofill); then
    `com.samsung.tv.slive-daemon` (Samsung TV Plus channels), `com.samsung.tv.contentservicemanager`
@@ -211,7 +213,7 @@ With the root shell and the watcher installed (README), SDU itself:
 
 - بدون روت (أي شاشة): إطفاء «وضع AI» من القائمة، وخيارات التشغيل، وحذف البرامج الثقيلة.
 - مع الروت (منفذ 9000): إيقاف خدمات ما تستخدمها على مجموعات (الصوت وبكسبي، البث من الجوال،
-  القنوات الأرضية، سمارت ثينقز، الإعلانات واللوحة اليومية وتلفزيون سامسونج بلس)، مجموعة مع
+  القنوات الأرضية، سمارت ثينقز، الإعلانات وتلفزيون سامسونج بلس)، مجموعة مع
   كل إعادة تشغيل، وفحص الصوت والحساب والمتجر بعد كل وحدة.
 - ما يلمس الصورة ولا الصوت ولا HDMI ولا النت ولا الريموت ولا حساب سامسونج ولا برامجك.
 - يسألك قبل كل مجموعة، ويحفظ الحالة قبل أي تغيير عشان يرجعها لو احتجت.

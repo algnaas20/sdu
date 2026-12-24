@@ -84,22 +84,24 @@ export interface SavedMatches {
 }
 
 const MATCHES = "sdu.matches.v1";
-const slim = (events: readonly Match[]) =>
-  events.slice(0, SAVED_FIXTURES).map(({ id, date, league, status, competitions }) => ({
-    id,
-    date,
-    league: league && { name: league.name, slug: league.slug },
-    status,
-    competitions: competitions.slice(0, 1).map((game) => ({
-      status: game.status,
-      venue: game.venue && { fullName: game.venue.fullName },
-      competitors: game.competitors.map(({ homeAway, score, team }) => ({
-        homeAway,
-        score,
-        team: { id: team.id, displayName: team.displayName, color: team.color, logo: team.logo },
-      })),
+/** The parts of ESPN's answer SDU shows; the rest (links, odds, broadcasts) is not kept. */
+export const slimMatch = ({ id, date, league, status, competitions }: Match): Match => ({
+  id,
+  date,
+  league: league && { name: league.name, slug: league.slug },
+  status,
+  competitions: competitions.slice(0, 1).map((game) => ({
+    status: game.status,
+    venue: game.venue && { fullName: game.venue.fullName },
+    competitors: game.competitors.map(({ homeAway, score, shootoutScore, team }) => ({
+      homeAway,
+      score,
+      ...(shootoutScore === undefined ? {} : { shootoutScore }),
+      team: { id: team.id, displayName: team.displayName, color: team.color, logo: team.logo },
     })),
-  }));
+  })),
+});
+const slim = (events: readonly Match[]) => events.slice(0, SAVED_FIXTURES).map(slimMatch);
 
 export const readMatches = (key: string) => {
   const saved = read<SavedMatches>(MATCHES);

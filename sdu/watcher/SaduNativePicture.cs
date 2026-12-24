@@ -28,17 +28,18 @@ public sealed class SaduNativePicture {
  readonly IntPtr connection,integerType;
  readonly Signal onSignal;
  readonly System.Diagnostics.Stopwatch age=System.Diagnostics.Stopwatch.StartNew();
- bool dirty=true;string context="";
+ bool dirty=true,reported=false;string context="";
  Dictionary<string,int> cached=new();
  public SaduNativePicture(){
   connection=g_bus_get_sync(1,IntPtr.Zero,out var error);if(error!=IntPtr.Zero)g_error_free(error);
   if(connection==IntPtr.Zero)throw new InvalidOperationException("Native picture bus unavailable");
   integerType=g_variant_type_new("i");
-  onSignal=(c,s,p,i,n,v,u)=>dirty=true;
+  onSignal=(c,s,p,i,n,v,u)=>dirty=reported=true;
   foreach(string member in new[]{"PictureSettingChanged","PictureModeChanged","HdrModeChanged","ColorSpaceChanged","BacklightChanged","BrightnessChanged","ColorStrengthChanged","ContrastChanged","SharpnessChanged","ColorTintChanged"})
    g_dbus_connection_signal_subscribe(connection,Bus,Interface,member,Path,IntPtr.Zero,0,onSignal,IntPtr.Zero,IntPtr.Zero);
  }
  public void Invalidate()=>dirty=true;
+ public bool Reported(){Pump();bool now=reported;reported=false;return now;}
  public void Pump(){for(int i=0;i<64&&g_main_context_iteration(IntPtr.Zero,false);i++){} }
  int[] Call(string method,params object[] arguments){
   var children=new IntPtr[arguments.Length];

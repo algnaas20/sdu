@@ -11,7 +11,7 @@
   background: #000;
   color: #ecd9bd;
   font:
-    30px "Sadu Plex",
+    24px "Sadu Plex",
     sans-serif;
 }
 
@@ -19,11 +19,11 @@
 .card {
   position: relative;
   box-sizing: border-box;
-  width: 820px;
-  padding: 36px 46px 38px;
-  border-radius: 48px;
-  background: radial-gradient(ellipse 90% 120% at 18% 0%, #4a2b1c, #24140d 70%);
-  opacity: 0.56;
+  width: 623px;
+  padding: 27px 35px 29px;
+  border-radius: 36px;
+  background: radial-gradient(ellipse 90% 120% at 18% 0%, #24130b, #0e0704 70%);
+  opacity: 0.4;
   will-change: transform;
 }
 
@@ -33,7 +33,7 @@
   left: 0;
   width: 100%;
   height: 100%;
-  opacity: 0.62;
+  opacity: 0.3;
   pointer-events: none;
 }
 
@@ -45,31 +45,31 @@
 .clock {
   display: flex;
   align-items: baseline;
-  font-size: 116px;
+  font-size: 88px;
   font-weight: 400;
   font-variant-numeric: tabular-nums;
   line-height: 1.05;
   white-space: nowrap;
 
   small {
-    margin: 0 12px;
+    margin: 0 9px;
     color: #c9a583;
-    font-size: 30px;
+    font-size: 23px;
   }
 }
 
 .dates {
   display: grid;
-  grid-gap: 4px;
-  margin: 0 14px;
+  grid-gap: 3px;
+  margin: 0 11px;
   color: #c9ad8f;
-  font-size: 25px;
+  font-size: 21px;
   white-space: nowrap;
 }
 
 .moon {
-  width: 92px;
-  height: 92px;
+  width: 70px;
+  height: 70px;
   opacity: 0.8;
 
   [dir="rtl"] & {
@@ -84,8 +84,8 @@
 .weave {
   position: relative;
   display: block;
-  height: 24px;
-  margin: 22px 0 18px;
+  height: 18px;
+  margin: 17px 0 14px;
 
   &::before {
     content: "";
@@ -94,7 +94,7 @@
     right: 0;
     bottom: 0;
     left: 0;
-    background: var(--sadu-cut) center / auto 24px round no-repeat;
+    background: var(--sadu-cut) center / auto 18px round no-repeat;
     opacity: 0.22;
   }
 
@@ -104,7 +104,7 @@
     right: 0;
     bottom: 0;
     left: 0;
-    background: var(--sadu-cut) center / auto 24px round no-repeat;
+    background: var(--sadu-cut) center / auto 18px round no-repeat;
     clip-path: inset(0 0 0 var(--weave-left));
   }
 }
@@ -128,23 +128,23 @@
 
 .prayer b {
   font:
-    600 38px "Sadu Kufi",
+    600 29px "Sadu Kufi",
     sans-serif;
 }
 
 .prayer small {
-  margin: 0 14px 0 0;
+  margin: 0 11px 0 0;
   color: #e6b27d;
-  font-size: 25px;
+  font-size: 21px;
 }
 
 [dir="ltr"] .prayer small {
-  margin: 0 0 0 14px;
+  margin: 0 0 0 11px;
 }
 
 .prayer bdi,
 .fasting bdi {
-  margin: 0 18px;
+  margin: 0 14px;
   color: #c9ad8f;
 }
 
@@ -158,31 +158,31 @@
 .weather {
   svg {
     align-self: center;
-    width: 40px;
-    height: 40px;
-    margin: 0 12px;
+    width: 30px;
+    height: 30px;
+    margin: 0 9px;
     color: #d8b083;
   }
 
   bdi {
-    font-size: 38px;
+    font-size: 29px;
   }
 
   small {
-    margin: 0 12px;
+    margin: 0 9px;
     color: #c9ad8f;
-    font-size: 25px;
+    font-size: 21px;
   }
 }
 
 .fasting {
-  margin-top: 14px;
+  margin-top: 11px;
 }
 
 .match {
   align-items: center;
-  margin-top: 20px;
-  padding-top: 18px;
+  margin-top: 15px;
+  padding-top: 14px;
   border-top: 1px solid #e6c9a326;
 }
 
@@ -191,21 +191,21 @@
 }
 
 .gap {
-  margin: 0 16px;
+  margin: 0 12px;
   color: #c9ad8f;
   font-style: normal;
 }
 
 .score {
-  margin: 0 20px;
+  margin: 0 15px;
   color: #ffd9a0;
-  font-size: 36px;
+  font-size: 27px;
   font-variant-numeric: tabular-nums;
 }
 
 .when {
   color: #c9ad8f;
-  font-size: 25px;
+  font-size: 21px;
 
   [dir="rtl"] & {
     margin-right: auto;

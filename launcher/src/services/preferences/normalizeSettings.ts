@@ -159,6 +159,9 @@ export const normalizeSettings = (
         : defaults.saduBackgroundCloseHours,
     saduIdleOverHdmi: boolean(data.saduIdleOverHdmi, defaults.saduIdleOverHdmi),
     saduRemoteRemap: boolean(data.saduRemoteRemap, defaults.saduRemoteRemap),
+    saduGlassClarity: [20, 40, 60, 80, 100].includes(Number(data.saduGlassClarity))
+      ? Number(data.saduGlassClarity)
+      : 60,
     saduHijriShift: data.saduHijriShift === 1 || data.saduHijriShift === -1 ? data.saduHijriShift : 0,
     saduSleep: normalizeSleep(data.saduSleep),
     saduDockCustomized: boolean(data.saduDockCustomized, false),

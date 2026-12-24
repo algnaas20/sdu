@@ -1,4 +1,5 @@
 import { useTranslation } from "../../shared/i18n/useTranslation";
+import { GLASS_CLARITY } from "../../shared/turaif/turaifPainter";
 import { ChoiceGroup } from "../components/ChoiceGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
 import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
@@ -25,6 +26,9 @@ const TEAM_COUNTS = [
   { value: "3", labelKey: "sadu.teamsThree" },
   { value: "4", labelKey: "sadu.teamsFour" },
 ] as const;
+
+/** Numbers alone: the same in every language. */
+const GLASS_CHOICES = GLASS_CLARITY.map((percent) => ({ value: String(percent), label: percent + "%" }));
 
 export const AppearanceSettings = ({ settings, actions, active }: SettingsSectionProps & { active: boolean }) => {
   const { t } = useTranslation();
@@ -54,6 +58,15 @@ export const AppearanceSettings = ({ settings, actions, active }: SettingsSectio
           label={t("sadu.homeDates")}
           checked={settings.showDate}
           onChange={actions.setDateVisible}
+        />
+      </SettingsField>
+      <SettingsField title={t("sadu.glassClarity")} description={t("sadu.glassClarityHint")}>
+        <ChoiceGroup
+          id="sadu-glass-clarity"
+          label={t("sadu.glassClarity")}
+          value={String(settings.saduGlassClarity)}
+          options={GLASS_CHOICES}
+          onSelect={(percent) => environment.settings.update({ saduGlassClarity: Number(percent) })}
         />
       </SettingsField>
       <SettingsField title={t("sadu.hijriShift")} description={t("sadu.hijriShiftHint")}>

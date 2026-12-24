@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "preact/hooks";
+import { useEffect, useLayoutEffect, useRef } from "preact/hooks";
 
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
 import { TURAIF_HEIGHT, TURAIF_WIDTH } from "../../../shared/turaif/turaifPainter";
@@ -19,6 +19,8 @@ export const TuraifBackdrop = ({ env }: { env: HomeEnvironment }) => {
   const now = useStore(env.status.time);
   const city = useStoreSelector(env.settings, (settings) => settings.saduCity);
   const hijriShift = useStoreSelector(env.settings, (settings) => settings.saduHijriShift);
+  const clarity = useStoreSelector(env.settings, (settings) => settings.saduGlassClarity);
+  useLayoutEffect(() => turaifScene.setClarity(clarity), [clarity]);
   useEffect(() => (canvas.current ? turaifScene.attach(canvas.current, calm.current) : undefined), []);
   const pressedAt = useRef(0);
   useEffect(() => {

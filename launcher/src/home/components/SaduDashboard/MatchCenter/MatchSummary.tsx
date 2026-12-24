@@ -1,5 +1,5 @@
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
-import type { Team } from "../dashboardData";
+import type { Match, Team } from "../dashboardData";
 import { teamName } from "../names";
 
 import styles from "./MatchCenter.module.css";
@@ -12,6 +12,7 @@ import {
   statsOf,
   type TableRow,
 } from "./matchReport";
+import { Stop } from "./Stop";
 
 const STAT_NAMES = {
   possessionPct: "sadu.statPossession",
@@ -25,9 +26,6 @@ const STAT_NAMES = {
 } as const satisfies Record<StatName, string>;
 const NOTES = { own: "sadu.own", penalty: "sadu.penaltyGoal", missed: "sadu.penaltyMissed" } as const;
 const FORM = { W: "sadu.formW", D: "sadu.formD", L: "sadu.formL" } as const;
-const SHOWN_MOMENTS = 11;
-/** Goals and red cards stay when a wild game has more than the page can hold. */
-const heavy = (moment: Moment) => moment.kind !== "yellow";
 
 /** Before kick-off: how both teams have been doing. Afterwards: what happened, and the numbers. */
 export const MatchSummary = ({
@@ -37,10 +35,16 @@ export const MatchSummary = ({
   table,
   started,
   ended,
+  onMatch,
+  onPlayer,
+  onTeam,
 }: {
   away?: Team;
   ended: boolean;
   home?: Team;
+  onMatch(match: Match): void;
+  onPlayer(moment: Moment): void;
+  onTeam(team: Team): void;
   report?: CenterReport;
   started: boolean;
   table?: readonly TableRow[];
@@ -51,16 +55,16 @@ export const MatchSummary = ({
       <div class={styles.columns}>
         {[home, away].map((team) => {
           const row = table?.find((entry) => entry.id === team?.team.id);
-          const form = formOf(report, team?.team.id);
+          const form = formOf(report, team?.team.id, team?.team.displayName);
           return (
             <section class={styles.panel} key={team?.team.id}>
-              <h3>
+              <Stop class={styles.panelHead} onPress={() => team && onTeam(team)}>
                 {team && teamName(team.team.displayName, team.team.id)}
                 {row && <small>{t("sadu.rankPoints", { rank: row.rank, points: row.points })}</small>}
-              </h3>
+              </Stop>
               <p class={styles.formTitle}>{t("sadu.form")}</p>
               {form.map((game) => (
-                <div class={styles.formRow} key={game.id}>
+                <Stop class={styles.formRow} key={game.id} onPress={() => onMatch(game.match)}>
                   <i data-result={game.result}>{t(FORM[game.result])}</i>
                   <span>{teamName(game.opponent, game.opponentId)}</span>
                   {game.penalties && (
@@ -69,7 +73,7 @@ export const MatchSummary = ({
                     </small>
                   )}
                   <b dir="ltr">{game.score}</b>
-                </div>
+                </Stop>
               ))}
               {!form.length && <p class={styles.note}>{report ? "—" : t("sadu.centerLoading")}</p>}
             </section>
@@ -79,7 +83,6 @@ export const MatchSummary = ({
     );
   }
   const moments = momentsOf(report);
-  const listed = moments.length > SHOWN_MOMENTS ? moments.filter(heavy).slice(0, SHOWN_MOMENTS) : moments;
   const stats = statsOf(report, home?.team.id, away?.team.id);
   // Some cups come with a result and nothing else.
   if (report && ended && !moments.length && !stats.length) {
@@ -87,18 +90,23 @@ export const MatchSummary = ({
   }
   return (
     <div class={styles.columns}>
-      <section class={styles.panel}>
-        {listed.map((moment) => (
-          <div class={styles.moment} key={moment.id} data-side={moment.teamId === away?.team.id ? "away" : "home"}>
+      <section class={styles.panel} data-scroll>
+        {moments.map((moment) => (
+          <Stop
+            class={styles.moment}
+            key={moment.id}
+            data-side={moment.teamId === away?.team.id ? "away" : "home"}
+            onPress={() => onPlayer(moment)}
+          >
             <span>
               <i data-kind={moment.kind} />
               {moment.player}
               {moment.kind in NOTES && <small>{t(NOTES[moment.kind as keyof typeof NOTES])}</small>}
             </span>
             <b dir="ltr">{moment.minute}</b>
-          </div>
+          </Stop>
         ))}
-        {!listed.length && <p class={styles.note}>{t(report ? "sadu.noMoments" : "sadu.centerLoading")}</p>}
+        {!moments.length && <p class={styles.note}>{t(report ? "sadu.noMoments" : "sadu.centerLoading")}</p>}
       </section>
       <section class={styles.panel}>
         {stats.map((row) => {

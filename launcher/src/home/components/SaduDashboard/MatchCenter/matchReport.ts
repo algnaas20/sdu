@@ -1,8 +1,14 @@
 import type { Match, Team } from "../dashboardData";
+import { slimMatch } from "../matchFeed";
 
 /** What the match sheet reads from ESPN, cut down to the parts it shows. */
 interface RosterPlayer {
-  readonly athlete: { readonly displayName?: string; readonly lastName?: string; readonly shortName?: string };
+  readonly athlete: {
+    readonly displayName?: string;
+    readonly id?: string;
+    readonly lastName?: string;
+    readonly shortName?: string;
+  };
   readonly formationPlace?: string;
   readonly jersey?: string;
   readonly plays?: readonly {
@@ -15,6 +21,7 @@ interface RosterPlayer {
   }[];
   readonly position?: { readonly abbreviation?: string };
   readonly starter?: boolean;
+  readonly stats?: readonly { readonly name: string; readonly value?: number }[];
   readonly subbedIn?: boolean;
   readonly subbedOut?: boolean;
 }
@@ -43,11 +50,14 @@ export interface CenterReport {
     readonly officials?: readonly { readonly displayName: string }[];
     readonly venue?: { readonly fullName: string };
   };
-  readonly header?: { readonly competitions?: Match["competitions"] };
+  readonly header?: {
+    readonly competitions?: Match["competitions"];
+    readonly league?: { readonly name?: string; readonly slug?: string };
+  };
   readonly keyEvents?: readonly {
     readonly clock?: { readonly displayValue?: string };
     readonly id?: string;
-    readonly participants?: readonly { readonly athlete?: { readonly displayName?: string } }[];
+    readonly participants?: readonly { readonly athlete?: { readonly displayName?: string; readonly id?: string } }[];
     readonly scoringPlay?: boolean;
     readonly team?: { readonly id?: string };
     readonly type?: { readonly type?: string };
@@ -75,6 +85,7 @@ export interface Moment {
   readonly kind: MomentKind;
   readonly minute: string;
   readonly player: string;
+  readonly playerId?: string;
   readonly teamId?: string;
 }
 
@@ -103,6 +114,7 @@ export const momentsOf = (summary: CenterReport | undefined): Moment[] =>
         kind,
         minute: event.clock?.displayValue ?? "",
         player: event.participants?.[0]?.athlete?.displayName ?? "",
+        playerId: event.participants?.[0]?.athlete?.id,
         teamId: event.team?.id,
       }
     );
@@ -148,6 +160,8 @@ export const statsOf = (summary: CenterReport | undefined, homeId?: string, away
 
 export interface FormGame {
   readonly id: string;
+  /** Enough of the game to open it; ESPN says which league it was once it is read. */
+  readonly match: Match;
   readonly opponent: string;
   readonly opponentId?: string;
   /** Own penalties first, when they decided a draw. */
@@ -156,8 +170,11 @@ export interface FormGame {
   readonly score: string;
 }
 
+/** ESPN finds a game under this name whatever its league is. */
+export const ANY_LEAGUE = "all";
+
 /** The last five of one team, newest first; the score starts with that team's own goals. */
-export const formOf = (summary: CenterReport | undefined, teamId?: string): FormGame[] =>
+export const formOf = (summary: CenterReport | undefined, teamId?: string, ownName = ""): FormGame[] =>
   pick(
     [...(summary?.lastFiveGames?.find((entry) => teamId && entry.team.id === teamId)?.events ?? [])].sort(
       (one, other) => Date.parse(other.gameDate) - Date.parse(one.gameDate),
@@ -172,8 +189,22 @@ export const formOf = (summary: CenterReport | undefined, teamId?: string): Form
       const their = atHome ? game.awayTeamScore : game.homeTeamScore;
       const ownKicks = Number((atHome ? game.homeShootoutScore : game.awayShootoutScore) ?? 0);
       const theirKicks = Number((atHome ? game.awayShootoutScore : game.homeShootoutScore) ?? 0);
+      const side = (home: boolean): Team => ({
+        homeAway: home ? "home" : "away",
+        score: home ? game.homeTeamScore : game.awayTeamScore,
+        team:
+          home === atHome
+            ? { id: teamId, displayName: ownName }
+            : { id: game.opponent?.id, displayName: game.opponent?.displayName ?? "" },
+      });
       return {
         id: game.id,
+        match: {
+          id: game.id,
+          date: game.gameDate,
+          league: { slug: ANY_LEAGUE },
+          competitions: [{ status: { type: { state: "post" } }, competitors: [side(true), side(false)] }],
+        },
         opponent: game.opponent?.displayName ?? "",
         opponentId: game.opponent?.id,
         result,
@@ -187,9 +218,14 @@ export const formOf = (summary: CenterReport | undefined, teamId?: string): Form
 
 export interface PitchPlayer {
   readonly card?: "red" | "yellow";
+  readonly fullName: string;
   readonly goals: number;
+  readonly id?: string;
   readonly name: string;
   readonly number: string;
+  readonly position: string;
+  /** What he did in this game, by ESPN's names. */
+  readonly stats: Readonly<Record<string, number>>;
   /** The minute he left or came in. */
   readonly swap?: string;
 }
@@ -234,6 +270,13 @@ const pitchPlayer = (player: RosterPlayer): PitchPlayer => {
   const booked = plays.some((play) => play.yellowCard) ? "yellow" : undefined;
   return {
     name: player.athlete.lastName ?? player.athlete.shortName ?? player.athlete.displayName ?? "",
+    id: player.athlete.id,
+    fullName: player.athlete.displayName ?? player.athlete.lastName ?? "",
+    position: player.position?.abbreviation ?? "",
+    stats: (player.stats ?? []).reduce<Record<string, number>>(
+      (all, { name, value }) => (value === undefined ? all : { ...all, [name]: value }),
+      {},
+    ),
     number: player.jersey ?? "",
     goals: plays.filter((play) => play.didScore && !play.ownGoal).length,
     card: plays.some((play) => play.redCard) ? "red" : booked,
@@ -278,6 +321,17 @@ export const lineupOf = (summary: CenterReport | undefined, teamId?: string): Li
     ),
     substitutes: (side?.roster ?? []).filter((player) => !player.starter && player.subbedIn).map(pitchPlayer),
   };
+};
+
+/** A player of either team, wherever his name was pressed. */
+export const playerOf = (summary: CenterReport | undefined, id: string | undefined): PitchPlayer | undefined => {
+  for (const side of summary?.rosters ?? []) {
+    const found = side.roster?.find((player) => id && player.athlete.id === id);
+    if (found) {
+      return pitchPlayer(found);
+    }
+  }
+  return undefined;
 };
 
 // ---- League table --------------------------------------------------------------------------------------------------
@@ -346,6 +400,7 @@ export interface CupBoard {
     readonly calendar?: readonly (
       string | { readonly entries?: readonly { readonly label?: string; readonly startDate: string }[] }
     )[];
+    readonly name?: string;
     readonly season?: { readonly endDate?: string; readonly startDate?: string; readonly year?: number };
   }[];
 }
@@ -364,6 +419,8 @@ export interface CupTie {
   readonly date: string;
   readonly id: string;
   readonly live: boolean;
+  /** The game to open: the one to come or, once all is played, the last. */
+  readonly match: Match;
   readonly over: boolean;
   readonly sides: readonly [CupSide, CupSide];
   /** 0 or 1 once somebody is through. */
@@ -446,6 +503,7 @@ const tieOf = (games: readonly CupEvent[]): CupTie => {
     id: first.id,
     date: (games.find((game) => state(game) !== "post") ?? last).date,
     live: games.some((game) => state(game) === "in"),
+    match: slimMatch(games.find((game) => state(game) !== "post") ?? last),
     over,
     sides: [side(0), side(1)],
     winner: over && winner >= 0 ? winner : undefined,
@@ -508,26 +566,45 @@ export interface Statistics {
     readonly leaders?: readonly {
       readonly athlete?: {
         readonly displayName?: string;
+        readonly id?: string;
         readonly team?: { readonly displayName?: string; readonly id?: string };
       };
+      readonly shortDisplayValue?: string;
       readonly value?: number;
     }[];
     readonly name?: string;
   }[];
 }
+export interface Season {
+  readonly assists?: number;
+  readonly goals?: number;
+  readonly matches?: number;
+}
 export interface Scorer {
   readonly count: number;
+  readonly id?: string;
   readonly name: string;
+  readonly season: Season;
   readonly team?: string;
   readonly teamId?: string;
 }
+/** ESPN writes a season as "M: 14, G: 20: A: 4". */
+export const seasonOf = (text = ""): Season => {
+  const value = (letter: string) => {
+    const found = new RegExp("\\b" + letter + ":\\s*(\\d+)").exec(text);
+    return found ? Number(found[1]) : undefined;
+  };
+  return { matches: value("M"), goals: value("G"), assists: value("A") };
+};
 const SCORERS = 10;
 export const scorersOf = (statistics: Statistics | undefined, name: "assistsLeaders" | "goalsLeaders"): Scorer[] =>
   (statistics?.stats?.find((entry) => entry.name === name)?.leaders ?? [])
     .filter((leader) => leader.athlete?.displayName && leader.value)
     .slice(0, SCORERS)
     .map((leader) => ({
+      id: leader.athlete?.id,
       name: leader.athlete?.displayName ?? "",
+      season: seasonOf(leader.shortDisplayValue),
       team: leader.athlete?.team?.displayName,
       teamId: leader.athlete?.team?.id,
       count: leader.value ?? 0,

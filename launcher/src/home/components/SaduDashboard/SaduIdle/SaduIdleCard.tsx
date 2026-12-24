@@ -23,7 +23,7 @@ import { IdleMoon } from "./IdleMoon";
 import styles from "./SaduIdleCard.module.css";
 import { useIdleDrift } from "./useIdleDrift";
 
-/** Whole motifs across the card: 728 px of a 31.6 px motif. */
+/** Whole motifs across the card: 553 px of a 23.7 px motif. */
 const WEAVE = 23;
 
 /** Hours and minutes left. The idle screen counts no seconds: every change of a digit is a picture to draw. */
@@ -33,7 +33,8 @@ const left = (ms: number) => {
 };
 
 /**
- * The idle screen: one dim piece of brown glass on black, always moving. It says the time, the date with tonight's
+ * The idle screen: one small, very dim piece of brown glass on black, always moving; small enough that no part of the
+ * panel lies under it wherever it goes. It says the time, the date with tonight's
  * moon, the way to the next prayer, the weather, and the game that is on or has just ended.
  */
 export const SaduIdleCard = ({
@@ -60,7 +61,7 @@ export const SaduIdleCard = ({
     if (!canvas || !host || !host.offsetWidth) {
       return;
     }
-    const shape = { width: host.offsetWidth, height: host.offsetHeight, radius: 48 };
+    const shape = { width: host.offsetWidth, height: host.offsetHeight, radius: 36 };
     canvas.width = shape.width;
     canvas.height = shape.height;
     canvas.getContext("2d")?.putImageData(new ImageData(glassLight(shape), shape.width, shape.height), 0, 0);

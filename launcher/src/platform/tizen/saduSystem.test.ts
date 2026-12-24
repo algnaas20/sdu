@@ -59,7 +59,10 @@ test("checks the top native application and limits maintenance to Home helpers",
   const command = (JSON.parse(requests[0]?.body ?? "{}") as { cmd: string }).cmd;
   expect(command).toContain("front_pid=");
   expect(command).toContain('"$front_app" != DclHome001.Home');
-  expect(command).toContain("com.samsung.tv.home.sidebar");
+  // What the remote's Settings key opens is closed only when memory is short: opening it from nothing takes seconds.
+  expect(command).toContain('-ge 350 ] || short="com.samsung.tv.quicklaunch com.samsung.tv.home.sidebar"');
+  expect(/allowed="([^"]*)"/.exec(command)?.[1]).not.toMatch(/quicklaunch|sidebar/);
+  expect(/allowed="([^"]*)"/.exec(command)?.[1]).toMatch(/ \$short$/);
   for (const important of [
     "com.samsung.tv.quicksetting",
     "org.tizen.menu",
@@ -81,7 +84,7 @@ test("sends the watcher update with the first cleanup only, not with each mainte
   await vi.advanceTimersByTimeAsync(500);
   expect(requests[0]?.body).toContain("printf %s");
   const first = (JSON.parse(requests[0]?.body ?? "{}") as { cmd: string }).cmd;
-  expect(first.indexOf("nohup /bin/sh -c \"$(printf")).toBe(0);
+  expect(first.indexOf('nohup /bin/sh -c "$(printf')).toBe(0);
   requests[0]?.onload();
   await vi.advanceTimersByTimeAsync(30000);
   const later = requests.slice(1).map((request) => (JSON.parse(request.body) as { cmd: string }).cmd);

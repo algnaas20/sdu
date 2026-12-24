@@ -41,6 +41,7 @@ export const DEFAULT_SETTINGS: SettingsDefaults = {
   saduBackgroundCloseHours: 12,
   saduIdleOverHdmi: false,
   saduRemoteRemap: false,
+  saduGlassClarity: 60,
   saduHijriShift: 0,
   saduSleep: null,
   saduCity: null,

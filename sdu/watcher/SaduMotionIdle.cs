@@ -118,6 +118,16 @@ public static class SaduMotionIdle {
   captureState+=" range="+min+":"+max+" mean="+(sum/sample.Length)+" size="+width+"x"+height;return max-min>=8 && sum/sample.Length>=8;
  }
  static bool Changed(byte[] before,byte[] after){int changed=0,total=0;for(int i=0;i<after.Length;i++){int delta=Math.Abs(after[i]-before[i]);total+=delta;if(delta>=8)changed++;}return changed>=8||total>=after.Length;}
+ // A Samsung picture panel on screen, of any size: the side panel covers only part of the app under it. Hidden windows
+ // of a panel kept in memory say NO in the composition column and do not count.
+ static string Editor(string windows,string apps){
+  foreach(string line in windows.Split('\n')){
+   var fields=Regex.Split(line.Trim(),@"\s+");
+   if(fields.Length<18||!int.TryParse(fields[3],out int pid)||pid<=0||!Regex.IsMatch(line,@"\b(?:DV|CL)\b"))continue;
+   var match=Regex.Match(apps,@"(?m)^\s*([^\s]+)\s+\("+pid+@"\)\s*$");
+   if(match.Success&&SaduAppProfiles.Editors.Contains(match.Groups[1].Value))return match.Groups[1].Value;
+  }return "";
+ }
  static string Foreground(string windows){
   foreach(string line in windows.Split('\n')) {var fields=Regex.Split(line.Trim(),@"\s+");
    if(fields.Length<18||!Regex.IsMatch(fields[0],@"^\d+$")||fields[1].Length<3)continue;
@@ -131,8 +141,8 @@ public static class SaduMotionIdle {
  }
  public static int Main(){
   IntPtr request=Marshal.AllocHGlobal(512),y=Marshal.AllocHGlobal(960*540),uv=Marshal.AllocHGlobal(960*540);
-  bool enabled=true,active=false,ownsVisual=false;int seconds=60,tick=0;string previous="";byte[] baseline=null;
-  var appProfiles=new SaduAppProfiles(Root.TrimEnd('/'),new SaduAppProfiles.NativeBackend());
+  bool enabled=true,active=false,ownsVisual=false,reported=false;int seconds=60,tick=0;string previous="";byte[] baseline=null;
+  var picture=new SaduAppProfiles.NativeBackend();var appProfiles=new SaduAppProfiles(Root.TrimEnd('/'),picture);
   try {
    OpenInputs();idlePid=IdlePid();active=IdleRunning();
    while(true){
@@ -163,17 +173,23 @@ public static class SaduMotionIdle {
     }
     // Home alone on screen with no key for two minutes: nothing can change the picture settings, so look every 10 s.
     bool resting=lastForeground=="DclHome001.Home"&&now-activity>120;
-    if(tick%(resting?40:8)==0){
+    // Another app follows a key, and HDR is reported by the TV: look at once then, and every 2 s otherwise. Home itself
+    // is looked at half as often, so moving over its cards stays smooth.
+    int every=resting?40:now-activity<15?(lastForeground=="DclHome001.Home"?4:2):8;
+    try{reported|=picture.Reported();}catch{}
+    if((reported&&tick%2==0)||tick%every==0){
+     reported=false;
      try {
       bool profilesEnabled=File.Exists(Root+"app-profiles-enabled");
       string profileApp="";
       // With profiles off, the 12 h close and the Vetro check need the foreground only once a minute, not every 2 s.
-      if((profilesEnabled||tick%240==0)&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible.Contains("Display State: On"))profileApp=Foreground(visible);}
+      string editor="";
+      if((profilesEnabled||tick%240==0)&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible.Contains("Display State: On")){profileApp=Foreground(visible);if(profilesEnabled)editor=Editor(visible,Shell("app_launcher -S"));}}
       if(profileApp!="")lastSeen[profileApp]=now;
       // A failed read (screen off, shell timeout) keeps the last app seen and allows no Vetro close this round.
       if(profilesEnabled||tick%240==0){foregroundRead=profileApp!="";if(foregroundRead)lastForeground=profileApp;}
       if(active&&previous!="")lastSeen[previous]=now;
-      string result=appProfiles.Observe(profileApp,profilesEnabled);
+      string result=appProfiles.Observe(editor==""?profileApp:editor,profilesEnabled);
       File.WriteAllText("/tmp/sadu-app-profile-status",result);
      }catch{}
     }

@@ -1,12 +1,11 @@
+import { keyboardRepairCommand } from "./saduKeyboard";
 import { watcherStartCommand } from "./saduWatcherStart";
 import { watcherUpdateCommand } from "./saduWatcherUpdate";
 
 const STOCK_HOME_APPS = [
   "com.samsung.tv.csfs",
   "com.samsung.tv.homeupdateview",
-  "com.samsung.tv.quicklaunch",
   "com.samsung.tv.home.media",
-  "com.samsung.tv.home.sidebar",
   "com.samsung.tv.home.art",
   "com.samsung.tv.home.game",
   "com.samsung.tv.gamehome",
@@ -14,6 +13,12 @@ const STOCK_HOME_APPS = [
   "com.samsung.tv.coba.newhome",
   "com.samsung.tv.coba.home-notification",
 ] as const;
+/**
+ * What the remote's Settings key opens. Closed, each press starts them from nothing (several seconds of loading), so
+ * they stay in memory and go only when the TV is short of it.
+ */
+const SETTINGS_KEY_APPS = ["com.samsung.tv.quicklaunch", "com.samsung.tv.home.sidebar"] as const;
+const SHORT_OF_MEMORY_MB = 350;
 const REQUEST_TIMEOUT_MS = 8000;
 const CLEANUP_DELAY_MS = 500;
 const MAINTENANCE_INTERVAL_MS = 30000;
@@ -160,7 +165,7 @@ export const startSamsungHomeCleanup = (): (() => void) => {
     const startWatcher = watcherStartCommand;
     const command =
       // Once per Home start or return: bring an installed watcher up to the copy this launcher carries.
-      (syncedIdle ? "" : watcherUpdateCommand() + "\n") +
+      (syncedIdle ? "" : watcherUpdateCommand() + "\n" + keyboardRepairCommand() + "\n") +
       startWatcher +
       "\n" +
       // A native settings overlay can cover Home without hiding its web document.
@@ -169,9 +174,11 @@ export const startSamsungHomeCleanup = (): (() => void) => {
       "front_pid=$(enlightenment_info -topvwins 2>/dev/null | awk '$1 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ && $4 > 0 && /(^|[[:space:]])(CL|DV)([[:space:]]|$)/ && !/volume-app|VirtualRemoteControl/ {print $4; exit}')\n" +
       'front_app=$(printf \'%s\\n\' "$running_apps" | awk -v pid="$front_pid" \'$2 == "(" pid ")" {print $1; exit}\')\n' +
       'if [ "$front_app" != DclHome001.Home ] && [ "$front_app" != SaduIdle01.Idle ]; then printf \'preserved:%s\\n\' "$front_app"; exit 0; fi\n' +
+      "free_mb=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo); short=\n" +
+      `[ "\${free_mb:-9999}" -ge ${SHORT_OF_MEMORY_MB} ] || short="${SETTINGS_KEY_APPS.join(" ")}"\n` +
       'printf \'%s\\n\' "$running_apps" "$(ps -eo args)" | awk -v allowed="' +
       STOCK_HOME_APPS.join(" ") +
-      '" \'BEGIN {n=split(allowed,a," "); for(i=1;i<=n;i++) keep[a[i]]=1} {if($1 in keep) found[$1]=1; for(id in keep) for(j=1;j<=3 && j<=NF;j++) if(index($j,"/" id "/")) found[id]=1} END {for(id in found) print id}\' | while IFS= read -r id; do app_launcher -k "$id" >/dev/null 2>&1 || true; done';
+      ' $short" \'BEGIN {n=split(allowed,a," "); for(i=1;i<=n;i++) keep[a[i]]=1} {if($1 in keep) found[$1]=1; for(id in keep) for(j=1;j<=3 && j<=NF;j++) if(index($j,"/" id "/")) found[id]=1} END {for(id in found) print id}\' | while IFS= read -r id; do app_launcher -k "$id" >/dev/null 2>&1 || true; done';
     cleanupTask = requestSaduSystem("/exec", { cmd: command })
       .then(() => {
         running = false;

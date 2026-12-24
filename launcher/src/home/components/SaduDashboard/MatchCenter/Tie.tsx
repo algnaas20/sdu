@@ -1,13 +1,23 @@
-import { formatShortDate, formatTime } from "../dashboardData";
+import { formatShortDate, formatTime, type Match } from "../dashboardData";
 import { teamName } from "../names";
 import { TeamBadge } from "../TeamBadge";
 
 import styles from "./MatchCenter.module.css";
 import type { CupTie } from "./matchReport";
+import { Stop } from "./Stop";
 
 /** Two teams and their goals; the one that went out is dimmed. */
-export const Tie = ({ tie, teamIds }: { teamIds: readonly (string | undefined)[]; tie: CupTie }) => (
-  <div
+export const Tie = ({
+  tie,
+  teamIds,
+  onOpen,
+}: {
+  onOpen(match: Match): void;
+  teamIds: readonly (string | undefined)[];
+  tie: CupTie;
+}) => (
+  <Stop
+    onPress={() => onOpen(tie.match)}
     class={styles.tie}
     data-own={tie.sides.some((side) => side.id && teamIds.includes(side.id)) ? "true" : undefined}
     data-live={tie.live ? "true" : undefined}
@@ -32,5 +42,5 @@ export const Tie = ({ tie, teamIds }: { teamIds: readonly (string | undefined)[]
         <span>{formatTime(tie.date)}</span>
       </time>
     )}
-  </div>
+  </Stop>
 );
