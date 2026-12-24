@@ -18,7 +18,7 @@ export const categoryText = (category: (typeof categories)[number]) =>
     ? ({ title: "sadu.performanceSettings", hint: "sadu.performanceSettingsHint" } as const)
     : category;
 // Retired panes keep their ids so their (unmounted) components still type-check.
-export type Category = VisibleCategory | "language" | "status" | "wallpaper" | "weather";
+export type Category = VisibleCategory | "language" | "status" | "weather";
 export interface SettingsDrawerState {
   category: Category;
   expanded: boolean;

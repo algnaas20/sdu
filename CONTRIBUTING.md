@@ -81,10 +81,9 @@ Keep service rules, validation, timers and cancellation in Node unit tests. Use
 component tests for view state and input handling that does not require browser
 layout. The browser suite covers startup in each shipped entry, app launch and
 favourites, Settings persistence and text input, weather search, Continue Watching,
-HDMI and Live TV, Samsung Home, watcher startup and recovery, Fireplace and wallpaper
-editors. It also keeps a compatibility smoke test with newer APIs disabled, Performance
+HDMI and Live TV, Samsung Home, watcher startup and recovery and Fireplace. It also keeps a compatibility smoke test with newer APIs disabled, Performance
 mode, startup error capture and two header layout checks: Classic in English and Glass
-in Arabic. It does not test every theme, locale, clock layout, animation or spacing value.
+in Arabic. It does not test every locale, clock layout, animation or spacing value.
 
 Test shared behaviour once in the compiled launcher. Add a browser case only when a
 critical journey or browser-specific integration is missing. Use Node and component
@@ -112,11 +111,10 @@ For a local performance audit, serve a compiled build and run
 `node tools/benchmark-launcher.mjs --url http://localhost:8000/ --cpu 4 --output /tmp/launcher-performance.json`.
 The audit measures synthetic arrow-key handling, time to two animation frames,
 style/layout work, startup readiness, retained heap and idle main-thread work.
-It compares animated/static wallpaper, hidden status widgets and Performance mode.
+It compares hidden status widgets and Performance mode.
 Use the same browser, CPU throttle and sample count for before/after builds.
 Desktop CPU throttling does not reproduce TV hardware or physical remote latency.
-On slower TVs, **Settings → Appearance → Performance mode** stops wallpaper motion
-and UI transitions. Time, date and weather visibility remain separate settings.
+On slower TVs, **Settings → Appearance → Performance mode** stops UI transitions. Time, date and weather visibility remain separate settings.
 
 Use Node.js 22.12 or newer, or Node 20.19+ within the 20.x series, as required by Vite.
 CI uses the latest Node 20.x. The watcher tests use mock clocks and network replies to cover the Art Mode protocol, status checks,
@@ -169,10 +167,10 @@ screens or app composition; ESLint enforces this dependency rule.
 
 The [English catalogue](launcher/src/shared/i18n/en.json) defines the keys for
 launcher text, including accessibility labels, placeholders, status, and error
-messages. To add a language, copy the file and translate the values. Keep the keys
-and placeholder names such as `{{name}}`. Register the file and the language's
-native name in [catalogues.ts](launcher/src/shared/i18n/catalogues.ts) using a
-canonical BCP 47 tag. Registered catalogues ship in the offline TV package.
+messages. The launcher speaks Arabic and English; both catalogues are complete, are
+registered in [catalogues.ts](launcher/src/shared/i18n/catalogues.ts) and ship in the
+offline TV package, because every catalogue is parsed at each start. Keep the keys and
+placeholder names such as `{{name}}` the same in both.
 
 Use `useTranslation()` in Preact views and `A.translate()` at legacy display
 points. Translate full phrases and pass their variable parts as placeholders.
@@ -202,7 +200,6 @@ and representative Arabic layout. Add translation edge cases to the fast tests.
 | `launcher/src/index.ts`           | Shared Home and Settings bundle entry                                                           |
 | `launcher/src/app/`               | Application assembly, shared preference ownership and UI teardown                               |
 | `launcher/src/contracts/`         | Screen-independent preferences, app/input/feed types and bridge protocols                       |
-| `launcher/src/backgrounds/`       | Wallpaper scenes, background bridge and canvas animation                                        |
 | `launcher/src/status/`            | Shared status views and hooks; one Clock with compact and expanded layouts                      |
 | `launcher/src/services/`          | TypeScript preferences, apps, inputs, clock, network, weather and Continue Watching services    |
 | `launcher/src/platform/tizen/`    | Typed boundary for the existing TV and browser services                                         |
@@ -253,8 +250,8 @@ Continue Watching owns immutable feed snapshots and bounded retries. Home and Se
 its arrays directly; Samsung and Stremio adapters retain transport and launching. The service
 survives hot reload, and its disposer releases requests, timers and subscriptions.
 `Clock` owns time/date presentation and uses layout variants. `WeatherStatus` and
-`NetworkStatus` own their markup. Component CSS has one owner; each theme's paint
-is defined in its `launcher/css/theme-<id>.css`. Semantic IDs remain stable for service and
+`NetworkStatus` own their markup. Component CSS has one owner; shared paint
+is defined in `launcher/css/theme.css`. Semantic IDs remain stable for service and
 test integration. See [style rules](docs/styles.md) for the cascade and CSS checks.
 
 ## Working on the launcher

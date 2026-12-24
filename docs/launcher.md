@@ -16,15 +16,9 @@ These browser previews use sample data.
 
 - **Appearance.** Choose an **App size** from **Tiny** to **Very large**.
   Choose **Grid** or **Scroll** under **Home app layout**.
-- **Backgrounds.** Choose a solid colour, gradient, or animated background. Select
-  **Custom** under **Solid colour** or **Gradients** to make your own. Adjust the
-  speed of animated backgrounds and preview them. Optional
-  [dynamic weather wallpapers](dynamic-weather-wallpapers.md) use nine bundled scenes. See their
-  [credits and redistribution terms](../launcher/assets/weather/CREDITS.md).
 - **Weather.** Search for your town or postcode, or use the approximate location.
   Choose the temperature units and whether to show weather or the place name.
-  Hiding weather stops location and forecast requests when dynamic weather
-  wallpapers are off.
+  Hiding weather stops location and forecast requests.
 - **Clock & status.** Choose **No time** or **No date** to hide either item.
   Use **Network indicator visibility** to show or hide Ethernet or Wi-Fi status.
 - **Inputs.** Rename HDMI inputs and choose whether to show disconnected ports

@@ -21,10 +21,9 @@ test("compiled launcher uses the production page, local scripts and the Preact l
     "production markup is not rewritten at build time",
   );
   assert.match(html, /<div id="home-root"><\/div>/);
-  assert.match(html, /<div id="background-root"><\/div>/);
   assert.match(html, /<div id="settings-root"><\/div>/);
   assert.match(html, /<div id="fireplace-root"><\/div>/);
-  assert.match(html, /<div id="weather-photo-root" aria-hidden="true"><\/div>/);
+  assert.doesNotMatch(html, /background-root|weather-photo-root/, "nothing is painted behind the Sadu wallpaper");
   assert.doesNotMatch(html, /type="module"|https?:[^"']+\.js|@vite\/client|\/src\//);
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((match) => match[1]);
   assert.ok(scripts.includes("js/launcher-ui.js"));
@@ -116,10 +115,7 @@ test("compilation preserves runtime scripts, CSS, service and app identity", () 
   for (const file of readdirSync(path.join(root, "launcher/css"))) {
     assert.equal(read(output, `css/${file}`), read(path.join(root, "launcher"), `css/${file}`));
   }
-  for (const [, font] of read(output, "css/fonts.css").matchAll(/url\("\.\.\/(fonts\/[^"]+)"\)/g)) {
-    assert.ok(existsSync(path.join(output, font)), font);
-    assert.match(read(output, path.posix.join(path.posix.dirname(font), "OFL.txt")), /SIL OPEN FONT LICENSE/);
-  }
+  assert.equal(existsSync(path.join(output, "fonts")), false, "the Sadu fonts travel with their component");
   assert.deepEqual(readdirSync(path.join(output, "service")).sort(), [
     "artmode.js",
     "diagnostics-context.js",

@@ -5,10 +5,7 @@ import { CinemaBackdrop } from "./CinemaBackdrop";
 
 test("keeps the current artwork visible while its replacement loads", () => {
   const onError = vi.fn();
-  const onVisibilityChange = vi.fn();
-  const view = (src?: string, pending = false) => (
-    <CinemaBackdrop src={src} pending={pending} onError={onError} onVisibilityChange={onVisibilityChange} />
-  );
+  const view = (src?: string, pending = false) => <CinemaBackdrop src={src} pending={pending} onError={onError} />;
   const { container, rerender } = render(view("/first.jpg"));
   const visibleArtwork = () => container.querySelector('[data-cinema-backdrop][data-visible="true"]');
 
@@ -22,9 +19,7 @@ test("keeps the current artwork visible while its replacement loads", () => {
   expect(visibleArtwork()?.getAttribute("src")).toBe("/first.jpg");
   fireEvent.load(container.querySelector('img[src="/second.jpg"]')!);
   expect(visibleArtwork()?.getAttribute("src")).toBe("/second.jpg");
-  expect(onVisibilityChange.mock.calls).toEqual([[true]]);
 
   rerender(view());
   expect(visibleArtwork()).toBeNull();
-  expect(onVisibilityChange.mock.calls).toEqual([[true], [false]]);
 });

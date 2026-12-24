@@ -85,13 +85,6 @@ def build_launcher(root, output, tag=None):
         files.extend((launcher / directory).rglob(f"*{suffix}"))
     files.extend(path for path in (launcher / "fonts").rglob("*") if path.is_file())
     html = (launcher / "index.html").read_text(encoding="utf-8")
-    if 'id="weather-photo-root"' in html:
-        # The bundled wallpaper view loads these local scenes. Keep their provenance
-        # with them, and fail packaging rather than silently publishing a broken WGT.
-        scenes = ("sun", "partly", "cloud", "rain", "storm", "snow", "fog", "night", "sunset")
-        weather = launcher / "assets/weather"
-        files.extend(weather / f"{scene}.jpg" for scene in scenes)
-        files.extend(weather / name for name in ("CREDITS.md", "MANIFEST.json"))
     for name in (
         "js/launcher-ui.js",
         "service/index.js",

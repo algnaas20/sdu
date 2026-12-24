@@ -42,7 +42,6 @@ function harness(mode = "deferred", saved = ["youtube.id"]) {
   };
   const A = {
     config: launcherConfig,
-    applyBackground() {},
     tizen: {
       application: {
         getAppsInfo(done, fail) {

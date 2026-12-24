@@ -4,7 +4,6 @@ const vm = require("node:vm");
 
 const { loadTypeScript } = require("./helpers/load_typescript.cjs");
 const { launcherConfig } = loadTypeScript("launcher/src/launcherConfig.ts");
-const { createWeatherPhoto } = loadTypeScript("launcher/src/backgrounds/createWeatherPhoto.ts");
 
 const { createWeatherService } = loadTypeScript("launcher/src/services/createWeatherService.ts");
 const { createWeatherPlatform } = loadTypeScript("launcher/src/platform/tizen/createWeatherPlatform.ts");
@@ -809,21 +808,6 @@ test("zero is a valid temperature and null cannot appear as zero", () => {
   assert.equal(h.weather.getSnapshot().temperature, 0);
 });
 
-test("wallpaper is a weather consumer even when the widget is hidden; turning both off aborts polling", () => {
-  const h = harness({
-    settings: { showWeather: false, weatherPhoto: true, weatherLocation: london },
-  });
-  h.start();
-  assert.equal(h.requests.length, 1);
-  assert.equal(h.weather.getSnapshot().visible, false);
-  const url = new URL(h.requests[0].url);
-  assert.equal(url.searchParams.get("daily"), "sunrise,sunset");
-  assert.equal(url.searchParams.get("timezone"), "UTC");
-  h.preferences.weatherPhoto = false;
-  h.syncSettings();
-  assert.equal(h.requests[0].aborted, true);
-  assert.equal(h.intervals.size, 0);
-});
 test("solar timestamps are UTC epochs, including explicit offsets, and old caches need no migration", () => {
   const h = harness({ settings: { weatherLocation: london } });
   h.start();
@@ -846,248 +830,12 @@ test("solar timestamps are UTC epochs, including explicit offsets, and old cache
 });
 
 const ELEVEN_PM = Date.parse("2026-10-28T23:00:00Z");
-const solarDays = (now = ELEVEN_PM) => {
-  const midnight = Math.floor(now / 86400000) * 86400000;
-  return [0, 1].map((offset) => ({
-    sunrise: midnight + offset * 86400000 + 6 * 3600000,
-    sunset: midnight + offset * 86400000 + 18 * 3600000,
-  }));
-};
-const solarForecast = (code = 0, now = ELEVEN_PM) => ({
-  current: { temperature_2m: 15, weather_code: code, is_day: 1 },
-  daily: {
-    sunrise: solarDays(now).map((day) => new Date(day.sunrise).toISOString()),
-    sunset: solarDays(now).map((day) => new Date(day.sunset).toISOString()),
-  },
-});
-const wallpaperRuntime = (h) => {
-  const images = [];
-  const photo = createWeatherPhoto(h.weather, () => h.preferences.weatherPhoto === true, {
-    document: { addEventListener() {} },
-    Date: { now: () => vm.runInContext("Date.now()", h.context) },
-    Image: function () {
-      images.push(this);
-    },
-    setInterval: () => 1,
-    clearInterval() {},
-  });
-  return {
-    images,
-    get scene() {
-      return photo.getSnapshot();
-    },
-  };
-};
-
-test("enabling wallpapers at 23:00 refreshes a fresh legacy cache immediately and never flashes daylight", () => {
-  for (const day of [undefined, 1]) {
-    const h = harness({
-      now: ELEVEN_PM,
-      saved: cached({ at: ELEVEN_PM - 5 * 60000, code: 0, day }),
-    });
-    const photo = wallpaperRuntime(h);
-    h.start();
-    assert.equal(h.requests.length, 0);
-    assert.equal(h.weather.getSnapshot().temperature, 12);
-    h.preferences.weatherPhoto = true;
-    h.syncSettings();
-    assert.equal(h.requests.length, 1);
-    assert.equal(h.intervals.size, 1);
-    assert.equal(photo.images.length, 0);
-    assert.equal(photo.scene, null);
-    h.requests[0].respond(london);
-    h.requests[1].respond(solarForecast());
-    assert.equal(photo.images.length, 1);
-    assert.match(photo.images[0].src, /night.jpg$/);
-    photo.images[0].onload();
-    assert.equal(photo.scene, "night");
-    assert.equal(h.weather.getSnapshot().temperature, 15);
-  }
-});
-
-test("current solar cache does not refresh just because wallpapers are enabled, even with cached day=1 at night", () => {
-  const h = harness({
-    now: ELEVEN_PM,
-    saved: cached({ at: ELEVEN_PM - 60000, day: 1, solar: solarDays() }),
-  });
-  h.start();
-  h.preferences.weatherPhoto = true;
-  for (let i = 0; i < 4; i++) h.syncSettings();
-  assert.equal(h.requests.length, 0);
-  assert.equal(h.intervals.size, 1);
-  assert.equal(h.weather.solarPhase(h.weather.currentReading(), ELEVEN_PM), "night");
-});
-
-test("missing, empty, malformed, wrong-day and expired solar caches request one repair at startup", () => {
-  for (const solar of [
-    undefined,
-    null,
-    [],
-    {},
-    [null],
-    [{ sunrise: NaN, sunset: ELEVEN_PM }],
-    [{ sunrise: null, sunset: ELEVEN_PM }],
-    [{ sunrise: "1", sunset: "2" }],
-    [{ sunrise: ELEVEN_PM, sunset: ELEVEN_PM }],
-    solarDays(ELEVEN_PM - 3 * 86400000),
-    solarDays(ELEVEN_PM + 3 * 86400000),
-  ]) {
-    const h = harness({
-      now: ELEVEN_PM,
-      saved: cached({ at: ELEVEN_PM, solar }),
-      settings: { weatherPhoto: true },
-    });
-    h.start();
-    h.syncSettings();
-    h.syncSettings();
-    assert.equal(h.requests.length, 1);
-    assert.equal(h.intervals.size, 1);
-  }
-});
-
-test("failed solar repair keeps widget cache and fallback, and toggles cannot cause a retry loop", () => {
-  const saved = cached({ at: ELEVEN_PM - 60000, day: 1 });
-  const h = harness({ now: ELEVEN_PM, saved, settings: { weatherPhoto: true } });
-  const photo = wallpaperRuntime(h);
-  h.start();
-  h.requests[0].ontimeout();
-  for (let i = 0; i < 5; i++) {
-    h.preferences.weatherPhoto = false;
-    h.syncSettings();
-    h.preferences.weatherPhoto = true;
-    h.syncSettings();
-  }
-  assert.equal(h.requests.length, 1);
-  assert.equal(h.intervals.size, 1);
-  assert.deepEqual(h.cached(), saved);
-  assert.equal(h.weather.getSnapshot().temperature, 12);
-  assert.equal(photo.images.length, 0);
-  h.advance(20 * 60000);
-  [...h.intervals.values()][0].fn();
-  assert.equal(h.requests.length, 2, "existing twenty-minute timer retries");
-});
-
-test("malformed fresh forecast solar data updates temperature but neither picks daylight nor retries on every render", () => {
-  const h = harness({ now: ELEVEN_PM, settings: { weatherLocation: london, weatherPhoto: true } });
-  const photo = wallpaperRuntime(h);
-  h.start();
-  h.requests[0].respond(conditions(21));
-  for (let i = 0; i < 5; i++) h.syncSettings();
-  assert.equal(h.requests.length, 1);
-  assert.equal(h.weather.getSnapshot().temperature, 21);
-  assert.equal(h.weather.solarPhase(h.weather.currentReading(), ELEVEN_PM), "");
-  assert.equal(photo.images.length, 0);
-});
-
-test("a solar repair reuses the matching in-flight widget forecast", () => {
-  const h = harness({ now: ELEVEN_PM, settings: { weatherLocation: london } });
-  h.start();
-  h.preferences.weatherPhoto = true;
-  h.syncSettings();
-  h.syncSettings();
-  assert.equal(h.requests.length, 1);
-  assert.equal(h.requests[0].aborted, undefined);
-  h.requests[0].respond(solarForecast());
-  h.syncSettings();
-  assert.equal(h.requests.length, 1);
-});
-
-test("a location change cancels repair and a late old-city response cannot choose a wallpaper", () => {
-  const h = harness({ now: ELEVEN_PM, settings: { weatherLocation: london, weatherPhoto: true } });
-  const photo = wallpaperRuntime(h);
-  h.start();
-  const old = h.requests[0];
-  h.preferences.weatherLocation = boston;
-  h.weather.refresh();
-  assert.equal(old.aborted, true);
-  old.respond(solarForecast(95));
-  assert.equal(photo.images.length, 0);
-  h.requests[1].respond(solarForecast());
-  assert.match(photo.images[0].src, /night.jpg$/);
-  assert.equal(
-    h.cached().source,
-    JSON.stringify([boston.latitude, boston.longitude, boston.name, boston.country_code]),
-  );
-});
-
-test("turning both consumers off cancels repair; re-enable starts one usable request and one timer", () => {
-  const h = harness({
-    now: ELEVEN_PM,
-    saved: cached({ at: ELEVEN_PM }),
-    settings: { showWeather: false, weatherPhoto: true },
-  });
-  h.start();
-  const old = h.requests[0];
-  h.preferences.weatherPhoto = false;
-  h.syncSettings();
-  assert.equal(old.aborted, true);
-  assert.equal(h.intervals.size, 0);
-  h.preferences.weatherPhoto = true;
-  h.syncSettings();
-  h.syncSettings();
-  assert.equal(h.requests.length, 2);
-  assert.equal(h.intervals.size, 1);
-  assert.equal(h.requests.filter((r) => !r.aborted).length, 1);
-});
-
-test("offline solar cache stays usable until its weather expiry, then falls back without hiding the widget early", () => {
-  const h = harness({
-    now: ELEVEN_PM,
-    saved: cached({ at: ELEVEN_PM - 30 * 60000, solar: solarDays(), day: 1 }),
-    settings: { weatherPhoto: true },
-  });
-  const photo = wallpaperRuntime(h);
-  h.start();
-  photo.images[0].onload();
-  h.requests[0].onerror();
-  assert.equal(photo.scene, "night");
-  assert.equal(h.weather.getSnapshot().visible, true);
-  h.advance(2 * 3600000);
-  h.tick();
-  assert.equal(photo.scene, null);
-  assert.equal(h.weather.getSnapshot().visible, false);
-});
-
-test("fresh solar forecasts select sunset, daytime weather and night rather than stale is_day", () => {
-  for (const [time, code, scene] of [
-    ["12:00", 61, "rain"],
-    ["17:30", 0, "sunset"],
-    ["17:30", 95, "storm"],
-    ["23:00", 73, "night"],
-  ]) {
-    const now = Date.parse("2026-10-28T" + time + ":00Z");
-    const h = harness({ now, settings: { weatherPhoto: true, weatherLocation: london } });
-    const photo = wallpaperRuntime(h);
-    h.start();
-    h.requests[0].respond(solarForecast(code, now));
-    assert.match(photo.images[0].src, new RegExp("/" + scene + "\\.jpg$"));
-  }
-});
-
-test("wallpapers disabled leave a fresh legacy widget cache usable without solar requests", () => {
+test("a fresh legacy widget cache stays usable without solar requests", () => {
   const h = harness({ now: ELEVEN_PM, saved: cached({ at: ELEVEN_PM - 60000, day: 1 }) });
   h.start();
   for (let i = 0; i < 4; i++) h.syncSettings();
   assert.equal(h.requests.length, 0);
   assert.equal(h.weather.getSnapshot().temperature, 12);
-  assert.equal(h.intervals.size, 1);
-});
-
-test("failed stale-cache repair is also throttled across wallpaper-only off/on toggles", () => {
-  const h = harness({
-    now: ELEVEN_PM,
-    saved: cached({ at: ELEVEN_PM - 30 * 60000 }),
-    settings: { showWeather: false, weatherPhoto: true },
-  });
-  h.start();
-  h.requests[0].onerror();
-  for (let i = 0; i < 4; i++) {
-    h.preferences.weatherPhoto = false;
-    h.syncSettings();
-    h.preferences.weatherPhoto = true;
-    h.syncSettings();
-  }
-  assert.equal(h.requests.length, 1);
   assert.equal(h.intervals.size, 1);
 });
 
@@ -1244,7 +992,7 @@ test("search cancellation aborts transport; disposal cancels all work and ignore
   assert.equal(notifications, 0);
 });
 
-test("new solar readings notify photo consumers even when widget fields do not change", () => {
+test("new solar readings notify consumers even when widget fields do not change", () => {
   const h = harness({ settings: { weatherLocation: london } });
   h.start();
   h.requests[0].respond(conditions());

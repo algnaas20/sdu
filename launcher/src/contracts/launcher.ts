@@ -1,4 +1,3 @@
-import type { MessageKey } from "../shared/i18n/catalogues";
 import type { Store } from "../shared/state/createStore";
 
 import type { AppsConfig } from "./apps";
@@ -33,18 +32,6 @@ export interface ContinueSource {
   readonly status: string;
   readonly storeId: string;
   readonly supportsSeparateBackdrop?: boolean;
-}
-type BackgroundId = Extract<MessageKey, `scene.${string}`> extends `scene.${infer Id}` ? Id : never;
-
-export interface Background {
-  readonly anim?: string;
-  readonly category?: "solid" | "gradient";
-  readonly id: BackgroundId;
-  readonly lightBackground?: boolean;
-}
-export interface BackgroundOption extends Background {
-  readonly preview: string;
-  readonly requiresWebGL: boolean;
 }
 export interface ClockPlatform {
   dateTimeFormat(locales: string[], options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat;

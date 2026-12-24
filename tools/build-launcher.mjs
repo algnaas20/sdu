@@ -71,7 +71,6 @@ if (values.android) {
     <meta charset="utf-8" />
     <meta name="viewport" content="width=1920, height=1080" />
     <title>SDU</title>
-    <link rel="stylesheet" href="css/fonts.css" />
     <link rel="stylesheet" href="css/sadu.css" />
     <link rel="stylesheet" href="js/idle.css" />
     <style>html, body { margin: 0; background: #000; overflow: hidden; }</style>

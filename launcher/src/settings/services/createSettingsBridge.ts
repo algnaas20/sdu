@@ -77,13 +77,12 @@ export const createSettingsBridge = (
     open() {
       if (view.getSnapshot().open) {
         finishSteps();
-        transaction(() => view.set({ ...view.getSnapshot(), colourPicker: null }));
         return;
       }
       cancelSteps();
       transaction(() => {
         beforeOpen();
-        view.set({ active: false, open: true, mounted: true, colourPicker: null, openedAt: now() });
+        view.set({ active: false, open: true, mounted: true, openedAt: now() });
       });
       pending = [() => services.clearHomeFocus(), () => view.set({ ...view.getSnapshot(), active: true })];
       schedule();
@@ -98,7 +97,7 @@ export const createSettingsBridge = (
           services.clearHomeFocus();
         }
         handlers?.blur();
-        view.set({ ...view.getSnapshot(), active: false, open: false, colourPicker: null });
+        view.set({ ...view.getSnapshot(), active: false, open: false });
         services.finishEditing();
       });
     },

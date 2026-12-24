@@ -8,7 +8,6 @@ const { createTranslations } = loadTypeScript("launcher/src/shared/i18n/createTr
 const { messages: english } = catalogues.en;
 const placeholders = (text) => [...text.matchAll(/\{\{\s*([^}, ]+)/g)].map((match) => match[1]).sort();
 const dynamicPlaceholders = (text) => placeholders(text).filter((name) => !Object.hasOwn(FIXED_NAMES, name));
-const SADU_LANGUAGES = ["ar", "en"];
 const fixedNamePattern = new RegExp(
   "\\b(?:" +
     Object.values(FIXED_NAMES)
@@ -21,17 +20,7 @@ const fixedNamePattern = new RegExp(
 test("registered translations cover English message keys and preserve dynamic placeholders", () => {
   for (const [language, { messages }] of Object.entries(catalogues)) {
     assert.equal(Intl.getCanonicalLocales(language)[0], language, "use canonical catalogue tags");
-    // Sadu shows Arabic or English only, so those two must be complete. The older catalogues may lag
-    // behind: a missing key falls back to English at runtime, but a key English no longer has is an error.
-    if (SADU_LANGUAGES.includes(language)) {
-      assert.deepEqual(Object.keys(messages).sort(), Object.keys(english).sort(), language);
-    } else {
-      assert.deepEqual(
-        Object.keys(messages).filter((key) => !Object.hasOwn(english, key)),
-        [],
-        language,
-      );
-    }
+    assert.deepEqual(Object.keys(messages).sort(), Object.keys(english).sort(), language);
     for (const [key, text] of Object.entries(messages)) {
       assert.ok(typeof text === "string" && text.trim(), `${language}: ${key} is empty`);
       assert.deepEqual(dynamicPlaceholders(text), dynamicPlaceholders(english[key]), `${language}: ${key}`);
@@ -66,17 +55,15 @@ test("fixed names work with caller values, language changes and the English fall
   assert.equal(translations.getSnapshot().t("handoff.watcherHttp", { status: 503 }), "HomeWatcher HTTP 503");
   assert.equal(translations.getSnapshot().t("network.signalUnavailable"), "Wi-Fi (signal unavailable)");
 
-  translations.setLanguage("fr");
-  assert.equal(translations.getSnapshot().t("common.samsungHome"), "Accueil Samsung");
-  assert.equal(
-    translations.getSnapshot().t("settings.about.installedVersion", { version }),
-    `Version d’AeroTizen\u00a0: ${version}`,
-  );
-
   translations.setLanguage("ar");
   assert.equal(translations.getSnapshot().t("common.samsungHome"), "واجهة Samsung الرئيسية");
+  assert.equal(
+    translations.getSnapshot().t("settings.about.installedVersion", { version }),
+    `إصدار AeroTizen: ${version}`,
+  );
   assert.equal(translations.getSnapshot().t("network.ethernet"), "إيثرنت");
 
+  // A language without a catalogue shows English.
   translations.setLanguage("es");
   assert.equal(
     translations.getSnapshot().t("settings.about.installedVersion", { version }),

@@ -44,7 +44,6 @@ const harness = () => {
       return () => listeners.delete(listener);
     },
   });
-  const platform = {};
   const runtime = {
     clock: statusSource(0, statusListeners[0]),
     network: statusSource({}, statusListeners[1]),
@@ -66,7 +65,7 @@ const harness = () => {
       homeSettings = settings;
       return { bridge: homeBridge, dispose: () => calls.push("dispose home") };
     },
-    settings(runtime, platform, settings, mount, translations) {
+    settings(runtime, settings, mount, translations) {
       editorTranslations = translations;
       assert.equal(runtime.homeScreen, homeBridge, "Home is mounted before Settings");
       editorSettings = settings;
@@ -75,7 +74,6 @@ const harness = () => {
   };
   return {
     runtime,
-    platform,
     statusListeners,
     settings,
     makeSettings,
@@ -106,7 +104,7 @@ const harness = () => {
 
 test("Home and Settings share the injected preference service", () => {
   const h = harness();
-  const app = createLauncherApp(h.runtime, h.platform, h.hosts, h.views, h.updates, h.settings);
+  const app = createLauncherApp(h.runtime, h.hosts, h.views, h.updates, h.settings);
   assert.equal(h.homeSettings, h.editorSettings);
   assert.equal(h.homeSettings, h.settings, "views use the canonical service without a second snapshot store");
   assert.equal(h.homeTranslations, h.editorTranslations);
@@ -140,7 +138,7 @@ test("clock follows document visibility and pauses before starting a hidden view
   const active = [];
   h.runtime.clock.setActive = (value) => active.push(value);
   h.document.hidden = true;
-  const app = createLauncherApp(h.runtime, h.platform, h.hosts, h.views, h.updates, h.settings);
+  const app = createLauncherApp(h.runtime, h.hosts, h.views, h.updates, h.settings);
   assert.deepEqual(active, [false]);
   h.document.hidden = false;
   h.events.get("visibilitychange")();
@@ -156,7 +154,7 @@ test("failed view assembly releases subscriptions and already mounted Home", () 
     throw new Error("mount failed");
   };
   assert.throws(
-    () => createLauncherApp(h.runtime, h.platform, h.hosts, h.views, h.updates, h.settings),
+    () => createLauncherApp(h.runtime, h.hosts, h.views, h.updates, h.settings),
     /mount failed/,
   );
   assert.equal(
@@ -173,7 +171,7 @@ test("failed view assembly releases subscriptions and already mounted Home", () 
 test("repeated app replacement does not retain source or visibility listeners", () => {
   const h = harness();
   for (let i = 0; i < 3; i++) {
-    const app = createLauncherApp(h.runtime, h.platform, h.hosts, h.views, h.updates, h.settings);
+    const app = createLauncherApp(h.runtime, h.hosts, h.views, h.updates, h.settings);
     let updates = 0;
     const unsubscribe = h.editorSettings.subscribe(() => updates++);
     assert.equal(h.events.size, 1);
@@ -196,7 +194,7 @@ test("replacing views preserves the runtime preference service and TV-service su
   let updates = 0;
   const unsubscribe = h.settings.subscribe(() => updates++);
   for (const background of ["snow", "lava", "black"]) {
-    const app = createLauncherApp(h.runtime, h.platform, h.hosts, h.views, h.updates, h.settings);
+    const app = createLauncherApp(h.runtime, h.hosts, h.views, h.updates, h.settings);
     app.dispose();
     h.settings.update({ background });
     assert.equal(h.settings.getSnapshot().background, background);

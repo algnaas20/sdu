@@ -25,7 +25,6 @@ interface WeatherOptions {
   readonly source: string;
   readonly unit: TemperatureUnit;
   readonly visible: boolean;
-  readonly wallpaper: boolean;
 }
 
 export const createWeatherService = ({
@@ -55,7 +54,6 @@ export const createWeatherService = ({
   let disposed = false;
   let interval: number | undefined;
   let requestOptions: WeatherOptions | undefined;
-  let lastRefresh: { source: string; unit: TemperatureUnit; at: number } | undefined;
 
   const options = (): WeatherOptions => {
     const values = settings.getSnapshot();
@@ -67,8 +65,7 @@ export const createWeatherService = ({
       geo,
       source: geo ? JSON.stringify([geo.latitude, geo.longitude, geo.name, geo.country_code]) : "auto",
       visible: values.showWeather !== false,
-      wallpaper: values.weatherPhoto === true,
-      fetch: values.showWeather !== false || values.weatherPhoto === true,
+      fetch: values.showWeather !== false,
       showLocation: values.weatherShowLocation !== false,
     };
   };
@@ -131,9 +128,6 @@ export const createWeatherService = ({
     return cancel;
   };
   const cancelAutomatic = () => {
-    if (automaticRequests.size) {
-      lastRefresh = undefined;
-    }
     generation++;
     [...automaticRequests].forEach((cancel) => cancel());
   };
@@ -157,7 +151,6 @@ export const createWeatherService = ({
       return;
     }
     requestOptions = opt;
-    lastRefresh = { source: opt.source, unit: opt.unit, at: now() };
     const current = () => {
       const next = options();
       return !disposed && next.fetch && version === generation && next.source === opt.source && next.unit === opt.unit;
@@ -236,17 +229,10 @@ export const createWeatherService = ({
     }
     const time = now();
     const pending = automaticRequests.size && requestOptions?.source === opt.source && requestOptions.unit === opt.unit;
-    const needsSolar = opt.wallpaper && (!validReading(opt) || !solarPhase(reading, time));
-    const retryDue =
-      !lastRefresh ||
-      lastRefresh.source !== opt.source ||
-      lastRefresh.unit !== opt.unit ||
-      time < lastRefresh.at ||
-      time - lastRefresh.at >= REFRESH_INTERVAL_MS;
     const cached = validReading(opt);
     const stale =
       interval === undefined && (!cached || cached.unit !== opt.unit || time - cached.at >= REFRESH_INTERVAL_MS);
-    if (!pending && (sourceChanged || stale || needsSolar) && (!opt.wallpaper || retryDue)) {
+    if (!pending && (sourceChanged || stale)) {
       refresh();
     }
     if (!disposed && interval === undefined) {

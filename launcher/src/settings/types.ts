@@ -1,10 +1,8 @@
 import type { RefObject } from "preact";
 
-import type { BackgroundGraphics, BackgroundPreview } from "../contracts/backgrounds";
 import type { LearnIpControlResult } from "../contracts/ipControl";
 import type {
   AppPresentation,
-  BackgroundOption,
   ClockFormatter,
   ContinueSource,
   InputOption,
@@ -19,7 +17,6 @@ import type {
   SettingsStore,
   SettingsValues,
   TemperatureUnit,
-  Theme,
   TimeFormat,
   TimeZoneSource,
   WeatherLocation,
@@ -31,7 +28,7 @@ import type { Navigation } from "../shared/navigation/createNavigation";
 import type { MutableStore, Store } from "../shared/state/createStore";
 
 import type { Category, SettingsDrawerState } from "./layout/categories";
-import type { ColourChannel, ColourPickerDraft } from "./state/colourPicker";
+
 export interface SettingsInventorySnapshot {
   readonly apps: readonly Readonly<InstalledApp>[];
   readonly continueMessage: MessageKey | "";
@@ -42,12 +39,8 @@ export interface SettingsInventory extends Store<SettingsInventorySnapshot> {
   dispose(): void;
 }
 export interface SettingsServices {
-  applyBackground(): void;
   applyCardSize(): void;
   applyClock(): void;
-  applySpeed(speed: number): void;
-  backgrounds: readonly BackgroundOption[];
-  backgroundWebGL: BackgroundGraphics;
   canLearnIpControlInput(): boolean;
   clearHomeFocus(): void;
   clock: ClockFormatter;
@@ -57,20 +50,13 @@ export interface SettingsServices {
   finishEditing(): void;
   learnIpControlInput(): Promise<LearnIpControlResult>;
   openStore(): void;
-  previewBackground(preview: BackgroundPreview | null): void;
   searchLocations(query: string, done: (results: WeatherLocation[] | null) => void): () => void;
   useSamsungHome(): void;
   weather: Store<WeatherSnapshot>;
 }
 export interface SettingsActions {
-  adjustColour(channel: ColourChannel, direction: number): void;
-  adjustGradientAngle(direction: number): void;
-  closeColourPicker(apply: boolean): void;
-  openColourPicker(): void;
-  openGradientPicker(): void;
   openStore(): void;
   saveInputName(port: string, value: string): void;
-  setBackground(background: string): void;
   setClockLayout(layout: "classic" | SettingsValues["aeroClockStyle"]): void;
   setClockPosition(position: SettingsValues["clockPosition"]): void;
   setContinueWatching(enabled: boolean): void;
@@ -78,7 +64,6 @@ export interface SettingsActions {
   setContinueWatchingHeadingVisible(visible: boolean): void;
   setDateFormat(format: DateFormat): void;
   setDateVisible(visible: boolean): void;
-  setGradientStop(stop: 0 | 1): void;
   setHdmiKeepVisible(port: string, keep: boolean): void;
   setHdmiVisibility(hide: boolean): void;
   setHomeAppLayout(layout: SettingsValues["homeAppLayout"]): void;
@@ -99,13 +84,10 @@ export interface SettingsActions {
   setSaduShowPrayer(visible: boolean): void;
   setSaduSourcePin(port: string, pinned: boolean): void;
   setSaduTeam(slot: 0 | 1, team: SaduTeam): void;
-  setSpeed(direction: number): void;
   setTempUnit(unit: TemperatureUnit): void;
-  setTheme(theme: Theme): void;
   setTimeFormat(format: TimeFormat | "none"): void;
   setTimeVisible(visible: boolean): void;
   setTimeZone(source: TimeZoneSource): void;
-  setWeatherPhoto(enabled: boolean): void;
   setWeatherVisible(visible: boolean): void;
   toggleApp(id: string): void;
   toggleContinueApp(id: string): void;
@@ -114,7 +96,6 @@ export interface SettingsActions {
 export interface ViewState {
   /** Settings take the remote. Turned on a frame or two after `open`, so the panel's first frame stays light. */
   readonly active: boolean;
-  readonly colourPicker: ColourPickerDraft | null;
   readonly mounted: boolean;
   readonly open: boolean;
   readonly openedAt: number;

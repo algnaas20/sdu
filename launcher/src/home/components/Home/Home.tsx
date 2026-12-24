@@ -34,10 +34,9 @@ import styles from "./Home.module.css";
 
 interface Props {
   env: HomeEnvironment;
-  onBackdropVisibilityChange(visible: boolean): void;
 }
 
-export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
+export const Home = ({ env }: Props) => {
   const { t } = useTranslation();
   const settings = useStore(env.settings);
   const page = useStoreSelector(env.state, (state) => state.page);
@@ -229,9 +228,7 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
       data-scroll-mode={scrollMode}
       data-expanded={settings.clockLayout === "custom" ? "true" : "false"}
     >
-      {ProgrammeFeature && showContinueWatching && (
-        <ProgrammeFeature env={env} items={items} onBackdropVisibilityChange={onBackdropVisibilityChange} />
-      )}
+      {ProgrammeFeature && showContinueWatching && <ProgrammeFeature env={env} items={items} />}
       <div class={sadu.wallpaper} data-library={!onHome ? "true" : undefined} aria-hidden="true">
         <TuraifBackdrop env={env} />
       </div>

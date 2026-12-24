@@ -2,22 +2,19 @@
 
 Use the [component ownership map](component-structure.md) to find a stylesheet.
 All component styles live in co-located `Component.module.css` files. Only
-`base.css`, `motion.css`, `fonts.css` and the `theme-<id>.css` files remain
-global, for page rules, motion policy, font faces and theme values. Keep layout and state selectors with their component.
+`base.css`, `motion.css`, `sadu.css` and `theme.css` remain
+global, for page rules, motion policy, Sadu tokens and theme values. Keep layout and state selectors with their component.
 
 Use a component-named directory for a styled component and its private helpers,
 for example `AppGrid/AppGrid.tsx` with `AppGrid/AppGrid.module.css`. Small components
 without companion files can stay flat. Apply this structure as components are
 migrated; imports name the component file directly, without a barrel per folder.
 
-Each theme keeps its paint in its own file, `launcher/css/theme-<id>.css`, on
-`body[data-theme="<id>"]`. A theme sets every theme variable itself: there are no
-shared defaults and no theme builds on another one's values, so changing one theme
-never changes another.
-A theme's fonts ship with the launcher: `launcher/css/fonts.css` declares them, and
-each family sits in `launcher/fonts/<family>/` next to its licence, `OFL.txt`.
+The launcher has one theme: `launcher/css/theme.css` sets every shared colour and
+surface on `body`. The stored `theme` value of older versions is kept but changes
+nothing.
 On Home, give a surface that moves or changes with the focus a flat colour, or an
-image when it needs a gradient, as Gloss does for its tile sheen: a TV that rasters
+image when it needs a gradient: a TV that rasters
 with its CPU draws a CSS gradient again on every frame while its layer animates.
 A blurred shadow belongs to the focused card only: at rest it would be drawn for
 every card.
@@ -26,44 +23,8 @@ Prefer role names such as `--settings-surface`, `--header-focus-surface` and
 focus and shadows. Component-specific artwork and input
 state palettes stay with their component.
 
-A theme can also change a few values that components own. A component reads such
-a variable with its own value as the fallback, for example
-`border-radius: var(--home-card-radius, 10px)`, so Classic and Glass leave them
-unset:
-
-- type: `--font-ui`, `--app-label-weight`, `--header-tab-weight`,
-  `--home-section-heading-weight`, `--home-section-heading-tracking`,
-  `--continue-title-weight`, `--clock-date-weight`, `--clock-time-weight`,
-  `--settings-title-transform`, `--settings-title-tracking`,
-  `--settings-sidebar-line-height`, `--settings-return-label-wrap`;
-- radii: `--home-card-radius`, `--continue-card-radius`,
-  `--continue-badge-radius`, `--input-card-radius`, `--input-dock-radius`,
-  `--header-tab-radius`, `--header-tab-plate-radius`, `--toast-radius`;
-- app tiles: `--home-card-shadow`, `--home-card-focus-transform`,
-  `--home-card-focus-shadow-top`, `--home-card-sheen`,
-  `--home-card-selection-offset`;
-- Continue Watching: `--continue-title-text`, `--continue-focus-label-surface`,
-  `--continue-focus-title-text`, `--continue-focus-episode-text`,
-  `--continue-artwork-mark`, `--continue-artwork-mark-shadow`;
-- inputs: `--input-connected-text`, `--input-connected-icon-text`,
-  `--input-connected-subtitle-text`, `--input-focus-icon-text`,
-  `--input-empty-opacity`, `--input-empty-surface`, `--input-empty-border`;
-- header: `--header-icon-text`, `--header-icon-surface`, `--header-icon-shadow`,
-  `--header-tab-plate-surface`, `--header-tab-plate-shadow`,
-  `--header-tab-plate-border`, `--header-tab-plate-text`,
-  `--header-tab-focus-shadow`, `--header-tab-underline`,
-  `--header-tab-underline-shadow`, `--header-status-shadow`,
-  `--header-status-divider`;
-- Settings: `--choice-selected-text`, `--settings-category-icon`,
-  `--settings-scroll-ring-room`, `--settings-card-unselected-opacity`;
-- spacing and toast: `--home-row-clearance`, `--toast-text`, `--toast-shadow`.
-
-The three `--input-connected-*` text variables are declared in each theme file,
-where they follow the neutral input text. Four of the variables paint a layer
-that is empty until a theme sets it: `--home-card-sheen` over an app tile,
-`--continue-artwork-mark` over a Continue Watching image,
-`--header-tab-underline` under the current tab and `--header-status-divider`
-between weather, date and time.
+Some components read an optional variable with their own value as the fallback, for
+example `border-radius: var(--home-card-radius, 10px)`. The theme leaves these unset.
 
 ## Cascade and state
 
@@ -150,9 +111,8 @@ Tests use `#continue-items > [data-key]`, `data-focused` and `data-continue-part
 hooks. Keep card focus paint and motion with the card, rather than in `base.css`.
 
 `InputDock` owns collection spacing and the compact dock. `InputCard` owns its
-frame, icon, labels, status badge and focused/disconnected states. Their styles
-use `data-theme` to stack the icon above the label and show the status badge in
-Glass, Gloss, Amethyst, Mint, Halo, Pop and Frost. Classic uses a horizontal card.
+frame, icon, labels, status badge and focused/disconnected states. The card is
+horizontal.
 Pass the compact layout explicitly so child geometry can use it directly. The card
 exposes `data-input-card`, `data-status`, `data-disconnected` and `data-input-part`
 hooks. Theme tokens own neutral input paint. Connection status palettes keep local
@@ -171,7 +131,7 @@ compositor animate the fade without repainting its mask on each frame. The botto
 fade remains fixed on the viewport.
 
 App placeholders use `--app-placeholder-surface` and theme text colour. The shared
-surface follows the theme card paint: solid in Classic and a glass gradient in Glass.
+surface follows the theme card paint.
 App names stay visible while an image is pending, missing or failed. Samsung artwork
 hides the placeholder without changing the card's geometry. The Fireplace retains
 its own motif through `--app-background`; installed apps do not set this property.
@@ -194,7 +154,7 @@ corners, focus ring, icon, labels and spacing. Large and small variants change
 dimensions; paint and typography rules are shared. The screen wrappers supply
 `HomeControl` or `SettingsControl` through `renderControl` for navigation and activation.
 
-`WallpaperSwatch`, `SettingsSlider` and `SettingsTextInput` own their control styles.
+`SettingsTextInput` owns its control styles.
 `SettingsHint` supplies section status/help text. Each section owns its collection
 layout, while About applies local classes directly to paragraphs, facts and notes.
 
@@ -209,18 +169,15 @@ cell. Incomplete rows align to the logical end, including single actions.
 The drawer reserves a themed scrollbar gutter so content keeps the same width.
 Fields with several control rows align their heading to the top; single-row
 fields keep their heading vertically centred.
-Collection grids fill the pane with equal flexible columns. Settings app cards and
-wallpaper swatches keep their proportions with percentage-padding boxes for Chromium 63.
+Collection grids fill the pane with equal flexible columns. Settings app cards
+keep their proportions with percentage-padding boxes for Chromium 63.
 The weather location editor uses the field's full-width details variant.
 
 `SettingsToggle` owns its compact control, state text, track and thumb. Its `aria-checked` state
-moves the thumb; `data-focused` remains independent of the on/off value. Every theme
-defines its `--settings-toggle-*` colours and radius. The shared Settings focus
+moves the thumb; `data-focused` remains independent of the on/off value. The theme
+defines the `--settings-toggle-*` colours and radius. The shared Settings focus
 indicator draws the control focus, and thumb motion uses the shared feedback duration.
-Gloss and Mint share their selected-choice gradients with the toggle track. Glass
-and Amethyst use their own shaded tracks; optional theme shadows add depth.
 Fireplace supplies its focused card surface to retain its artwork under focus.
-`SelectionIndicator` takes an explicit small variant for wallpaper swatches.
 Component variants must not depend on a parent's private CSS class.
 
 ## Motion
@@ -241,8 +198,7 @@ This removes their repeated media queries and reduced-motion `!important` rules.
 New and migrated components should use the same tokens. Keep a local media query only when an effect
 needs different behavior, such as replacing movement with a static alternative.
 The policy does not change wallpaper or JavaScript animation behavior.
-The saved Performance mode also sets these UI durations to zero. Background views
-render blobs and waves without animation, and omit WebGL canvases in this mode.
+The saved Performance mode also sets these UI durations to zero.
 The root `data-performance-mode` attribute is owned by the Home shell.
 
 ## Runtime DOM boundary
@@ -267,11 +223,7 @@ The global `[hidden]` rule must override component display rules, including SVG
 status hosts. `base.css` owns native/Settings visibility for `[data-home-header]`
 and `[data-home-content]`;
 the Settings rule has enough specificity to keep the header visible and dimmed
-when native TV is active. Weather-photo visibility uses `data-weather-photo`.
-`BackgroundLayer` renders `data-background-host` and owns fixed canvas sizing and
-the `hidden` attribute in its component module. Its empty HTML mount is `background-root`;
-the rendered container retains `id="bg"`. Stage renders its generated halftone image
-and tile size through JSX styles, while canvas drawing remains imperative.
+when native TV is active.
 These shell rules do not need `!important`; only the universal hidden-attribute
 rule uses it. Normal focus, selection, theme and layout rules must
 use the cascade without `!important`.
@@ -308,7 +260,7 @@ Keep an explicit `translateZ(0)` when a transform needs 3D compositing.
 Lightning CSS can simplify `translate3d(x, y, 0)` to a 2D transform; this can change
 SVG rasterization even when geometry stays the same.
 
-Browser tests cover both themes, all clock variants, card/input layouts, Settings
+Browser tests cover all clock variants, card/input layouts, Settings
 navigation, wallpaper visibility and focus geometry. For cascade changes, compare
 compiled before/after screens with fixed time, cached weather and disabled motion.
 Browser tests assert current layout and interaction contracts directly. The retired

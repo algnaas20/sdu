@@ -25,10 +25,9 @@ const browser = await chromium.launch({ headless: true });
 try {
   const results = [];
   for (const settings of [
-    { background: "aurora" },
-    { background: "midnight" },
-    { background: "midnight", showTime: false, dateFormat: "none", showWeather: false, showNetwork: false },
-    { background: "aurora", performanceMode: true },
+    {},
+    { showTime: false, dateFormat: "none", showWeather: false, showNetwork: false },
+    { performanceMode: true },
   ]) {
     const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
     const errors = [];

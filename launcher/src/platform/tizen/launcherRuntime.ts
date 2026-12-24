@@ -1,5 +1,4 @@
 import type { AppsService } from "../../contracts/apps";
-import type { BackgroundBridge, BackgroundPreview } from "../../contracts/backgrounds";
 import type { ContinueWatchingService } from "../../contracts/continueWatching";
 import type { LauncherStartup, UiDiagnostics } from "../../contracts/diagnostics";
 import type { FireplaceControls } from "../../contracts/fireplace";
@@ -20,7 +19,6 @@ import type { StremioTizen } from "./createStremioContinueWatchingProvider";
 
 // Shared runtime used by app composition and the Tizen adapters.
 export interface LauncherRuntime {
-  applyBackground(): void;
   apps: AppsService;
   clock: ClockService;
   config: LauncherConfig;
@@ -40,18 +38,12 @@ export interface LauncherRuntime {
   weather: WeatherService;
 }
 
-export interface LauncherPlatform {
-  backgrounds: BackgroundBridge;
-  previewBackground(preview: BackgroundPreview | null): void;
-}
-
 declare global {
   interface Window {
     AeroBuildInfo?: Record<string, unknown>;
     AeroDiagnostics: UiDiagnostics;
     AeroStartup: LauncherStartup;
     AeroTizen: LauncherRuntime;
-    Backgrounds: LauncherPlatform["backgrounds"];
     Fireplace?: FireplaceControls;
   }
 }

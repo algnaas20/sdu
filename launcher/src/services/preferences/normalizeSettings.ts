@@ -1,7 +1,7 @@
-import { normalizeColour } from "../../backgrounds/colours";
-import { normalizeGradient } from "../../backgrounds/gradients";
 import type { SaduTeam, SettingsDefaults, SettingsPreferences, WeatherLocation } from "../../contracts/preferences";
 import { HOME_LAYOUT_IDS } from "../../shared/homeLayout";
+
+import { normalizeColour, normalizeGradient } from "./storedBackground";
 
 const record = (value: unknown): Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {};
