@@ -54,15 +54,15 @@ export const PrayerSummary = ({ active }: { active: boolean }) => {
           {remainingText(next.at, now)}
         </strong>
       )}
-      <span class={styles.weave} data-prayer-weave aria-hidden="true">
-        <i style={{ "--weave-left": 100 - woven + "%" }} />
-      </span>
       <span class={styles.prayerSteps} aria-hidden="true">
         {day.map((entry) => (
           <span key={entry.name} data-state={stateOf(entry.at, now, next?.at)}>
             {entry.name}
           </span>
         ))}
+      </span>
+      <span class={styles.weave} data-prayer-weave aria-hidden="true">
+        <i style={{ "--weave-left": 100 - woven + "%" }} />
       </span>
     </>
   );

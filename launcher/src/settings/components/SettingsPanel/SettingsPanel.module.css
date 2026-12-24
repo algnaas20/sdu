@@ -1,20 +1,3 @@
-/* The panel's woven edge, cut into the glass on the reading side. */
-.selvage {
-  position: absolute;
-  top: 34px;
-  bottom: 34px;
-  left: 20px;
-  width: 38px;
-  background: var(--sadu-cut-selvage) center / 38px auto repeat-y;
-  opacity: 0.6;
-  -webkit-mask-image: linear-gradient(transparent, #000 90px, #000 calc(100% - 130px), transparent);
-
-  [dir="rtl"] & {
-    right: 20px;
-    left: auto;
-  }
-}
-
 .panel {
   box-sizing: border-box;
   border: 1px solid var(--settings-border);

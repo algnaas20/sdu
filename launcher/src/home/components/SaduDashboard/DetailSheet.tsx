@@ -158,7 +158,6 @@ export const DetailSheet = ({
           >
             <div ref={surface} class={styles.sheetSurface} aria-hidden="true">
               <GlassSurface depth={0.16} />
-              <i class={styles.selvage} />
             </div>
             <div ref={body} class={styles.sheetBody}>
               {children}

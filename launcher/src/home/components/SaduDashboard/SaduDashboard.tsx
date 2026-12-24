@@ -310,6 +310,7 @@ export const SaduDashboard = memo(
             )}
             <div class={styles.scoreboard} hidden={!preferences.saduShowMatches}>
               <GlassSurface />
+              <i class={styles.cutBand} aria-hidden="true" />
               {(["sadu-hilal", "sadu-nassr"] as const).map((key) => {
                 const match = rows[key];
                 const teams = match ? matchTeams(match) : [];
@@ -396,6 +397,7 @@ export const SaduDashboard = memo(
               </button>
             </div>
           )}
+          {shown && <i class={styles.cutBand} aria-hidden="true" />}
           {shown === "sadu-prayer" && <PrayerDetails now={now} active={Boolean(card) && pageVisible} />}
           {shown === "sadu-weather" &&
             (data.weather ? <WeatherDetails weather={data.weather} now={now} /> : <p>{t("sadu.weatherPending")}</p>)}

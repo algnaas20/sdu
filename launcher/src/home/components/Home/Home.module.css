@@ -198,6 +198,9 @@
   --home-card-radius: 26px;
   --home-card-sheen: linear-gradient(145deg, #f4ecdc28, transparent 58%);
   --input-card-radius: 23px;
+  --input-dock-border: var(--sadu-glass-border);
+  --input-dock-surface: #4a2d2059;
+  --input-dock-shine: none;
   --header-tab-radius: 20px;
   --home-card-focus-shadow: 0 0 0 3px #f3e9d7, 0 18px 38px #10080580;
 }

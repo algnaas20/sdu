@@ -11,13 +11,13 @@ const TAU = Math.PI * 2;
 
 /** How dark the glass is tinted at each hour: cream text must stay readable over a bright sky. */
 const GLASS_TINT: Record<TuraifScene, number> = {
-  night: 0.16,
-  dawn: 0.24,
-  sunrise: 0.34,
-  noon: 0.36,
-  asr: 0.36,
-  sunset: 0.28,
-  dusk: 0.2,
+  night: 0.44,
+  dawn: 0.46,
+  sunrise: 0.56,
+  noon: 0.6,
+  asr: 0.6,
+  sunset: 0.5,
+  dusk: 0.46,
 };
 
 const makeCanvas = (width: number, height: number) => {
@@ -207,7 +207,7 @@ export const softCopy = (picture: HTMLCanvasElement, soft = makeCanvas(SOFT_WIDT
   }
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
-  context.filter = "blur(3px) saturate(1.45)";
+  context.filter = "blur(3px) sepia(0.5) saturate(1.15)";
   // Drawn a little larger than the canvas, so the blur does not pull in empty edges.
   context.drawImage(picture, -8, -5, SOFT_WIDTH + 16, SOFT_HEIGHT + 10);
   context.filter = "none";
@@ -314,14 +314,15 @@ export const paintGlass = (
     0.86,
     GLASS_TINT[moment.from] + (GLASS_TINT[moment.to] - GLASS_TINT[moment.from]) * moment.mix + depth,
   );
-  context.fillStyle = `rgba(18,16,30,${tint})`;
+  // Light brown, the colour of the wool and the mud walls, whatever the sky behind it.
+  context.fillStyle = `rgba(82,49,33,${tint})`;
   context.fillRect(0, 0, width, height);
 
   // Light on the face from the upper left, and the light that gathers again in the far lower edge.
   const reach = Math.min(520, Math.max(width, height));
   const sheen = context.createRadialGradient(0, 0, 0, 0, 0, reach);
-  sheen.addColorStop(0, "rgba(255,255,255,0.26)");
-  sheen.addColorStop(0.45, "rgba(255,255,255,0.07)");
+  sheen.addColorStop(0, "rgba(255,236,212,0.24)");
+  sheen.addColorStop(0.45, "rgba(255,236,212,0.07)");
   sheen.addColorStop(1, "rgba(255,255,255,0)");
   context.fillStyle = sheen;
   context.fillRect(0, 0, width, height);
@@ -332,9 +333,9 @@ export const paintGlass = (
   context.fillRect(0, 0, width, height);
 
   const rim = context.createLinearGradient(0, 0, width, height);
-  rim.addColorStop(0, "rgba(255,255,255,0.98)");
-  rim.addColorStop(0.2, "rgba(255,255,255,0.42)");
-  rim.addColorStop(0.5, "rgba(255,255,255,0.16)");
+  rim.addColorStop(0, "rgba(255,246,232,0.96)");
+  rim.addColorStop(0.2, "rgba(255,234,206,0.44)");
+  rim.addColorStop(0.5, "rgba(255,226,192,0.18)");
   rim.addColorStop(0.8, "rgba(255,250,240,0.4)");
   rim.addColorStop(1, "rgba(255,252,244,0.9)");
   context.strokeStyle = rim;
@@ -373,8 +374,8 @@ export const paintCalm = (canvas: HTMLCanvasElement, deep: HTMLCanvasElement) =>
   }
   context.drawImage(deep, 0, 0, canvas.width, canvas.height);
   const shade = context.createLinearGradient(0, 0, 0, canvas.height);
-  shade.addColorStop(0, "rgba(12,13,28,0.52)");
-  shade.addColorStop(1, "rgba(14,11,22,0.7)");
+  shade.addColorStop(0, "rgba(40,25,18,0.56)");
+  shade.addColorStop(1, "rgba(26,16,12,0.72)");
   context.fillStyle = shade;
   context.fillRect(0, 0, canvas.width, canvas.height);
 };

@@ -5,8 +5,6 @@
 :root {
   /* Motifs of the shared Sadu kit cut into glass (references/wallpapers/etch_sadu.py), at twice their size here. */
   --sadu-cut-shajarah: url("../assets/turaif/sadu-shajarah.webp");
-  --sadu-cut-uwairjan: url("../assets/turaif/sadu-uwairjan.webp");
-  --sadu-cut-selvage: url("../assets/turaif/sadu-selvage.webp");
   --sadu-cream: #fff1dc;
   --sadu-cream-2: #e9ceb5;
   --sadu-muted: #d9c2a8;
@@ -18,9 +16,9 @@
   --sadu-wool-black: #170d0a;
   --sadu-wool-white: #efe5d0;
   /* Clear glass for the many small tiles: light on the face and a bright rim, no picture of its own. */
-  --sadu-glass: linear-gradient(150deg, #ffffff45, #ffffff17 38%, #ffffff0d 62%, #ffffff2b), #1a142240;
-  --sadu-glass-plate: #0f0b142e;
-  --sadu-glass-border: #ffffff4d;
+  --sadu-glass: linear-gradient(150deg, #ffe9d03d, #ffe9d014 38%, #ffe9d00a 62%, #ffe9d029), #6b412c73;
+  --sadu-glass-plate: #2a180f2e;
+  --sadu-glass-border: #ffe6c859;
   --sadu-glass-highlight: inset 0 1px 1px #ffffff8c, inset 0 -1px 1px #ffffff38, inset 0 14px 18px -14px #ffffff5c;
   --sadu-glass-shadow: 0 24px 60px #0000008c;
   --sadu-weave-uwairjan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23170d0a' d='M0 0h8v5H0z'/%3E%3Cpath fill='%23efe5d0' d='M3 2h1v1h-1zM2 3h3v1h-3zM1 4h5v1h-5z'/%3E%3Cpath fill='%23b93a26' d='M0 0h2v1h-2zM5 0h3v1h-3zM0 1h1v1h-1zM6 1h2v1h-2zM7 2h1v1h-1z'/%3E%3C/svg%3E");

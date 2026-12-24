@@ -22,12 +22,7 @@ export const SettingsPanel = ({
   expandFrom ? (
     <ExpandingPanel
       motion="panel"
-      material={
-        <>
-          <GlassSurface depth={0.16} />
-          <i class={styles.selvage} />
-        </>
-      }
+      material={<GlassSurface depth={0.16} />}
       {...props}
       class={styles.panel + " " + className}
       origin={expandFrom}

@@ -183,7 +183,7 @@ sees a downgrade. A fork changes `SDU_REPOSITORY` in `sduVersion.ts` to its own 
 
 ## App logos
 
-The app logos in `launcher/src/home/dock-icons/` belong to the owners of those apps and are not
+The app logos in `launcher/assets/dock/` belong to the owners of those apps and are not
 under the MIT licence. SDU shows each one only on the Home tile of its own app, to make that tile
 look better. See [NOTICE.md](NOTICE.md#app-logos).
 
@@ -201,7 +201,7 @@ apps mentioned in the code are trademarks of their owners. See [NOTICE.md](NOTIC
 `v<رقم>` فيه ملف سامسونج `sdu-<رقم>.wgt` وملف أندرويد `sdu-android-<رقم>.apk`، وكل شاشة تاخذ ملفها
 بس. تعليمات أندرويد للذكاء الاصطناعي في [ANDROID.md](ANDROID.md). المشروع مفتوح المصدر برخصة MIT، وتقدر تعدّل عليه بحرية.
 
-شعارات البرامج في `launcher/src/home/dock-icons/` ملك أصحابها، وما تدخل في رخصة MIT. نستخدم كل
+شعارات البرامج في `launcher/assets/dock/` ملك أصحابها، وما تدخل في رخصة MIT. نستخدم كل
 شعار بس على خانة برنامجه نفسه في الرئيسية، عشان يتحسن شكلها.
 
 إذا نزلت نسخة أحدث في المستودع (إصدار GitHub مثل `v1.1.0` فيه الحزمة `sdu-1.1.0.wgt`)، يطلع جنب

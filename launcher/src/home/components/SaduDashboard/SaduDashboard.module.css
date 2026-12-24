@@ -170,20 +170,19 @@ html[dir="ltr"] .weave i {
   clip-path: inset(0 var(--weave-left) 0 0);
 }
 
-.selvage {
-  position: absolute;
-  top: 34px;
-  bottom: 34px;
-  left: 20px;
-  width: 38px;
-  background: var(--sadu-cut-selvage) center / 38px auto repeat-y;
-  opacity: 0.6;
-  -webkit-mask-image: linear-gradient(transparent, #000 90px, #000 calc(100% - 90px), transparent);
+/* The band of the kit's Shajarah, cut into the glass: along the top of the matches, under the title of a sheet. It has
+   the line to itself and runs out before the corners. */
+.cutBand {
+  display: block;
+  flex: none;
+  height: 37px;
+  background: var(--sadu-cut-shajarah) center / auto 37px repeat-x;
+  opacity: 0.85;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent);
+}
 
-  [dir="rtl"] & {
-    right: 20px;
-    left: auto;
-  }
+.sheetBody > .cutBand {
+  margin: 20px 0 6px;
 }
 
 .prayerSteps {
@@ -195,7 +194,7 @@ html[dir="ltr"] .weave i {
 }
 
 .prayerSteps span[data-state="passed"] {
-  color: #ab9d8b;
+  color: #c9b7a0;
 }
 
 .prayerSteps span[data-state="next"] {
@@ -286,7 +285,7 @@ html[data-performance-mode="true"] .scoreboard .match {
 
 .scoreboard {
   margin-top: 18px;
-  padding: 20px 19px 18px;
+  padding: 22px 19px 14px;
 }
 
 .match {
@@ -304,22 +303,8 @@ html[data-performance-mode="true"] .scoreboard .match {
   justify-content: center;
 }
 
-/* Between the two games: one thread of uwairjan cut into the glass. */
 .match + .match {
-  margin-top: 26px;
-}
-
-.match + .match::before {
-  content: "";
-  position: absolute;
-  top: -24px;
-  right: 40px;
-  left: 40px;
-  height: 23px;
-  background: var(--sadu-cut-uwairjan) center / auto 23px repeat-x;
-  opacity: 0.62;
-  pointer-events: none;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
+  border-top-color: #ffffff2b;
 }
 
 .kickoff {
@@ -433,7 +418,7 @@ html[data-performance-mode="true"] .scoreboard .match {
   right: 0;
   bottom: 0;
   left: 0;
-  background: #0b07108f;
+  background: #140b0794;
   /* Never quite 0: a layer at opacity 0 drops its tiles and repaints the whole screen when it returns. */
   opacity: 0.01;
   pointer-events: none;
@@ -466,15 +451,9 @@ html[data-performance-mode="true"] .scoreboard .match {
 .detail {
   position: relative;
   box-sizing: border-box;
-  width: 860px;
-  padding: 40px 48px 40px 84px;
+  width: 820px;
+  padding: 40px 48px;
   pointer-events: auto;
-}
-
-/* The woven edge runs down the reading side; the text starts after it. */
-.detail[data-kind][dir="rtl"] {
-  padding-right: 84px;
-  padding-left: 48px;
 }
 
 .detail[data-closing="true"] {
@@ -773,21 +752,6 @@ html[data-performance-mode="true"] .wallpaper {
   visibility: hidden;
 }
 
-/* A thread runs on from the title to the far edge of the page. */
-.libraryTitle::after {
-  content: "";
-  flex: 1 1 auto;
-  height: 37px;
-  margin: 0 10px;
-  background: var(--sadu-cut-shajarah) 0 50% / auto 37px repeat-x;
-  opacity: 0.55;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 60%);
-}
-
-html[dir="ltr"] .libraryTitle::after {
-  -webkit-mask-image: linear-gradient(270deg, transparent, #000 60%);
-}
-
 .libraryTitle small {
   display: inline-block;
   min-width: 44px;
@@ -875,8 +839,8 @@ html[dir="ltr"] .libraryTitle::after {
 .detail[data-kind="sadu-hilal"],
 .detail[data-kind="sadu-nassr"],
 .detail[data-kind="sadu-weather"] {
-  width: 1170px;
-  padding: 40px 48px 40px 84px;
+  width: 1130px;
+  padding: 40px 48px;
 }
 
 .weather .weatherRange {
@@ -1219,7 +1183,7 @@ html[dir="ltr"] .libraryTitle::after {
 }
 
 .detail[data-kind="sadu-weather"] {
-  width: 1450px;
+  width: 1420px;
 }
 
 .forecastColumns {

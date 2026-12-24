@@ -251,8 +251,8 @@
 /* A mark in dark clear glass; its app's colour only glows up from below. */
 .localLogo[data-mark="true"] {
   background:
-    linear-gradient(#17122200, #17122259), radial-gradient(ellipse 76% 92% at 50% 118%, var(--app-tint), transparent),
-    #1a152680;
+    linear-gradient(#2a180f00, #2a180f59), radial-gradient(ellipse 76% 92% at 50% 118%, var(--app-tint), transparent),
+    #4a2d2094;
 }
 
 /* Dock logos are wide artwork drawn edge to edge, so the whole card is the app's icon. */
