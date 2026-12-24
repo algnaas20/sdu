@@ -71,7 +71,16 @@ final class Screensaver {
         }
         SharedPreferences.Editor edit = prefs().edit();
         for (String key : KEYS) {
-            edit.putString(key, adb.run("settings get " + key, 20000).trim());
+            String value = adb.run("settings get " + key, 20000).trim();
+            if (value.isEmpty()) {
+                // An unset value reads "null"; nothing at all means the TV did not answer.
+                throw new IllegalStateException("No answer for " + key);
+            }
+            if (value.startsWith(context.getPackageName() + "/")) {
+                // A power cut came between the change and its note: the earlier values are already kept.
+                return;
+            }
+            edit.putString(key, value);
         }
         edit.commit();
     }

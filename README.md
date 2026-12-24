@@ -7,7 +7,7 @@ of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/h
 - A Sadu glass look: woven patterns, gold and red threads, an Arabic-first right-to-left layout,
   with English available.
 - Home cards for prayer times (computed on the TV for any of the built-in cities), weather and
-  football matches for two teams you pick. Each card grows into its details.
+  football matches for one to four teams you pick (with line-ups, table, cup rounds and scorers). Each card grows into its details.
 - A settings panel that drops from the gear and widens smoothly.
 - A screen-saver app (`SaduIdle`) that drifts a calm card around the screen.
 - An optional native watcher that remembers picture settings per app, separately for SDR and

@@ -6,6 +6,8 @@ import { tvSystem } from "../../../../shared/tvSystem";
 const MINUTE_MS = 60 * 1000;
 /** If the watcher does not bring the last app back in this time, the owner sees Home rather than a black screen. */
 const RETURN_MS = 6000;
+/** The watcher bringing Home to the front can reach the page as the same event a press of the Home key sends. */
+const ARRIVAL_MS = 2000;
 
 /** Why the idle screen is up: Home was left alone, or the watcher asked for it over another app. */
 type IdleReason = "home" | "over";
@@ -29,6 +31,7 @@ export const useSaduIdle = ({
   const latestPlaying = useRef(mediaPlaying);
   latestPlaying.current = mediaPlaying;
   const returning = useRef(0);
+  const shownAt = useRef(0);
 
   const end = useCallback(() => {
     window.clearTimeout(returning.current);
@@ -50,7 +53,7 @@ export const useSaduIdle = ({
 
   // Home left alone.
   useEffect(() => {
-    if (!enabled || tvSystem().systemIdle?.()) {
+    if (!enabled) {
       return;
     }
     let timer = 0;
@@ -60,7 +63,8 @@ export const useSaduIdle = ({
         timer = window.setTimeout(() => {
           if (latestPlaying.current()) {
             reset();
-          } else {
+          } else if (!tvSystem().systemIdle?.()) {
+            // Asked now, not at the start: the TV's own screen saver may have become SDU's since.
             setReason((current) => current ?? "home");
           }
         }, minutes * MINUTE_MS);
@@ -98,6 +102,7 @@ export const useSaduIdle = ({
       }
       void takeIdleRequest().then((token) => {
         if (live && token && !document.hidden) {
+          shownAt.current = Date.now();
           setReason("over");
           void confirmIdleShown(token);
         }
@@ -105,7 +110,7 @@ export const useSaduIdle = ({
     };
     // The Home key while Home already lies in front, as the idle screen: the owner wants Home itself.
     const asked = () => {
-      if (reasonNow.current === "over" && !returning.current) {
+      if (reasonNow.current === "over" && !returning.current && Date.now() - shownAt.current > ARRIVAL_MS) {
         void leaveIdle();
         end();
       }
