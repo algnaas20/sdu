@@ -24,6 +24,13 @@ public sealed class SaduAppProfiles {
  // What the TV holds back while no video plays is tried again at growing intervals, for the moment a video starts.
  const long FirstRetryMs=5000,LongestRetryMs=60000;long retryAt=0,retryWait=FirstRetryMs;
  public Func<long> Now=()=>Environment.TickCount64;
+ // An app (or its first HDR video) seen for the first time still carries the picture of what was on before: Samsung sets
+ // its own about a second later. What it is given is taken once it has stood still this long.
+ public long AdoptAfterMs=3000;string fresh="";long freshSince=0;Dictionary<string,int> freshValues;
+ // After a change between SDR and HDR in an open menu the TV's own values follow; they are not his edit.
+ long quietUntil=0;
+ // However the TV answers, this many writes in half a minute are enough.
+ public int WritesPerBurst=6;const long BurstMs=30000;long burstSince=0;int burst=0;
  bool inEditor=false;
  string observedApp="", current="", currentApp="";
  int currentRaw=-1, tries=0, stable=0;
@@ -52,7 +59,8 @@ public sealed class SaduAppProfiles {
   if(currentApp=="")return;
   var live=backend.Read();if(!Valid(live))return;
   if(settling>0)settling--;
-  if(baseline==null||!SameFormat(baseline,live)){baseline=live;return;}
+  if(baseline!=null&&!SameFormat(baseline,live))quietUntil=Now()+AdoptAfterMs;
+  if(baseline==null||!SameFormat(baseline,live)||Now()<quietUntil){baseline=live;return;}
   var edits=new Dictionary<string,int>();
   foreach(var pair in live)if(!FormatKey(pair.Key)&&(!baseline.TryGetValue(pair.Key,out int old)||old!=pair.Value))edits[pair.Key]=pair.Value;
   // Back in the app only the values of his new mode still arrive; another mode by now is the TV's own doing.
@@ -84,7 +92,11 @@ public sealed class SaduAppProfiles {
    string key=app+"|hdr="+live["hdr"];
    if(key!=current||raw!=currentRaw||app!=currentApp){current=key;currentApp=app;currentRaw=raw;refused=null;tries=stable=0;retryWait=FirstRetryMs;}
    baseline=live;
-   if(!profiles.TryGetValue(key,out var profile)){profiles[key]=Adopt(live);Persist();return "saved";}
+   if(!profiles.TryGetValue(key,out var profile)){
+    if(AdoptAfterMs>0&&(fresh!=key||!Same(freshValues,live))){fresh=key;freshValues=live;freshSince=Now();return "settling";}
+    if(Now()-freshSince<AdoptAfterMs)return "settling";
+    fresh="";profiles[key]=Adopt(live);Persist();return "saved";
+   }
    if(Matches(profile,live)){if(++stable>=StablePolls){refused=null;tries=0;}return "kept";}
    stable=0;
    // The same foreign values coming back after a write: a few more writes, then wait for the TV to move.
@@ -93,12 +105,14 @@ public sealed class SaduAppProfiles {
     if(!OnlyVideoMissing(profile,live)||Now()<retryAt)return "held";
     retryWait=Math.Min(LongestRetryMs,retryWait*2);
    }
+   if(Now()-burstSince>BurstMs){burstSince=Now();burst=0;}
+   if(++burst>WritesPerBurst)return "held";
    var target=new Dictionary<string,int>(live);
    foreach(var pair in profile)if(!FormatKey(pair.Key))target[pair.Key]=pair.Value;
    backend.Apply(target);tries++;Invalidate();
    var after=backend.Read();baseline=after;
    if(!SameFormat(target,after)){current="";return "waiting-for-format";}
-   if(Matches(profile,after)){refused=live;return "restored";}
+   if(Matches(profile,after)){refused=live;retryWait=FirstRetryMs;return "restored";}
    refused=after;tries=MaxWrites;retryAt=Now()+retryWait;return "held";
   }catch{return "unavailable";}
  }

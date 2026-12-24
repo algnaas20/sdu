@@ -141,7 +141,7 @@ public static class SaduMotionIdle {
  }
  public static int Main(){
   IntPtr request=Marshal.AllocHGlobal(512),y=Marshal.AllocHGlobal(960*540),uv=Marshal.AllocHGlobal(960*540);
-  bool enabled=true,active=false,ownsVisual=false,reported=false;int seconds=60,tick=0;string previous="";byte[] baseline=null;
+  bool enabled=true,active=false,ownsVisual=false,reported=false;int seconds=60,tick=0;double looked=0;string previous="";byte[] baseline=null;
   var picture=new SaduAppProfiles.NativeBackend();var appProfiles=new SaduAppProfiles(Root.TrimEnd('/'),picture);
   try {
    OpenInputs();idlePid=IdlePid();active=IdleRunning();
@@ -177,8 +177,9 @@ public static class SaduMotionIdle {
     // is looked at half as often, so moving over its cards stays smooth.
     int every=resting?40:now-activity<15?(lastForeground=="DclHome001.Home"?4:2):8;
     try{reported|=picture.Reported();}catch{}
-    if((reported&&tick%2==0)||tick%every==0){
-     reported=false;
+    // The first report is answered at once; a TV that reports without end is looked at every 2 s, no more.
+    if((reported&&tick%2==0&&now-looked>=2)||tick%every==0){
+     reported=false;looked=now;
      try {
       bool profilesEnabled=File.Exists(Root+"app-profiles-enabled");
       string profileApp="";

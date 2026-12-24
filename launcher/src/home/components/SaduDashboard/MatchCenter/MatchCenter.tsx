@@ -88,7 +88,7 @@ export const MatchCenter = ({
   const league = leagueOf(match) === ANY_LEAGUE ? report?.header?.league?.slug : leagueOf(match);
   const about = useLeague(league);
   const game = report?.header?.competitions?.[0];
-  const teams = match ? matchTeams(game?.competitors.length ? { ...match, competitions: [game] } : match) : [];
+  const teams = match ? matchTeams(game?.competitors?.length ? { ...match, competitions: [game] } : match) : [];
   const [home, away] = teams as (Team | undefined)[];
   const table = tableFor(about?.value?.tables ?? [], [home?.team.id, away?.team.id]);
   const tabs: Tab[] = [

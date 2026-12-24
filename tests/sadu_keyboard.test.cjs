@@ -25,7 +25,7 @@ app_launcher -k ${KEYBOARD} >/dev/null 2>&1 || true
 app_launcher -k org.tizen.art-app >/dev/null 2>&1 || true
 `;
 
-const run = ({ disabled, named = KEYBOARD }) => {
+const run = ({ disabled, named = KEYBOARD, broken, locked }) => {
   const root = mkdtempSync(join(tmpdir(), "sdu-keyboard-"));
   const unix = root.replace(/\\/g, "/");
   const bin = join(root, "bin");
@@ -37,11 +37,17 @@ const run = ({ disabled, named = KEYBOARD }) => {
   writeFileSync(join(root, "state"), String(disabled));
   stub("vconftool", `echo "db/isf/input_keyboard_uuid, value = ${named} (String)"`);
   stub("sqlite3", `case "$*" in *UPDATE*) echo false > "${unix}/state";; *) cat "${unix}/state";; esac`);
+  if (locked) {
+    stub("sqlite3", `case "$*" in *UPDATE*) exit 5;; *) cat "${unix}/state";; esac`);
+  }
+  if (broken) {
+    stub(broken, "exit 1");
+  }
   stub("pkgcmd", `echo "pkgcmd $*" >> "${unix}/log"`);
   stub("systemctl", `echo "systemctl $*" >> "${unix}/log"`);
   writeFileSync(join(root, "apply-step.sh"), APPLY);
   writeFileSync(join(root, "apply-other.sh"), "#!/bin/sh\necho other\n");
-  const script = keyboardRepairScript({ database: unix + "/db", done: unix + "/done", home: unix });
+  const script = keyboardRepairScript({ database: unix + "/db", done: unix + "/done", home: unix, recheck: 0 });
   const result = spawnSync(SH, ["-c", `PATH="$(cd '${unix}/bin' && pwd):$PATH"\n` + script], { encoding: "utf8" });
   const read = (name) => (existsSync(join(root, name)) ? readFileSync(join(root, name), "utf8") : "");
   const out = {
@@ -78,4 +84,13 @@ test("a TV whose keyboard works is left alone, and another maker's keyboard too"
   assert.equal(other.log, "");
   assert.equal(other.script, APPLY);
   assert.equal(other.state, "true");
+});
+
+test("a tool that fails costs no boot script, and a locked database no restart at every return Home", { skip }, () => {
+  for (const broken of ["sed", "base64", "wc"]) {
+    assert.equal(run({ disabled: true, broken }).script, APPLY, broken);
+  }
+  const locked = run({ disabled: true, locked: true });
+  assert.ok(!locked.log.includes("systemctl"));
+  assert.equal(locked.done, true);
 });

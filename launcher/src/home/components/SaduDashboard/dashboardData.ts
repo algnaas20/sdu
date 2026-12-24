@@ -123,7 +123,7 @@ const valid = (time: number | string) => Number.isFinite(new Date(time).getTime(
 export const formatTime = (time: number | string) => (valid(time) ? formats.time.format(new Date(time)) : "—");
 export const formatTimeParts = (time: number | string) =>
   typeof formats.time.formatToParts === "function" ? formats.time.formatToParts(new Date(time)) : [];
-export const formatDate = (time: number | string) => formats.date.format(new Date(time));
+export const formatDate = (time: number | string) => (valid(time) ? formats.date.format(new Date(time)) : "—");
 // Android's WebView has no English names for the Hijri months and prints "July 1448 BC": English uses its own.
 const HIJRI_MONTHS =
   "Muharram,Safar,Rabi I,Rabi II,Jumada I,Jumada II,Rajab,Shaban,Ramadan,Shawwal,Dhul Qadah,Dhul Hijjah".split(",");
@@ -140,7 +140,8 @@ export const formatHijri = (time: number | string) => {
 export const hijriDay = (time: number) =>
   parseInt(formats.hijriDay.format(new Date(time + hijriShift * DAY_MS)), 10) || 15;
 export const formatFullDate = (time: number | string) => formats.fullDate.format(new Date(time));
-export const formatShortDate = (time: number | string) => formats.shortDate.format(new Date(time));
+export const formatShortDate = (time: number | string) =>
+  valid(time) ? formats.shortDate.format(new Date(time)) : "—";
 export const formatWeekday = (time: number | string) => formats.weekday.format(new Date(time));
 
 export interface Weather {
