@@ -19,7 +19,6 @@ import type {
   SettingsStore,
   SettingsValues,
   TemperatureUnit,
-  Theme,
   TimeFormat,
   TimeZoneSource,
   WeatherLocation,
@@ -101,7 +100,6 @@ export interface SettingsActions {
   setSaduTeam(slot: 0 | 1, team: SaduTeam): void;
   setSpeed(direction: number): void;
   setTempUnit(unit: TemperatureUnit): void;
-  setTheme(theme: Theme): void;
   setTimeFormat(format: TimeFormat | "none"): void;
   setTimeVisible(visible: boolean): void;
   setTimeZone(source: TimeZoneSource): void;

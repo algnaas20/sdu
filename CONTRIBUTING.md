@@ -84,7 +84,7 @@ favourites, Settings persistence and text input, weather search, Continue Watchi
 HDMI and Live TV, Samsung Home, watcher startup and recovery, Fireplace and wallpaper
 editors. It also keeps a compatibility smoke test with newer APIs disabled, Performance
 mode, startup error capture and two header layout checks: Classic in English and Glass
-in Arabic. It does not test every theme, locale, clock layout, animation or spacing value.
+in Arabic. It does not test every locale, clock layout, animation or spacing value.
 
 Test shared behaviour once in the compiled launcher. Add a browser case only when a
 critical journey or browser-specific integration is missing. Use Node and component
@@ -253,8 +253,8 @@ Continue Watching owns immutable feed snapshots and bounded retries. Home and Se
 its arrays directly; Samsung and Stremio adapters retain transport and launching. The service
 survives hot reload, and its disposer releases requests, timers and subscriptions.
 `Clock` owns time/date presentation and uses layout variants. `WeatherStatus` and
-`NetworkStatus` own their markup. Component CSS has one owner; each theme's paint
-is defined in its `launcher/css/theme-<id>.css`. Semantic IDs remain stable for service and
+`NetworkStatus` own their markup. Component CSS has one owner; shared paint
+is defined in `launcher/css/theme.css`. Semantic IDs remain stable for service and
 test integration. See [style rules](docs/styles.md) for the cascade and CSS checks.
 
 ## Working on the launcher

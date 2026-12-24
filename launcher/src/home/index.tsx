@@ -25,11 +25,9 @@ export const mountHome = (
 ) => {
   const document = mount.ownerDocument;
   const artworkEnvironment = { tv: !!runtime.tizen };
-  const initialTheme = document.body.getAttribute("data-theme") || "";
   // Apply the shell appearance before any Home focus geometry is measured.
   const syncShell = () => {
     const values = settings.getSnapshot();
-    document.body.setAttribute("data-theme", values.theme);
     document.documentElement.setAttribute("data-performance-mode", String(values.performanceMode));
   };
   syncShell();
@@ -65,7 +63,6 @@ export const mountHome = (
     render(null, mount);
     inventory.dispose();
     unsubscribeShell();
-    document.body.setAttribute("data-theme", initialTheme);
     document.documentElement.removeAttribute("data-performance-mode");
   };
   try {

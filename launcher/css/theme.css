@@ -1,4 +1,5 @@
-body[data-theme="classic"] {
+/* The one set of colours and surfaces behind Home, settings, menus and notices. A stored `theme` changes nothing. */
+body {
   --bg: #000;
   --fg: #fff;
   --muted: #b8b8c0;
@@ -141,7 +142,7 @@ body[data-theme="classic"] {
 }
 
 /* Solid colours keep their full range. Floating Home text follows luminance. */
-:root[data-light-background="true"] body[data-theme="classic"] {
+:root[data-light-background="true"] body {
   --clock-text: #15151b;
   --clock-shadow: none;
   --clock-minimal-text: #15151b;
@@ -159,13 +160,13 @@ body[data-theme="classic"] {
   --network-offline: #a01429;
 }
 
-:root[data-light-background="true"] body[data-theme="classic"] [data-header-shortcuts],
-:root[data-light-background="true"] body[data-theme="classic"] [data-header-status] {
+:root[data-light-background="true"] body [data-header-shortcuts],
+:root[data-light-background="true"] body [data-header-status] {
   --fg: #15151b;
   --muted: #303038;
 }
 
-:root[data-light-background="true"] body[data-theme="classic"] [data-header-shortcuts] {
+:root[data-light-background="true"] body [data-header-shortcuts] {
   --header-focus-surface: rgba(0, 0, 0, 0.12);
   --header-focus-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.55);
 }

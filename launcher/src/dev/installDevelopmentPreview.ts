@@ -16,7 +16,6 @@ if (!("tizen" in window) && !runtime.platforms) {
     DEFAULTS: {
       continueWatching: true,
       continueWatchingApps: previewContinueSources.map((source) => source.id),
-      theme: "glass",
       homeCardColumns: PREVIEW_MEDIUM_CARD_COLUMNS,
       homeAppLayout: "scroll",
       home: DEFAULT_HOME_APPS.map(previewAppId),

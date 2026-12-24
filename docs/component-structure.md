@@ -26,7 +26,7 @@ screens need the same behavior, rather than because they have a similar shape.
 | `WeatherStatus`, `NetworkStatus`                                     | Render status data                                                              | Shared snapshots; no requests or DOM scraping                                |
 | `settings/SettingsRoot`                                              | Open/closed shell and lazy content lifetime                                     | Settings view state                                                          |
 | `SettingsContent`                                                    | Assemble sections and bind screen navigation                                    | Shared preferences and Settings inventory/actions                            |
-| `layout/SettingsDrawer`                                              | Category sidebar and active pane, shared by both themes                         | Drawer state and registered pane refs                                        |
+| `layout/SettingsDrawer`                                              | Category sidebar and active pane                                               | Drawer state and registered pane refs                                        |
 | `SettingsCategory`, `SettingsHelp`                                   | Sidebar rows, update notice and remote help                                     | Explicit row props and translations                                          |
 | `SettingsFocusIndicator`                                             | Measure registered Settings controls and render the focus position              | Sidebar/content container refs                                               |
 | `AppearanceSettings`, `ClockSettings`, `InputSettings`               | Appearance/card choices, clock choices and Live TV/HDMI controls respectively   | Section-specific settings and named actions                                  |
@@ -458,7 +458,7 @@ Suspension unmounts animated scenes so their renderers release native resources.
 The background controller publishes snapshots without accessing the DOM. Stage renders
 its generated halftone image and tile size through JSX styles.
 
-Document properties remain outside the Preact mount roots: language/direction, theme,
+Document properties remain outside the Preact mount roots: language/direction,
 performance mode, Settings/native visibility and root background transparency.
 Their existing owners synchronize these page hooks explicitly. Focus, scroll-container
 movement, geometry reads, canvas drawing and native service script loading remain
@@ -470,7 +470,7 @@ keys and values also remain compatible.
 
 | Stylesheet                                                                                       | Owner                                                                         |
 | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
-| `theme-<id>.css`                                                                                 | One theme's variable values                                                   |
+| `theme.css`                                                                                      | Shared colours and surfaces                                                   |
 | `fonts.css`                                                                                      | Font faces of the theme fonts                                                 |
 | `motion.css`                                                                                     | Shared UI durations and reduced-motion policy                                 |
 | `settings/components/*/*.module.css`                                                             | Shared Settings focus, choices, group layout and headings                     |
@@ -525,7 +525,7 @@ Home layout/card tests use `data-home-viewport`, `data-home-mask`, `data-home-pa
 See the runtime boundary in the
 [style rules](styles.md) for the remaining public body classes.
 
-Each component has one style owner. Theme differences use tokens from the `theme-<id>.css` files;
+Each component has one style owner. Shared paint uses tokens from `theme.css`;
 layout and state rules stay with the component. Browser tests assert current view
 contracts rather than compare against the retired JavaScript renderer. See
 [style rules](styles.md) for the cascade, CSS checks and Chromium 63 constraints.
