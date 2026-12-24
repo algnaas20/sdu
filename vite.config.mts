@@ -2,7 +2,7 @@
 
 import preact from "@preact/preset-vite";
 import { Features } from "lightningcss";
-import { cp, mkdir, rename, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseCss } from "postcss";
@@ -144,6 +144,18 @@ const developmentEntry: Plugin = {
     };
     server.watcher.on("change", onChange);
     server.httpServer?.once("close", () => server.watcher.off("change", onChange));
+    // The package carries this sheet as it is. The dev server's own step refuses the pictures named in its variables.
+    server.middlewares.use((request, response, next) => {
+      if (request.url?.split("?")[0] !== "/css/sadu.css") {
+        next();
+        return;
+      }
+      readFile(path.join(source, "css/sadu.css")).then((sheet) => {
+        response.setHeader("Content-Type", "text/css");
+        response.setHeader("Cache-Control", "no-cache");
+        response.end(sheet);
+      }, next);
+    });
     server.middlewares.use((request, response, next) => {
       const pathname = request.url?.split("?")[0] ?? "";
       const entry = DEVELOPMENT_SCRIPTS[pathname];
