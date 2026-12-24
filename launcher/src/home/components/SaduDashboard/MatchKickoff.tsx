@@ -9,10 +9,13 @@ export const MatchKickoff = ({
   date,
   now,
   active,
+  hour = true,
   layout = "inline",
 }: {
   active: boolean;
   date: string;
+  /** False while nobody has set the hour: the day alone is told. */
+  hour?: boolean;
   /** "quiet" counts nothing down: the idle screen repaints only with the minute. */
   layout?: "inline" | "quiet" | "stacked";
   now: number;
@@ -22,6 +25,10 @@ export const MatchKickoff = ({
     return <span>—</span>;
   }
   const remaining = target - now;
+  if (!hour) {
+    const day = remaining > 0 && remaining < 7 * DAY_MS ? formatWeekday(target) : formatShortDate(target);
+    return <time dateTime={date}>{day}</time>;
+  }
   if (remaining > 0 && remaining <= SOON_MS) {
     return <b data-match-soon>{startsIn(Math.max(1, Math.ceil(remaining / 60000)))}</b>;
   }

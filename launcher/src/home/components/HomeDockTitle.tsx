@@ -19,7 +19,7 @@ export const HomeDockTitle = ({
   const title = source ? env.runtime.inputs.label(source) : apps.find((app) => "app:" + app.id === selected)?.name;
   return (
     <div class={styles.dockTitle} aria-hidden={!title}>
-      {title}
+      <bdi>{title}</bdi>
     </div>
   );
 };

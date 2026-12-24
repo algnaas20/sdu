@@ -14,6 +14,7 @@ import type { SettingsService } from "./contracts/preferences";
 import type { NetworkService, WeatherService } from "./contracts/status";
 import { createFireplaceKeyHandler } from "./fireplace/createFireplaceKeyHandler";
 import { mountFireplace } from "./fireplace/mountFireplace";
+import { homeBroken } from "./home/components/Safe";
 import { mountHome } from "./home/index";
 import { createInputPlaybackKeyHandler } from "./inputs/createInputPlaybackKeyHandler";
 import { mountInputPlayback } from "./inputs/mountInputPlayback";
@@ -223,8 +224,10 @@ const updates = createLauncherUpdates(
   tvUpdates?.installer ?? createSaduUpdateInstaller(),
   {
     auto: () => settings.getSnapshot().saduUpdateMode === "auto",
+    healthy: () => !homeBroken(),
     playing: () => isMediaPlaying(inputs.getSnapshot().playback),
     release: tvUpdates?.release,
+    resting: () => tvSystem().resting?.() ?? false,
   },
 );
 let disposeApp: (() => void) | undefined;

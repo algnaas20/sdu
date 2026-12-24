@@ -61,7 +61,9 @@ export const TeamGames = ({
           <GameRow key={match.id} match={match} own={team.id} onOpen={onOpen} />
         ))}
         {!games.length && (
-          <p class={styles.note}>{t(answer?.value || answer?.failed ? "sadu.noGames" : "sadu.centerLoading")}</p>
+          <p class={styles.note}>
+            {t((answer?.value && "sadu.noGames") || (answer?.failed ? "sadu.matchesOffline" : "sadu.centerLoading"))}
+          </p>
         )}
       </div>
     </>

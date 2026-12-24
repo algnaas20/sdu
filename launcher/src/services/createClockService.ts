@@ -3,6 +3,7 @@ import type { TimeFormat } from "../contracts/preferences";
 import { createStore } from "../shared/state/createStore";
 
 const TICK_INTERVAL_MS = 10_000;
+const MINUTE_MS = 60_000;
 const MINUTES_PER_DAY = 24 * 60;
 const WIDTH_BATCH_SIZE = 60;
 const WIDTH_BATCH_BUDGET_MS = 4;
@@ -190,13 +191,27 @@ export const createClockService = ({
   let started = false;
   let active = true;
   let interval: number | undefined;
+  let lastLook: number | undefined;
+  // Every screen tells minutes: between them nothing is drawn. A look every ten seconds also finds a clock that was
+  // set right after the start, and the last look before a minute waits for its turn.
+  const look = () => {
+    if (!active) {
+      return;
+    }
+    const time = now();
+    if (Math.floor(time / MINUTE_MS) !== Math.floor(store.getSnapshot().time / MINUTE_MS)) {
+      tick();
+      return;
+    }
+    const rest = MINUTE_MS - (time % MINUTE_MS);
+    if (rest < TICK_INTERVAL_MS) {
+      timers.clearTimeout?.(lastLook);
+      lastLook = timers.setTimeout?.(look, rest + 20);
+    }
+  };
   const schedule = () => {
     if (started && active && interval === undefined) {
-      interval = timers.setInterval(() => {
-        if (active) {
-          tick();
-        }
-      }, TICK_INTERVAL_MS);
+      interval = timers.setInterval(look, TICK_INTERVAL_MS);
     }
   };
 
@@ -296,6 +311,7 @@ export const createClockService = ({
       if (!active && interval !== undefined && timers.clearInterval) {
         timers.clearInterval(interval);
         interval = undefined;
+        timers.clearTimeout?.(lastLook);
       }
       if (active && started) {
         tick();

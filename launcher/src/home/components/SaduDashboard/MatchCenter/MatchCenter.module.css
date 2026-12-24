@@ -167,7 +167,6 @@
   font-size: 32px;
 
   > :first-child:not(:last-child) {
-    display: block;
     flex: none;
     width: 46px;
     height: 46px;

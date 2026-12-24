@@ -14,7 +14,7 @@ const text = (value: unknown, fallback: string) => (typeof value === "string" &&
 const ids = (value: unknown, limit = Infinity): string[] =>
   Array.isArray(value)
     ? [
-        ...new Set(value.filter((id): id is string => typeof id === "string" && /^[A-Za-z0-9_.-]{1,200}$/.test(id))),
+        ...new Set(value.filter((id): id is string => typeof id === "string" && /^[A-Za-z0-9_.:-]{1,200}$/.test(id))),
       ].slice(0, limit)
     : [];
 const dictionary = <T extends string | boolean>(value: unknown, kind: "string" | "boolean"): Record<string, T> =>

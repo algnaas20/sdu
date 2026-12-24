@@ -1,4 +1,3 @@
-import preact from "@preact/preset-vite";
 import { parse } from "acorn";
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -40,48 +39,6 @@ const result = await build({
   configFile: path.join(root, "vite.config.mts"),
   mode,
 });
-// Android's screen saver (SaduDream.java) is a page of its own: the idle card alone, without the launcher behind it.
-if (values.android) {
-  await build({
-    configFile: false,
-    root: path.join(root, "launcher"),
-    publicDir: false,
-    logLevel: "warn",
-    css: { transformer: "lightningcss" },
-    plugins: [preact({ devToolsEnabled: false })],
-    build: {
-      target: "es2018",
-      cssTarget: "chrome90",
-      outDir: path.join(output, "js"),
-      emptyOutDir: false,
-      lib: {
-        entry: path.join(root, "launcher/src/androidIdle.tsx"),
-        name: "SaduIdle",
-        formats: ["iife"],
-        fileName: () => "idle.js",
-        cssFileName: "idle",
-      },
-    },
-  });
-  await writeFile(
-    path.join(output, "idle.html"),
-    `<!doctype html>
-<html lang="ar" dir="rtl">
-  <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=1920, height=1080" />
-    <title>SDU</title>
-    <link rel="stylesheet" href="css/sadu.css" />
-    <link rel="stylesheet" href="js/idle.css" />
-    <style>html, body { margin: 0; background: #000; overflow: hidden; }</style>
-  </head>
-  <body>
-    <script src="js/idle.js"></script>
-  </body>
-</html>
-`,
-  );
-}
 // Record rendered modules outside the TV runtime, so CI can verify tree shaking.
 const rendered = new Set();
 for (const buildResult of Array.isArray(result) ? result : [result]) {

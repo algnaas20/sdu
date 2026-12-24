@@ -6,14 +6,17 @@ import type { SaduTeam } from "../../../../contracts/preferences";
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
 import { Icon } from "../../../../shared/icons/Icon/Icon";
 import {
+  calledOff,
   displayScore,
   formatDate,
+  formatShortDate,
   formatTime,
   type Match,
   matchLeague,
   matchState,
   matchTeams,
   type Team,
+  timeKnown,
 } from "../dashboardData";
 import { teamName, venueName } from "../names";
 import { saduLanguage } from "../saduLanguage";
@@ -32,7 +35,7 @@ import { type Arrow, entryOf, focusStop, nextStop, stopsIn } from "./stops";
 import { TeamGames } from "./TeamGames";
 import { TieRow } from "./TieRow";
 import { type Choices as ChoiceMemory } from "./useChoice";
-import { leagueOf, useCup, useLeague, useReport, useResults, useScorers } from "./useMatchCenter";
+import { leagueOf, useCup, useLeague, useReport, useResults, useRound, useScorers } from "./useMatchCenter";
 
 const SECTION_NAMES = {
   summary: "sadu.tabSummary",
@@ -66,12 +69,15 @@ export const MatchCenter = ({
   upcoming,
   first,
   keys,
+  unknown = false,
 }: {
   /** The game the card showed when it was opened. */
   first?: string;
   /** Takes a key of the remote; false when the sheet has nothing left to go back from. */
   keys: Ref<(key: string) => boolean>;
   team: SaduTeam;
+  /** The team's games have not come yet: that is not the same as having none. */
+  unknown?: boolean;
   upcoming: readonly Match[];
 }) => {
   const { t } = useTranslation();
@@ -104,7 +110,7 @@ export const MatchCenter = ({
     "summary",
     "lineup",
     ...(table ? (["table"] as const) : []),
-    ...(table && about?.round.length ? (["round"] as const) : []),
+    ...(table ? (["round"] as const) : []),
     ...(about?.knockout ? (["cup"] as const) : []),
     // Friendlies have neither a table nor rounds, and no scorers worth a page.
     ...(table || about?.knockout ? (["scorers"] as const) : []),
@@ -116,15 +122,19 @@ export const MatchCenter = ({
     const timer = window.setTimeout(() => setSettled(section), SETTLE_MS);
     return () => window.clearTimeout(timer);
   }, [section]);
-  const cup = useCup(league, settled === "cup");
-  const scorers = useScorers(league, settled === "scorers");
+  // Both: a game opened from the round starts at its summary, and must not fetch its own round on the way.
+  const rests = (name: Section) => settled === name && section === name;
+  const round = useRound(league, match, rests("round"));
+  const cup = useCup(league, rests("cup"));
+  const scorers = useScorers(league, rests("scorers"));
 
   const menuItem = () => menu.current?.querySelector<HTMLElement>("[aria-selected=true]");
   const page = () => menu.current?.parentElement?.querySelector<HTMLElement>("[data-match-page]:not([hidden])");
   const settle = () => {
     const open = page();
     const stop = awaited.current !== undefined && open ? stopsIn(open)[awaited.current] : undefined;
-    if (stop) {
+    // An answer that comes while the sheet fades away must not call the remote back into it.
+    if (stop && !stop.closest("[data-closing]")) {
       awaited.current = undefined;
       focusStop(stop);
     }
@@ -254,11 +264,12 @@ export const MatchCenter = ({
   });
 
   if (!match) {
-    return <p class={styles.note}>{t("sadu.noFixture")}</p>;
+    return <p class={styles.note}>{t(unknown ? "sadu.matchesOffline" : "sadu.noFixture")}</p>;
   }
   const status = game?.status ?? matchState(match);
-  const live = status?.type?.state === "in";
-  const ended = status?.type?.state === "post";
+  const off = calledOff(match);
+  const live = status?.type?.state === "in" && !off;
+  const ended = status?.type?.state === "post" && !off;
   const started = live || ended;
   const venue = venueName(report?.gameInfo?.venue?.fullName ?? match.competitions[0]?.venue?.fullName ?? "");
   const clock =
@@ -269,7 +280,7 @@ export const MatchCenter = ({
   const shootout = home?.shootoutScore !== undefined && away?.shootoutScore !== undefined;
   const rated = started && league ? { id: match.id, league } : undefined;
   const facts = [
-    (live && clock) || (ended ? t("sadu.elapsed") : ""),
+    (live && clock) || (off && t(`sadu.${off}`)) || (ended ? t("sadu.elapsed") : ""),
     matchLeague(report?.header?.league && !match.league?.name ? { ...match, league: report.header.league } : match),
     formatDate(match.date),
     venue,
@@ -313,7 +324,7 @@ export const MatchCenter = ({
               <bdi>{away && displayScore(away)}</bdi>
             </>
           ) : (
-            formatTime(match.date)
+            (timeKnown(match) ? formatTime : formatShortDate)(match.date)
           )}
         </b>
         <span data-side="away">{badge(away)}</span>
@@ -386,7 +397,8 @@ export const MatchCenter = ({
                     kind: "player",
                     id: moment.playerId,
                     name: moment.player,
-                    team: sideRef(moment.teamId === away?.team.id ? "away" : "home"),
+                    // An own goal is filed under the side it counts for, not under the scorer's.
+                    team: sideRef((moment.teamId === away?.team.id) !== (moment.kind === "own") ? "away" : "home"),
                   })
                 }
               />
@@ -399,6 +411,7 @@ export const MatchCenter = ({
                 teams={{ home, away }}
                 game={settled === "lineup" ? rated : undefined}
                 loading={!report}
+                started={started}
                 onPlayer={(player, which) =>
                   open({ kind: "player", id: player.id, name: player.fullName, team: sideRef(which) })
                 }
@@ -414,9 +427,17 @@ export const MatchCenter = ({
             )}
             {section === "round" && (
               <div class={styles.list} data-scroll>
-                {about?.round.map((tie) => (
+                {round?.value?.map((tie) => (
                   <TieRow key={tie.id} tie={tie} teamIds={ids} onOpen={openMatch} />
                 ))}
+                {!round?.value?.length && (
+                  <p class={styles.note}>
+                    {t(
+                      (round?.value && "sadu.noGames") ||
+                        (round?.failed ? "sadu.matchesOffline" : "sadu.centerLoading"),
+                    )}
+                  </p>
+                )}
               </div>
             )}
             {section === "cup" && (

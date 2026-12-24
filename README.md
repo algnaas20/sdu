@@ -119,7 +119,8 @@ rest of SDU works normally.
 ### Security
 
 - A root shell on port 9000 has no password: anyone on the same network can run any command on
-  the TV. Use it only on a network you trust.
+  the TV, and a web page opened on a device in the house can send it one unseen. It comes from the
+  program that rooted the TV. Use it only on a network you trust; SDU itself needs it on 127.0.0.1 only.
 - Rooting a TV may void its warranty and can damage it. You do this at your own risk.
 - The self-update installs, as root, whatever this repository's latest release carries. The package
   is not signed: it is trusted because it comes over https from this repository and matches the
@@ -159,7 +160,7 @@ installed this way: the label and About say it needs an install from a computer.
 The previous files stay in `/opt/usr/apps/DclHome001/res/.sdu-prev` until the next update. The
 rollback runs inside the install job: if the TV loses power or restarts during those 90 seconds and
 the new version does not start, nothing puts the old files back by itself. Put them back from a
-computer through the root shell, if it still answers (it is served by the app's own Watcher):
+computer through the root shell (it belongs to the program that rooted the TV, not to SDU):
 
 ```sh
 cd /opt/usr/apps/DclHome001/res && mv wgt .sdu-bad && mv .sdu-prev wgt && app_launcher -s DclHome001.Home

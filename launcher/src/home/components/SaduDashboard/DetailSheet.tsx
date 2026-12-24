@@ -6,6 +6,7 @@ import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 
 import styles from "./SaduDashboard.module.css";
 import { saduLanguage } from "./saduLanguage";
+import { SafeSheet } from "./SafeSheet";
 
 const REVEAL_MS = 260;
 const REVEAL_STEP_MS = 55;
@@ -35,12 +36,15 @@ export const DetailSheet = ({
   origin,
   kind,
   label,
+  onBroken,
   onClosed,
   children,
 }: {
   children: ComponentChildren;
   kind: string | undefined;
   label: string;
+  /** What it shows cannot be drawn. */
+  onBroken(): void;
   onClosed(): void;
   open: boolean;
   origin: HTMLElement | null | undefined;
@@ -141,31 +145,39 @@ export const DetailSheet = ({
       animations.forEach((animation) => animation.cancel());
     };
   }, [open, kind, origin]);
-  return createPortal(
+  return (
     <>
-      <div class={styles.scrim} data-open={open ? "true" : undefined} aria-hidden="true" />
-      {kind && (
-        <div class={styles.sheetFrame}>
-          <div
-            ref={sheet}
-            class={styles.detail}
-            data-kind={kind}
-            data-closing={open ? undefined : "true"}
-            role="dialog"
-            aria-modal="true"
-            aria-label={label}
-            dir={saduLanguage() === "ar" ? "rtl" : "ltr"}
-          >
-            <div ref={surface} class={styles.sheetSurface} aria-hidden="true">
-              <GlassSurface depth={0.16} />
-            </div>
-            <div ref={body} class={styles.sheetBody}>
-              {children}
-            </div>
-          </div>
-        </div>
+      {createPortal(
+        <div class={styles.scrim} data-open={open ? "true" : undefined} aria-hidden="true" />,
+        document.body,
       )}
-    </>,
-    document.body,
+      {/* A portal of its own, gone with the sheet: preact's portals (10.29) keep what a standing one has closed, and each
+          opening left its glass behind, about 2 MB of graphics memory on the TV. */}
+      {kind &&
+        createPortal(
+          <div class={styles.sheetFrame}>
+            <div
+              ref={sheet}
+              class={styles.detail}
+              data-kind={kind}
+              data-closing={open ? undefined : "true"}
+              role="dialog"
+              aria-modal="true"
+              aria-label={label}
+              dir={saduLanguage() === "ar" ? "rtl" : "ltr"}
+            >
+              <div ref={surface} class={styles.sheetSurface} aria-hidden="true">
+                <GlassSurface depth={0.16} />
+              </div>
+              <div ref={body} class={styles.sheetBody}>
+                <SafeSheet key={kind} open={open} onBroken={onBroken}>
+                  {children}
+                </SafeSheet>
+              </div>
+            </div>
+          </div>,
+          document.body,
+        )}
+    </>
   );
 };

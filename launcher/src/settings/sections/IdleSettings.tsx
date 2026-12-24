@@ -1,3 +1,4 @@
+import { formatTime } from "../../home/components/SaduDashboard/dashboardData";
 import { SADU_SLEEP_MINUTES } from "../../services/preferences/normalizeSettings";
 import { useTranslation } from "../../shared/i18n/useTranslation";
 import { tvSystem } from "../../shared/tvSystem";
@@ -6,14 +7,18 @@ import { SettingsField } from "../components/SettingsField/SettingsField";
 import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../types";
+
+import { IdlePermission } from "./IdlePermission";
+
 const DURATIONS = [
   { value: "1", labelKey: "sadu.idleOneMinute" },
   { value: "2", labelKey: "sadu.idleTwoMinutes" },
   { value: "5", labelKey: "sadu.idleFiveMinutes" },
   { value: "10", labelKey: "sadu.idleTenMinutes" },
 ] as const;
+
 export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const environment = useSettingsEnvironment();
   const sleep = settings.saduSleep && settings.saduSleep.at > Date.now() ? settings.saduSleep : null;
   const sleepOptions = [
@@ -39,6 +44,8 @@ export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
           onSelect={(minutes) => actions.setSaduIdleMinutes(Number(minutes))}
         />
       </SettingsField>
+      {/* Turning it off needs the same permission as long as SDU's card is still the TV's screen saver. */}
+      {(settings.saduIdleEnabled || tvSystem().systemIdle?.()) && <IdlePermission />}
       {/* Idle over HDMI and the sleep timer run in the Samsung watcher. */}
       {tvSystem().samsungFeatures && (
         <>
@@ -52,13 +59,7 @@ export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
           </SettingsField>
           <SettingsField
             title={t("sadu.sleepTimer")}
-            description={
-              sleep
-                ? t("sadu.sleepAt", {
-                    time: new Date(sleep.at).toLocaleTimeString(language, { hour: "numeric", minute: "2-digit" }),
-                  })
-                : t("sadu.sleepTimerHint")
-            }
+            description={sleep ? t("sadu.sleepAt", { time: formatTime(sleep.at) }) : t("sadu.sleepTimerHint")}
             topAligned
           >
             <ChoiceGroup

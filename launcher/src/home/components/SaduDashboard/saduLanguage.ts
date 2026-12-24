@@ -53,6 +53,10 @@ export const IDLE_WORDS = {
   ended: { ar: "انتهت", en: "Full time" },
   halfTime: { ar: "بين الشوطين", en: "Half time" },
   live: { ar: "مباشر", en: "Live" },
+  postponed: { ar: "مؤجلة", en: "Postponed" },
+  cancelled: { ar: "ملغية", en: "Cancelled" },
+  abandoned: { ar: "توقفت", en: "Abandoned" },
+  shootout: { ar: "ركلات الترجيح", en: "Penalties" },
   toIftar: { ar: "الإفطار", en: "Iftar" },
   toImsak: { ar: "الإمساك", en: "Imsak" },
 } as const;

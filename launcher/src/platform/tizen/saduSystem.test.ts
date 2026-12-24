@@ -3,6 +3,11 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { watcherStartCommand } from "./saduWatcherStart";
 import { watcherUpdateCommand } from "./saduWatcherUpdate";
 
+// Commands travel packed (saduSystem.ts, packCommand); the tests read them as the TV's shell does.
+const unpack = (command: string) => {
+  const match = /^\/bin\/sh -c "\$\(printf %s '([A-Za-z0-9+/=]*)' \| base64 -d\)"$/.exec(command);
+  return match ? new TextDecoder().decode(Uint8Array.from(atob(match[1]), (char) => char.charCodeAt(0))) : command;
+};
 let requests: RequestStub[] = [];
 class RequestStub {
   status = 200;
@@ -12,10 +17,13 @@ class RequestStub {
   ontimeout = () => undefined;
   timeout = 0;
   body = "";
+  sent = "";
   open() {}
   setRequestHeader() {}
   send(body: string) {
-    this.body = body;
+    const { cmd } = JSON.parse(body) as { cmd: string };
+    this.sent = cmd;
+    this.body = JSON.stringify({ cmd: unpack(cmd) });
     requests.push(this);
   }
 }
@@ -167,4 +175,40 @@ test("app-profile setting controls the native enable marker", async () => {
   expect(JSON.parse(requests[1].body)).toEqual({ cmd: "rm -f /opt/usr/share/sadu-home/app-profiles-enabled" });
   requests[1].onload();
   await disable;
+});
+
+test("packs every command once, so names and backslashes arrive as they were written", async () => {
+  const system = await import("./saduSystem");
+  void system.requestSaduSystem("/exec", { cmd: "printf '%s\\n' 'جدة' > \"it's\"" });
+  expect(requests[0].sent).toMatch(/^\/bin\/sh -c "\$\(printf %s '[A-Za-z0-9+/=]+' \| base64 -d\)"$/);
+  expect(JSON.parse(requests[0].body)).toEqual({ cmd: "printf '%s\\n' 'جدة' > \"it's\"" });
+  expect(system.packCommand(requests[0].sent)).toBe(requests[0].sent);
+  expect(system.packCommand(watcherStartCommand)).toBe(watcherStartCommand);
+});
+
+test("a choice is sent again until the TV has taken it, and a newer one stops the older", async () => {
+  const system = await import("./saduSystem");
+  vi.spyOn(console, "warn").mockReturnValue(undefined);
+  const taken = vi.fn();
+  const stop = system.untilTaken("Sleep timer", () => system.setSaduSleepTimer(Date.now() + 3600000), taken);
+  requests[0].onerror();
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(requests).toHaveLength(2);
+  requests[1].onload();
+  await vi.advanceTimersByTimeAsync(600000);
+  expect(taken).toHaveBeenCalledTimes(1);
+  expect(requests).toHaveLength(2);
+  const stopSecond = system.untilTaken("Sleep timer", () => system.setSaduSleepTimer(null));
+  requests[2].onerror();
+  await Promise.resolve();
+  stopSecond();
+  stop();
+  await vi.advanceTimersByTimeAsync(600000);
+  expect(requests).toHaveLength(3);
+  // An answer that comes after the choice was changed again says nothing about the choice of now.
+  const late = vi.fn();
+  system.untilTaken("Sleep timer", () => system.setSaduSleepTimer(null), late)();
+  requests[3].onload();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(late).not.toHaveBeenCalled();
 });

@@ -9,6 +9,10 @@ import { type AndroidUpdateBridge, createAndroidUpdates } from "./createAndroidU
 // The Android TV shell (`android/`, MainActivity) puts this object on the page. Every method is synchronous on the
 // Java side and returns at once; lists come back as JSON text.
 export interface SduAndroidBridge extends AndroidUpdateBridge {
+  /** Shows the TV's own question whether SDU may use its ADB service, then sets up what waited for it. */
+  allow(): void;
+  /** True once the owner has said yes to it. */
+  allowed(): boolean;
   /** Installed apps the TV can open: JSON `[{ "id": package, "name": label }]`. */
   apps(): string;
   /** The TV maker (Build.MANUFACTURER), e.g. "TCL". */
@@ -17,6 +21,8 @@ export interface SduAndroidBridge extends AndroidUpdateBridge {
   casting(): string;
   /** Last system reading, JSON `{ availableMb, totalMb, cpu?, background? }`; each call starts the next reading. */
   health(): string;
+  /** What the idle screen says from now on, drawn by the app itself: JSON of SaduIdle/idleFeed.ts. */
+  idle(feed: string): void;
   /** HDMI inputs in port order: JSON `[{ "id", "number", "name"?, "connected" }]`. */
   inputs(): string;
   /** Opens an installed app by package name; false when Android has no way to open it. */
@@ -29,6 +35,10 @@ export interface SduAndroidBridge extends AndroidUpdateBridge {
   openStore(): void;
   /** Opens the TV maker's own home screen, or the TV settings when it has none. */
   openTvHome(): void;
+  /** True when the last `allow()` came to nothing: refused, no answer, or network debugging is off. */
+  refused(): boolean;
+  /** True while the idle screen lies over Home itself, not over another app. */
+  resting(): boolean;
   /** True while SDU's idle screen (SaduDream) is the TV's screen saver, over every app. */
   screensaver(): boolean;
   /** Turns phone or iPhone casting on or off through the TV's ADB service; returns at once. */
@@ -180,6 +190,9 @@ export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
     samsungFeatures: false,
     configureIdle: (enabled, minutes) => bridge.setScreensaver(enabled, minutes),
     systemIdle: () => bridge.screensaver(),
+    showIdle: (feed) => bridge.idle(feed),
+    permission: { allowed: () => bridge.allowed(), ask: () => bridge.allow(), refused: () => bridge.refused() },
+    resting: () => bridge.resting(),
     readHealth: () => Promise.resolve(readAndroidHealth(bridge)),
     updates: createAndroidUpdates(bridge),
     casting: {
@@ -190,7 +203,11 @@ export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
   };
 };
 
-export const createAndroidPlatforms = (bridge: SduAndroidBridge, translate: Translate): PlatformOverrides => ({
+export const createAndroidPlatforms = (
+  bridge: SduAndroidBridge,
+  translate: Translate,
+  toast: (text: string) => void = () => undefined,
+): PlatformOverrides => ({
   apps: (platform) => ({
     ...platform,
     cacheInventory: false,
@@ -198,12 +215,14 @@ export const createAndroidPlatforms = (bridge: SduAndroidBridge, translate: Tran
       done([...readAndroidApps(bridge), ...castTiles(bridge, translate)]);
       return () => undefined;
     },
-    launch(app) {
+    launch(app, refresh) {
       const cast = castKindOf(app.id);
       if (cast) {
         bridge.openCasting(cast);
-      } else {
-        bridge.launch(app.id);
+      } else if (!bridge.launch(app.id)) {
+        // Removed since the list was read: say so and read it again.
+        toast(translate("apps.openFailed", { name: app.name }));
+        refresh();
       }
     },
     openStore() {
@@ -218,7 +237,9 @@ export const createAndroidPlatforms = (bridge: SduAndroidBridge, translate: Tran
     native: true,
     refreshBeforeHdmi: false,
     openNative(source) {
-      return typeof source.raw === "string" && bridge.openInput(source.raw);
+      // The TV's own id stays here: a source that went through the inputs service carries only what is shown.
+      const id = readAndroidInputs(bridge).find((input) => input.number === source.number)?.raw;
+      return typeof id === "string" && bridge.openInput(id);
     },
     read(done) {
       done(readAndroidInputs(bridge));

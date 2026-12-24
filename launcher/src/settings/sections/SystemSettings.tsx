@@ -34,7 +34,12 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
     }
     // Read now and every 5 s while the page is open (one root call each, about 1 s for the processor reading).
     let current = true;
-    const read = () => void readHealth().then((next) => current && setHealth(next ?? null));
+    const read = () => {
+      // Settings may stay open behind an app: nobody reads it there.
+      if (!document.hidden) {
+        void readHealth().then((next) => current && setHealth(next ?? null));
+      }
+    };
     read();
     const timer = window.setInterval(read, 5000);
     return () => {

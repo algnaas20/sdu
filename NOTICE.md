@@ -13,6 +13,8 @@ The first commit of this repository is the unmodified upstream tree.
 - IBM Plex Sans Arabic (`launcher/src/home/components/SaduDashboard/plex.woff2`):
   Copyright 2017 IBM Corp. with Reserved Font Name "Plex". SIL Open Font License 1.1,
   see `plex.OFL.txt` beside it.
+- `android/app/src/main/assets/idle/kufi.ttf` and `plex.ttf` are the same two files, only unpacked from WOFF2 to TTF by
+  `tools/woff2-to-ttf.mjs` (Android's own text drawing reads no WOFF2). The same licences apply.
 
 ## Wallpaper
 

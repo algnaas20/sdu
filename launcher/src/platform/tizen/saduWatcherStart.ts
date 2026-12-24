@@ -18,6 +18,8 @@ export const watcherStartScript = [
   '[ ! -L "$R" ] && chmod +t "$R" 2>/dev/null',
   'for f in "$F" "$R"/apply-*.sh; do [ -f "$f" ] && [ ! -L "$f" ] && [ "$(stat -c %u "$f")" = 0 ] && chmod go-w "$f"; done',
   'if [ -d "$R/motion" ] && [ ! -L "$R/motion" ] && [ "$(stat -c %u "$R/motion")" = 0 ]; then chmod 755 "$R/motion"; chmod go-w "$R"/motion/* 2>/dev/null; fi',
+  // The watch script runs this hook without looking whose it is; one that root did not write is put out of its way.
+  'H="$R/apply-optional-features.sh"; if [ -e "$H" ] || [ -L "$H" ]; then if [ -L "$H" ] || [ "$(stat -c %u "$H")" != 0 ]; then mv "$H" "$H.refused"; fi; fi',
   // While the watcher update job (saduWatcherUpdate.ts) swaps the watcher it starts it itself; a lock older than
   // 10 minutes is left from a power cut and no longer holds the start back.
   '[ -z "$(find "$R/watcher-update" -maxdepth 1 -name lock -type d -mmin -10 2>/dev/null)" ] || exit 0',

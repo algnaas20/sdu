@@ -43,9 +43,15 @@ export interface TvSystem {
   readonly configureIdle?: (enabled: boolean, minutes: number) => void;
   /** Closes the given background apps; resolves to how many closed. Missing where the TV does not allow it. */
   freeMemory?(apps: readonly string[]): Promise<number>;
+  /** Whether the owner has allowed SDU what needs it once (Android's ADB service), and the way to ask him. */
+  readonly permission?: { allowed(): boolean; ask(): void; refused(): boolean };
   readHealth?(): Promise<TvHealth | undefined>;
+  /** True while the TV's own idle screen lies over Home: the page is hidden, yet nobody watches anything else. */
+  readonly resting?: () => boolean;
   /** Settings that need the Samsung watcher: picture per app, remote keys, background close, idle over HDMI, sleep. */
   readonly samsungFeatures: boolean;
+  /** Where the TV draws the idle card itself: what it says from now on (SaduIdle/idleFeed.ts), as JSON. */
+  readonly showIdle?: (feed: string) => void;
   /** App store name, e.g. "Samsung", "Google Play". */
   readonly store: string;
   /** True when the TV's own screen saver is SDU's idle screen (Android), so Home need not keep the time itself. */

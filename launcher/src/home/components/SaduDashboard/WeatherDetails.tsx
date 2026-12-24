@@ -7,7 +7,7 @@ import { formatDate, formatTime, nextHours, type Weather } from "./dashboardData
 import styles from "./SaduDashboard.module.css";
 import { describeWeather, WeatherIcon } from "./WeatherIcon";
 
-export const WeatherDetails = ({ weather, now }: { weather: Weather; now: number }) => {
+export const WeatherDetails = ({ alert, weather, now }: { alert?: string; now: number; weather: Weather }) => {
   const { t } = useTranslation();
   const { current, daily } = weather;
   const hours = nextHours(weather, now);
@@ -37,6 +37,11 @@ export const WeatherDetails = ({ weather, now }: { weather: Weather; now: number
         <strong dir="ltr">{Math.round(current.temperature_2m)}°</strong>
         <div>
           <p>{describeWeather(current.weather_code)}</p>
+          {alert && (
+            <small class={styles.weatherAlert} data-weather-alert>
+              {alert}
+            </small>
+          )}
           {daily && (
             <small>
               {t("sadu.highs")} {Math.round(daily.temperature_2m_max[0])}° · {t("sadu.lows")}{" "}

@@ -19,6 +19,7 @@ export const Lineups = ({
   first,
   game,
   loading,
+  started,
   onPlayer,
 }: {
   choices: ChoiceMemory;
@@ -29,6 +30,8 @@ export const Lineups = ({
   lineups: Readonly<Record<"away" | "home", Lineup | undefined>>;
   loading: boolean;
   onPlayer(player: PitchPlayer, side: "away" | "home"): void;
+  /** Kicked off already: a line-up that is not there will not come. */
+  started: boolean;
   teams: Readonly<Record<"away" | "home", Team | undefined>>;
 }) => {
   const { t } = useTranslation();
@@ -39,8 +42,9 @@ export const Lineups = ({
     teams[side]?.team.id,
     lineup ? [...lineup.lines.reduce<PitchPlayer[]>((all, line) => [...all, ...line], []), ...lineup.substitutes] : [],
   );
+  const missing = started ? "sadu.lineupNone" : "sadu.lineupSoon";
   if (!lineups.home && !lineups.away) {
-    return <p class={styles.note}>{t(loading ? "sadu.centerLoading" : "sadu.lineupSoon")}</p>;
+    return <p class={styles.note}>{t(loading ? "sadu.centerLoading" : missing)}</p>;
   }
   const player = (entry: PitchPlayer, line: number) => {
     const rating = entry.id === undefined ? undefined : ratings?.[entry.id];
@@ -98,7 +102,7 @@ export const Lineups = ({
           )}
         </>
       ) : (
-        <p class={styles.note}>{t("sadu.lineupSoon")}</p>
+        <p class={styles.note}>{t(missing)}</p>
       )}
     </>
   );

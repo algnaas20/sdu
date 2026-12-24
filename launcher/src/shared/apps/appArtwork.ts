@@ -19,13 +19,13 @@ export const packageIcon = (app: Pick<InstalledApp, "icon">) =>
   typeof app.icon === "string" && !ICON_CACHE_PATH.test(app.icon) ? app.icon : "";
 
 export const artworkSources = (app: InstalledApp, { tv }: ArtworkEnvironment): readonly string[] => {
-  if (!tv) {
-    // The PC preview has no icon cache: only what its sample apps carry themselves.
-    return app.icon?.startsWith("data:image/") ? [app.icon] : [];
-  }
   if (app.icon?.startsWith(ANDROID_ICON_ORIGIN)) {
     // The SDU shell serves the app's banner, or its icon; there is no Samsung cache to try first.
     return [app.icon];
+  }
+  if (!tv) {
+    // The PC preview has no icon cache: only what its sample apps carry themselves.
+    return app.icon?.startsWith("data:image/") ? [app.icon] : [];
   }
   const cachedStoreId = (app.icon || "").match(ICON_CACHE_PATH)?.[1];
   const storeId = app.storeId || cachedStoreId || (STORE_ID.test(app.id) ? app.id : appCatalog.artworkStoreId(app));

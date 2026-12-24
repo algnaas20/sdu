@@ -33,12 +33,12 @@ const STATUS_TRIES = 25;
 const MAX_AUTO_FETCHES = 3;
 // Automatic mode installs only after Home has been left alone this long with nothing playing.
 const AUTO_IDLE_MS = 5 * 60 * 1000;
-// The start confirmation the install job waits for (90 s): tries at 3, 8, 15, 25, 40 and 60 s after start, while
-// the root shell comes back with the restarted Watcher.
-const CONFIRM_DELAYS_MS = [3000, 5000, 7000, 10000, 15000, 20000];
+// The start confirmation the install job waits for (90 s): tries at 3, 8, 15, 25, 40, 60, 72 and 82 s after start,
+// while the root shell comes back with the restarted Watcher.
+const CONFIRM_DELAYS_MS = [3000, 5000, 7000, 10000, 15000, 20000, 12000, 10000];
 // An install that failed at one of these stages is not tried again by itself (no new download, no automatic
 // install): only a press does. Without this a rolled-back release would restart Home again and again.
-const FINAL_STAGES = ["space", "unpack", "check", "label", "swap", "rollback", "pc", "interrupted"];
+const FINAL_STAGES = ["space", "unpack", "check", "label", "swap", "rollback", "pc", "interrupted", "allow"];
 const CHECK_FAILED = "Could not check SDU releases";
 const VERSION = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
 const DIGEST = /^sha256:([0-9a-f]{64})$/;
@@ -152,10 +152,14 @@ export interface LauncherUpdates extends LauncherUpdateNotice {
 export interface LauncherUpdateOptions {
   // True when the owner chose automatic installs in About.
   auto(): boolean;
+  // False while Home cannot draw its cards: such a start is not confirmed, so the old version comes back.
+  healthy?(): boolean;
   // True while something plays inside Home (HDMI preview, Fireplace, a video).
   playing(): boolean;
   // Where this TV type finds its releases; Samsung's by default.
   release?: SduReleaseSource;
+  // True while Home is hidden by the TV's own idle screen and by nothing else (Android).
+  resting?(): boolean;
 }
 
 const MANUAL_ONLY: LauncherUpdateOptions = { auto: () => false, playing: () => false };
@@ -283,7 +287,7 @@ export const createLauncherUpdates = (
     const release = latest;
     if (disposed || install !== "ready" || !release || !latestVersion()) {
       disarmAuto();
-    } else if (!options.auto() || document.hidden || options.playing()) {
+    } else if (!options.auto() || (document.hidden && !options.resting?.()) || options.playing()) {
       autoReset();
     } else {
       startInstall(release.version);
@@ -388,7 +392,7 @@ export const createLauncherUpdates = (
         countFailure(release.version);
       }
       installAfterFetch = false;
-      setInstall("failed");
+      setInstall(own.stage === "allow" ? "notallowed" : "failed");
       // A failed download is tried again once per real check, a few times per version; a failed install is not.
       const final = own.state === "installed" || FINAL_STAGES.includes(own.stage);
       if (freshCheck && !final && failuresFor(release.version) < MAX_AUTO_FETCHES) {
@@ -475,6 +479,10 @@ export const createLauncherUpdates = (
               attempt(index + 1);
             }
           };
+          if (options.healthy?.() === false) {
+            retry();
+            return;
+          }
           try {
             installer.confirm(installedVersion).catch(retry);
           } catch {
@@ -500,7 +508,7 @@ export const createLauncherUpdates = (
       }
       if (install === "ready") {
         startInstall(release.version);
-      } else if (install === "none" || install === "failed") {
+      } else if (install === "none" || install === "failed" || install === "notallowed") {
         // A press always tries again, also after the automatic attempts ran out.
         window.clearTimeout(fetchTimer);
         fetchTimer = 0;

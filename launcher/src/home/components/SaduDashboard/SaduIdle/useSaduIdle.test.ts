@@ -5,7 +5,7 @@ const host = vi.hoisted(() => ({
   confirmIdleShown: vi.fn(() => Promise.resolve()),
   leaveIdle: vi.fn(() => Promise.resolve()),
   takeIdleRequest: vi.fn(() => Promise.resolve<string | undefined>("1798000000000")),
-  wakeFromIdle: vi.fn(() => Promise.resolve()),
+  wakeFromIdle: vi.fn(() => Promise.resolve(true)),
 }));
 const tv = vi.hoisted(() => ({ samsungFeatures: true, systemIdle: undefined as (() => boolean) | undefined }));
 vi.mock("../../../../platform/tizen/saduIdleHost", () => host);
@@ -24,6 +24,8 @@ beforeEach(() => {
   tv.samsungFeatures = true;
   tv.systemIdle = undefined;
   host.leaveIdle.mockClear();
+  host.takeIdleRequest.mockResolvedValue("1798000000000");
+  host.wakeFromIdle.mockResolvedValue(true);
 });
 afterEach(() => vi.useRealTimers());
 
@@ -61,5 +63,47 @@ test("Home's own idle screen stays away once the TV's screen saver is SDU's, eve
   document.dispatchEvent(new Event("keydown"));
   await wait(61000);
   expect(result.current.idle).toBe(true);
+  unmount();
+});
+
+test("one key ends it, and with nobody touching the TV after that it comes back", async () => {
+  host.takeIdleRequest.mockResolvedValue(undefined);
+  const { result, unmount } = start();
+  await wait(61000);
+  expect(result.current.idle).toBe(true);
+  await act(() => result.current.wake());
+  expect(result.current.idle).toBe(false);
+  await wait(61000);
+  expect(result.current.idle).toBe(true);
+  unmount();
+});
+
+test("over an app the screen waits for that app; with none to come back Home shows at once", async () => {
+  const { result, unmount } = start();
+  await wait(10);
+  await act(() => result.current.wake());
+  await wait(1000);
+  expect(result.current.idle).toBe(true);
+  await wait(6000);
+  expect(result.current.idle).toBe(false);
+  unmount();
+
+  host.wakeFromIdle.mockResolvedValue(false);
+  const again = start();
+  await wait(10);
+  expect(again.result.current.idle).toBe(true);
+  await act(() => again.result.current.wake());
+  await wait(10);
+  expect(again.result.current.idle).toBe(false);
+  again.unmount();
+});
+
+test("the Home key on Android ends Home's own idle screen", async () => {
+  tv.samsungFeatures = false;
+  const { result, unmount } = start();
+  await wait(61000);
+  expect(result.current.idle).toBe(true);
+  await act(() => void window.dispatchEvent(new Event("sdu-home")));
+  expect(result.current.idle).toBe(false);
   unmount();
 });

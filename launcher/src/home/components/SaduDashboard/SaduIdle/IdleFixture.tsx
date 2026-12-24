@@ -1,4 +1,4 @@
-import { displayScore, type Match, matchState, matchTeams } from "../dashboardData";
+import { calledOff, displayScore, type Match, matchState, matchTeams, penaltiesOf, timeKnown } from "../dashboardData";
 import { MatchKickoff } from "../MatchKickoff";
 import { teamName } from "../names";
 import { IDLE_WORDS, saduLanguage } from "../saduLanguage";
@@ -9,8 +9,10 @@ import styles from "./SaduIdleCard.module.css";
 export const IdleFixture = ({ match, now }: { match: Match; now: number }) => {
   const status = matchState(match);
   const [home, away] = matchTeams(match);
-  const playing = status?.type?.state === "in";
-  const scored = playing || status?.type?.state === "post";
+  const off = calledOff(match);
+  const playing = status?.type?.state === "in" && !off;
+  const scored = playing || (status?.type?.state === "post" && !off);
+  const penalties = scored && !playing ? penaltiesOf(matchTeams(match)) : undefined;
   const breakTime = status?.type?.name === "STATUS_HALFTIME";
   const word = IDLE_WORDS[playing ? "live" : "ended"][saduLanguage()];
   return (
@@ -27,12 +29,21 @@ export const IdleFixture = ({ match, now }: { match: Match; now: number }) => {
       )}
       <span class={styles.team}>{away && teamName(away.team.displayName, away.team.id)}</span>
       <small class={styles.when}>
-        {scored ? (
+        {off && IDLE_WORDS[off][saduLanguage()]}
+        {penalties && (
+          <span data-idle-penalties>
+            {IDLE_WORDS.shootout[saduLanguage()]} <bdi>{penalties[0]}</bdi>
+            {" – "}
+            <bdi>{penalties[1]}</bdi>
+          </span>
+        )}
+        {scored && !penalties && (
           <bdi dir={playing && !breakTime ? "ltr" : undefined}>
             {breakTime ? IDLE_WORDS.halfTime[saduLanguage()] : (playing && status?.displayClock) || word}
           </bdi>
-        ) : (
-          <MatchKickoff date={match.date} now={now} active={false} layout="quiet" />
+        )}
+        {!scored && !off && (
+          <MatchKickoff date={match.date} hour={timeKnown(match)} now={now} active={false} layout="quiet" />
         )}
       </small>
     </div>

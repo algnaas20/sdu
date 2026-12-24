@@ -7,8 +7,8 @@ public static class IdleHostChecks {
  public static void Run(){
   string folder=Path.Combine(Path.GetTempPath(),"sadu-idle-test-"+Guid.NewGuid());Directory.CreateDirectory(folder);
   string At(string name)=>Path.Combine(folder,"sadu-idle-"+name);
-  var commands=new List<string>();bool answers=true;int waited=0;
-  SaduIdleHost Host()=>new(folder,folder,command=>{commands.Add(command);if(answers)File.WriteAllText(At("shown"),File.ReadAllText(At("request")));},ms=>waited+=ms,()=>1798090384000);
+  var commands=new List<string>();bool answers=true;int waited=0;long clock=1798090384000;
+  SaduIdleHost Host()=>new(folder,folder,command=>{commands.Add(command);if(answers)File.WriteAllText(At("shown"),File.ReadAllText(At("request")));},ms=>waited+=ms,()=>clock);
   try{
    var host=Host();
    Check(!host.Show()&&commands.Count==0,"a Home that never said it can is not asked");
@@ -24,7 +24,9 @@ public static class IdleHostChecks {
    answers=false;waited=0;
    Check(!host.Show()&&!host.Active&&waited>=SaduIdleHost.AnswerMs&&!File.Exists(At("request")),"no answer");
    int asked=commands.Count;Check(!host.Show()&&commands.Count==asked,"a silent Home is not asked again");
-   Console.WriteLine("PASS idle: a silent Home hands over to the separate app for good");
+   Console.WriteLine("PASS idle: a silent Home hands over to the separate app");
+   clock+=SaduIdleHost.RefusedMs;answers=true;Check(host.Show()&&commands.Count==asked+1,"asked again after ten minutes");
+   Console.WriteLine("PASS idle: a Home that was silent once gets another chance");
   }finally{Directory.Delete(folder,true);}
  }
 }

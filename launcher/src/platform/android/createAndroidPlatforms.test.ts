@@ -17,10 +17,15 @@ import {
 const keyOnly: Translate = (key) => key;
 
 const bridge = (apps: string, health = "{}"): SduAndroidBridge => ({
+  allow: vi.fn(),
+  allowed: () => true,
+  refused: () => false,
   apps: () => apps,
   brand: () => "TCL",
   casting: () => JSON.stringify({ phone: { installed: true, on: false }, iphone: { installed: false }, busy: "phone" }),
   health: () => health,
+  idle: vi.fn(),
+  resting: () => false,
   inputs: () =>
     JSON.stringify([
       { id: "tcl/HW15", number: 1, connected: true, name: "PS5" },
@@ -109,6 +114,15 @@ describe("SDU Android platform", () => {
     expect(shell.openStore).toHaveBeenCalledTimes(1);
     expect(apps?.cacheInventory).toBe(false);
   });
+  it("says so and reads the list again when an app is gone", () => {
+    const shell = { ...bridge("[]"), launch: () => false };
+    const toast = vi.fn();
+    const refresh = vi.fn();
+    const apps = createAndroidPlatforms(shell, keyOnly, toast).apps?.({} as never);
+    apps?.launch({ id: "gone.app", name: "Gone" }, refresh);
+    expect(toast).toHaveBeenCalledWith("apps.openFailed");
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
   it("lists HDMI ports with their names and opens one by its Android input id", () => {
     const shell = bridge("[]");
     expect(readAndroidInputs(shell)).toEqual([
@@ -116,9 +130,10 @@ describe("SDU Android platform", () => {
       { type: "HDMI", number: 2, connected: false, raw: "tcl/HW16" },
     ]);
     const inputs = createAndroidPlatforms(shell, keyOnly).inputs?.({} as never);
-    expect(inputs?.openNative({ type: "HDMI", number: 1, raw: "tcl/HW15" }, null)).toBe(true);
+    // As the inputs service hands it over: without the TV's own id.
+    expect(inputs?.openNative({ type: "HDMI", number: 1 }, null)).toBe(true);
     expect(shell.openInput).toHaveBeenCalledWith("tcl/HW15");
-    expect(inputs?.openNative({ type: "HDMI", number: 2 }, null)).toBe(false);
+    expect(inputs?.openNative({ type: "HDMI", number: 4 }, null)).toBe(false);
   });
   it("reads casting, lists a tile per receiver and opens it from All apps", () => {
     const shell = bridge("[]");

@@ -2,7 +2,10 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import type { SaduTeam, WeatherLocation } from "../../../contracts/preferences";
 
+import { isMatch, isWeather } from "./answers";
 import { nextFasting } from "./fasting";
+import { hijriOn, loadSavedHijri, refreshHijri, setHijriRule } from "./hijri";
+import { loadJson } from "./loadJson";
 import {
   keepStarted,
   nextLook,
@@ -17,7 +20,7 @@ import {
   withScores,
 } from "./matchFeed";
 import { teamName } from "./names";
-import { createPrayer, type PrayerPlace, RIYADH } from "./prayer";
+import { createPrayer, localDay, type PrayerPlace, RIYADH } from "./prayer";
 import { byLanguage, PRAYER_NAMES, saduLanguage, type SaduTextLanguage, setSaduTextLanguage } from "./saduLanguage";
 
 type Place = PrayerPlace & { readonly name: string };
@@ -31,8 +34,6 @@ const clockFormat = (hour12: boolean, zone: string) =>
     // hour12 overrides hourCycle, so 24-hour mode sets only h23: midnight stays 00 (hour12: false may print 24).
     ...(hour12 ? { hour12 } : { hourCycle: "h23" }),
   });
-/** The owner's correction of the Hijri date (settings.saduHijriShift): -1, 0 or 1 day. */
-let hijriShift = 0;
 const DAY_MS = 24 * 3600 * 1000;
 const build = () => ({
   time: clockFormat(hours === "12", place.timezone),
@@ -42,15 +43,6 @@ const build = () => ({
     month: "long",
     timeZone: place.timezone,
   }),
-  hijri: new Intl.DateTimeFormat(
-    byLanguage("ar-SA-u-ca-islamic-umalqura-nu-latn", "en-GB-u-ca-islamic-umalqura-nu-latn"),
-    {
-      day: "numeric",
-      month: byLanguage<"long" | "numeric">("long", "numeric"),
-      year: "numeric",
-      timeZone: place.timezone,
-    },
-  ),
   fullDate: new Intl.DateTimeFormat(byLanguage("ar-SA-u-ca-gregory-nu-latn", "en-GB-u-ca-gregory-nu-latn"), {
     day: "numeric",
     month: "long",
@@ -63,13 +55,16 @@ const build = () => ({
     timeZone: place.timezone,
   }),
   weekday: new Intl.DateTimeFormat(byLanguage("ar-SA", "en-GB"), { weekday: "long", timeZone: place.timezone }),
-  hijriDay: new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "numeric", timeZone: place.timezone }),
-  prayer: createPrayer(place, PRAYER_NAMES[saduLanguage()], hijriShift),
+  prayer: createPrayer(place, PRAYER_NAMES[saduLanguage()]),
 });
+loadSavedHijri();
 let formats = build();
+/** The owner's correction of the Hijri date (settings.saduHijriShift): -1, 0 or 1 day. */
+let hijriShift = 0;
 export const setHijriShift = (next: number) => {
   if (next !== hijriShift) {
     hijriShift = next;
+    setHijriRule({ shift: next });
     formats = build();
   }
 };
@@ -115,8 +110,28 @@ export const setSaduCity = (city: Readonly<WeatherLocation> | null) => {
     }
   }
 };
-// Riyadh is the stored default (null); in English it is named in English. A chosen city keeps its stored name.
-export const saduCityName = () => (place === RIYADH ? byLanguage(RIYADH.name, "Riyadh") : place.name);
+// Riyadh is the stored default (null). The listed cities are stored in Arabic; one found by search keeps its name.
+const CITIES_IN_ENGLISH: Readonly<Record<string, string>> = {
+  جدة: "Jeddah",
+  مكة: "Makkah",
+  المدينة: "Madinah",
+  الدمام: "Dammam",
+  الخبر: "Khobar",
+  الطائف: "Taif",
+  أبها: "Abha",
+  تبوك: "Tabuk",
+  بريدة: "Buraydah",
+  حائل: "Hail",
+  الكويت: "Kuwait City",
+  دبي: "Dubai",
+  الدوحة: "Doha",
+  المنامة: "Manama",
+  مسقط: "Muscat",
+};
+export const saduCityName = () =>
+  place === RIYADH
+    ? byLanguage(RIYADH.name, "Riyadh")
+    : byLanguage(place.name, CITIES_IN_ENGLISH[place.name] ?? place.name);
 export const saduZone = () => place.timezone;
 
 const valid = (time: number | string) => Number.isFinite(new Date(time).getTime());
@@ -124,21 +139,47 @@ export const formatTime = (time: number | string) => (valid(time) ? formats.time
 export const formatTimeParts = (time: number | string) =>
   typeof formats.time.formatToParts === "function" ? formats.time.formatToParts(new Date(time)) : [];
 export const formatDate = (time: number | string) => (valid(time) ? formats.date.format(new Date(time)) : "—");
-// Android's WebView has no English names for the Hijri months and prints "July 1448 BC": English uses its own.
-const HIJRI_MONTHS =
-  "Muharram,Safar,Rabi I,Rabi II,Jumada I,Jumada II,Rajab,Shaban,Ramadan,Shawwal,Dhul Qadah,Dhul Hijjah".split(",");
+// Own names: a month the court moved has days no engine's calendar knows, and Android's WebView has none in English.
+const HIJRI_MONTHS = {
+  ar: "محرم,صفر,ربيع الأول,ربيع الآخر,جمادى الأولى,جمادى الآخرة,رجب,شعبان,رمضان,شوال,ذو القعدة,ذو الحجة".split(","),
+  en: "Muharram,Safar,Rabi I,Rabi II,Jumada I,Jumada II,Rajab,Shaban,Ramadan,Shawwal,Dhul Qadah,Dhul Hijjah".split(","),
+};
+const hijriAt = (time: number | string) => hijriOn(localDay(new Date(time).getTime(), place.timezone));
 export const formatHijri = (time: number | string) => {
-  const date = new Date(new Date(time).getTime() + hijriShift * DAY_MS);
-  if (saduLanguage() === "ar") {
-    return formats.hijri.format(date);
-  }
-  const parts = formats.hijri.formatToParts(date);
-  const part = (type: string) => parseInt(parts.find((entry) => entry.type === type)?.value ?? "", 10);
-  return `${part("day")} ${HIJRI_MONTHS[part("month") - 1] ?? ""} ${part("year")} AH`;
+  const { day, month, year } = hijriAt(time);
+  return `${day} ${HIJRI_MONTHS[saduLanguage()][month - 1] ?? ""} ${year} ${byLanguage("هـ", "AH")}`;
 };
 /** The day of the Hijri month as a number, for the shape of the moon. */
-export const hijriDay = (time: number) =>
-  parseInt(formats.hijriDay.format(new Date(time + hijriShift * DAY_MS)), 10) || 15;
+export const hijriDay = (time: number) => hijriAt(time).day || 15;
+
+const HIJRI_LOOK_MS = 60 * 60 * 1000;
+/** Follows the Saudi court's announcements while Home is on screen (hijri.ts asks only round the first of a month). */
+export const useSaudiHijri = (visible: boolean) => {
+  const [, changed] = useState(0);
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+    let active = true;
+    const look = () =>
+      void refreshHijri()
+        .then((moved) => {
+          if (moved) {
+            formats = build();
+            if (active) {
+              changed((count) => count + 1);
+            }
+          }
+        })
+        .catch(() => {});
+    look();
+    const timer = window.setInterval(look, HIJRI_LOOK_MS);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [visible]);
+};
 export const formatFullDate = (time: number | string) => formats.fullDate.format(new Date(time));
 export const formatShortDate = (time: number | string) =>
   valid(time) ? formats.shortDate.format(new Date(time)) : "—";
@@ -185,6 +226,8 @@ interface MatchStatus {
 interface Competition {
   competitors: Team[];
   status?: MatchStatus;
+  /** False while nobody has set the hour: the date then carries a placeholder. */
+  timeValid?: boolean;
   venue?: { fullName: string };
 }
 
@@ -203,6 +246,8 @@ interface DashboardData {
   fixtures?: Match[][];
   /** The first load failed and nothing is saved: the card says so instead of "no matches". */
   matchesFailed?: boolean;
+  /** Teams whose file has not come yet, by their place: nothing is known of them, which is not "no matches". */
+  unknown?: readonly boolean[];
   weather?: Weather;
   weatherAt?: number;
 }
@@ -223,41 +268,32 @@ const airUrl = () =>
   "&longitude=" +
   place.longitude +
   "&current=dust";
-const loadDust = async () => (await loadJson<{ current?: { dust?: number } }>(airUrl())).current?.dust;
+/** 0 where the service knows nothing of the air: known, and nothing to say. */
+const loadDust = async () => Number((await loadJson<{ current?: { dust?: number } }>(airUrl())).current?.dust) || 0;
+export { loadJson } from "./loadJson";
 export const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/";
 const schedule = (id: string) => ESPN + "all/teams/" + id + "/schedule?fixture=true";
-const REQUEST_TIMEOUT_MS = 10 * 1000;
 const RETRY_MS = 60 * 1000;
 const WEATHER_MS = 20 * 60 * 1000;
-/** Any JSON over the network, with a time limit. */
-export const loadJson = async <T>(url: string, fresh = false): Promise<T> => {
-  // A connection that hangs must not keep the cards waiting for good.
-  // eslint-disable-next-line compat/compat -- older engines go without the timeout
-  const abort = typeof AbortController === "function" ? new AbortController() : undefined;
-  const timer = window.setTimeout(() => abort?.abort(), REQUEST_TIMEOUT_MS);
-  try {
-    const response = await fetch(url, { cache: fresh ? "no-store" : "default", signal: abort?.signal });
-    if (!response.ok) {
-      throw new Error(String(response.status));
-    }
-    return (await response.json()) as T;
-  } finally {
-    window.clearTimeout(timer);
-  }
-};
 
-const loadEvents = async (url: string) => (await loadJson<{ events?: Match[] }>(url, true)).events ?? [];
+const loadEvents = async (url: string) =>
+  ((await loadJson<{ events?: unknown[] }>(url, true)).events ?? []).filter(isMatch);
 
 export const useDashboardData = (
   visible: boolean,
   weatherEnabled: boolean,
   options: {
+    /** The idle screen of an Android TV asks on behalf of a page that is hidden under it. */
+    behindIdle?: boolean;
     city?: Readonly<WeatherLocation> | null;
     matchesEnabled?: boolean;
     teams?: readonly SaduTeam[];
   } = {},
 ) => {
   const matchesEnabled = options.matchesEnabled !== false;
+  const behindIdle = useRef(false);
+  behindIdle.current = options.behindIdle === true;
+  const unseen = () => document.hidden && !behindIdle.current;
   const teamsKey = (options.teams?.length ? options.teams.map((team) => team.id) : [929, 817]).join(",");
   setSaduCity(options.city ?? null);
   const placeKey = place.latitude + "," + place.longitude;
@@ -265,7 +301,13 @@ export const useDashboardData = (
   const [data, setData] = useState<DashboardData>(() => {
     const matches = readMatches(teamsKey);
     const weather = readWeather<Weather>(placeKey, Date.now());
-    return { fixtures: matches?.fixtures, weather: weather?.weather, weatherAt: weather?.at };
+    return {
+      fixtures: matches?.fixtures,
+      unknown: matches?.unknown,
+      weather: weather?.weather,
+      weatherAt: weather?.at,
+      dust: weather?.dust,
+    };
   });
   const savedMatches = useRef<SavedMatches>();
   const savedPlace = useRef(placeKey);
@@ -281,13 +323,31 @@ export const useDashboardData = (
       savedPlace.current = placeKey;
       setData((current) => ({ ...current, weather: undefined, weatherAt: undefined, dust: undefined }));
     }
+    // A second, tiny answer, kept with the weather: a Home that starts again still knows of the dust. Without it the
+    // card only lacks its dust line.
+    const lookAtDust = () =>
+      void loadDust()
+        .then((dust) => {
+          const kept = readWeather<Weather>(placeKey, Date.now());
+          if (kept) {
+            saveWeather({ ...kept, dust });
+          }
+          if (active) {
+            setData((current) => ({ ...current, dust }));
+          }
+        })
+        .catch(() => {});
     const refresh = async () => {
       window.clearTimeout(timer);
-      if (document.hidden || busy) {
+      if (unseen() || busy) {
         return;
       }
-      const age = Date.now() - (readWeather<Weather>(placeKey, Date.now())?.at ?? 0);
+      const kept = readWeather<Weather>(placeKey, Date.now());
+      const age = Date.now() - (kept?.at ?? 0);
       if (age >= 0 && age < WEATHER_MS) {
+        if (kept?.dust === undefined) {
+          lookAtDust();
+        }
         // Coming back from an app: what is on the card is still fresh.
         timer = window.setTimeout(refresh, WEATHER_MS - age);
         return;
@@ -295,14 +355,14 @@ export const useDashboardData = (
       busy = true;
       try {
         const weather = await loadJson<Weather>(weatherUrl());
+        if (!isWeather(weather)) {
+          throw new Error("Odd weather answer");
+        }
         if (active) {
           const at = Date.now();
           saveWeather({ place: placeKey, at, weather });
           setData((current) => ({ ...current, weather, weatherAt: at }));
-          // A second, tiny answer; without it the card only lacks its dust line.
-          void loadDust()
-            .then((dust) => active && setData((current) => ({ ...current, dust })))
-            .catch(() => {});
+          lookAtDust();
           timer = window.setTimeout(refresh, WEATHER_MS);
         }
       } catch {
@@ -335,25 +395,36 @@ export const useDashboardData = (
       // Another team was chosen: never show the previous team's fixtures while the new ones load.
       const stored = readMatches(teamsKey);
       savedMatches.current = stored ?? { key: teamsKey, at: 0, fixtures: teamsKey.split(",").map(() => []) };
-      setData((current) => ({ ...current, fixtures: stored?.fixtures, matchesFailed: false }));
+      setData((current) => ({
+        ...current,
+        fixtures: stored?.fixtures,
+        unknown: stored?.unknown,
+        matchesFailed: false,
+      }));
     }
     const refresh = async () => {
       window.clearTimeout(timer);
       const saved = savedMatches.current;
-      if (document.hidden || busy || !saved) {
+      if (unseen() || busy || !saved) {
         return;
       }
       busy = true;
-      let { at, fixtures } = saved;
+      let { at, fixtures, unknown } = saved;
       let failed = false;
       const age = Date.now() - at;
       if (age < 0 || age > SCHEDULE_AGE_MS) {
-        try {
-          const next = await Promise.all(teamsKey.split(",").map((id) => loadEvents(schedule(id))));
-          at = Date.now();
-          fixtures = next.map((events, slot) => keepStarted(fixtures[slot] ?? [], events, at));
-        } catch {
-          failed = true;
+        // One team's file may fail: the others are shown, and all are asked for again in a minute.
+        const next = await Promise.all(
+          teamsKey.split(",").map((id) => loadEvents(schedule(id)).catch(() => undefined)),
+        );
+        failed = next.some((events) => !events);
+        if (next.some(Boolean)) {
+          const now = Date.now();
+          fixtures = next.map((events, slot) =>
+            events ? keepStarted(fixtures[slot] ?? [], events, now) : (fixtures[slot] ?? []),
+          );
+          at = failed ? now - SCHEDULE_AGE_MS : now;
+          unknown = next.map((events, slot) => !events && !fixtures[slot]?.length);
         }
       }
       const boards = await Promise.all(
@@ -366,10 +437,10 @@ export const useDashboardData = (
       for (const board of boards) {
         fixtures = fixtures.map((events) => withScores(events, board));
       }
-      savedMatches.current = { key: teamsKey, at, fixtures };
+      savedMatches.current = { key: teamsKey, at, fixtures, unknown };
       if (at) {
         saveMatches(savedMatches.current);
-        setData((current) => ({ ...current, fixtures, matchesFailed: false }));
+        setData((current) => ({ ...current, fixtures, matchesFailed: false, unknown }));
       } else {
         setData((current) => ({ ...current, matchesFailed: true }));
       }
@@ -403,12 +474,28 @@ export const saduCountry = () => place.country;
 
 export const matchState = (match: Match) => match.competitions[0]?.status ?? match.status;
 
+/** What became of a game that is not played to its end; ESPN files these with the finished ones. */
+export const calledOff = (match: Match | undefined) => {
+  const name = (match && matchState(match)?.type?.name) ?? "";
+  if (/POSTPONED/.test(name)) {
+    return "postponed";
+  }
+  if (/CANCEL/.test(name)) {
+    return "cancelled";
+  }
+  return /ABANDONED|SUSPENDED/.test(name) ? "abandoned" : undefined;
+};
+
+/** False while nobody has set the hour of a coming game. */
+export const timeKnown = (match: Match) => match.competitions[0]?.timeValid !== false;
+
 export const upcomingMatches = (events: Match[] | undefined, now: number) =>
   (events ?? [])
     .filter((event) => {
       const state = matchState(event)?.type?.state;
-      // A result stays for a while after the final whistle.
-      return state === "in" || Date.parse(event.date) >= now - (state === "post" ? RESULT_MS : 2 * 3600000);
+      // A result stays for a while after the final whistle. A game "on" for longer than any game lasts is an old
+      // answer: the network has been away since.
+      return Date.parse(event.date) >= now - (state === "post" || state === "in" ? RESULT_MS : 2 * 3600000);
     })
     .sort((first, second) => Date.parse(first.date) - Date.parse(second.date));
 
@@ -423,6 +510,12 @@ export const matchTeams = (match: Match) => {
   return [...competitors].sort(
     (first, second) => Number(second.homeAway === "home") - Number(first.homeAway === "home"),
   );
+};
+
+/** Both sides' penalties, when they decided the game. */
+export const penaltiesOf = (teams: readonly Team[]) => {
+  const [one, other] = teams.map((team) => team.shootoutScore);
+  return one === undefined || other === undefined ? undefined : ([one, other] as const);
 };
 
 export const displayScore = (entry: Team) => {

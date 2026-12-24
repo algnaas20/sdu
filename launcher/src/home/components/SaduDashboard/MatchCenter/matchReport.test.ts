@@ -9,6 +9,8 @@ import {
   formOf,
   lineupOf,
   momentsOf,
+  roundAround,
+  roundMonths,
   roundsOf,
   statsOf,
 } from "./matchReport";
@@ -208,5 +210,39 @@ describe("cup", () => {
     expect(cupDates(board("Round of 32", "2026-07-01T07:00Z"), now)).toEqual(["2026", "2027"]);
     expect(cupDates(board("Rd of 16", "2027-02-19T08:00Z"), now)).toEqual(["202702"]);
     expect(cupDates({ leagues: [{ calendar: ["2026-08-13T07:00Z"] }] }, now)).toEqual([]);
+  });
+});
+
+describe("the round of a league game", () => {
+  const game = (id: string, date: string, home: string, away: string) =>
+    ({
+      id,
+      date,
+      competitions: [{ competitors: [home, away].map((team) => ({ team: { id: team, displayName: team } })) }],
+    }) as unknown as CupEvent;
+
+  test("every team plays once in it, in the game nearest to this one", () => {
+    const events = [
+      game("before", "2026-12-20T17:00Z", "1", "3"),
+      game("mine", "2026-12-24T17:00Z", "1", "2"),
+      game("same", "2026-12-25T17:00Z", "3", "4"),
+      game("next", "2026-12-29T17:00Z", "2", "4"),
+      game("far", "2027-01-05T17:00Z", "5", "6"),
+    ];
+    expect(roundAround(events, { id: "mine", date: "2026-12-24T17:00Z" }).map(({ id }) => id)).toEqual([
+      "mine",
+      "same",
+    ]);
+  });
+
+  test("a game moved to a day of its own stands alone", () => {
+    const events = [game("old", "2026-12-07T17:00Z", "3", "4"), game("mine", "2026-12-27T16:00Z", "1", "2")];
+    expect(roundAround(events, { id: "mine", date: "2026-12-27T16:00Z" })).toHaveLength(1);
+  });
+
+  test("near the end of a month the next one is read too", () => {
+    expect(roundMonths("2026-12-15T17:00Z")).toEqual(["202612"]);
+    expect(roundMonths("2026-12-30T17:00Z")).toEqual(["202612", "202701"]);
+    expect(roundMonths("2027-01-02T17:00Z")).toEqual(["202612", "202701"]);
   });
 });

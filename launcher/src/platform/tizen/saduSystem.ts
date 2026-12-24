@@ -47,6 +47,20 @@ export interface SaduSystemReply {
 const LOOPBACK = "127.0.0.1";
 let knownIp: string | undefined = LOOPBACK;
 
+// The shell server of older Vetro versions doubles every backslash and loses quotes, so `printf '%s\n'` wrote the two
+// letters \n and names with an apostrophe could end a command early. Every command therefore travels as base64 and is
+// unpacked by the TV's own shell.
+const PACKED = "/bin/sh -c \"$(printf %s '";
+const PACKED_END = "' | base64 -d)\"";
+const utf8Base64 = (text: string) =>
+  btoa(encodeURIComponent(text).replace(/%([0-9A-F]{2})/g, (_, hex: string) => String.fromCharCode(parseInt(hex, 16))));
+export const packCommand = (command: string) =>
+  command.startsWith(PACKED) && command.endsWith(PACKED_END) ? command : PACKED + utf8Base64(command) + PACKED_END;
+const packBody = (path: string, body: unknown) => {
+  const command = path === "/exec" && (body as { cmd?: unknown } | null)?.cmd;
+  return typeof command === "string" ? { ...(body as object), cmd: packCommand(command) } : body;
+};
+
 export const requestSaduSystemResult = (path: string, body: unknown): Promise<SaduSystemReply | undefined> => {
   const network = (window as Window & { webapis?: { network?: { getIp(): string } } }).webapis?.network;
   if (!network) {
@@ -87,7 +101,7 @@ export const requestSaduSystemResult = (path: string, body: unknown): Promise<Sa
         knownIp = ip === LOOPBACK ? undefined : LOOPBACK;
         reject(new Error("Root shell unavailable"));
       };
-      request.send(JSON.stringify(body));
+      request.send(JSON.stringify(packBody(path, body)));
     } catch {
       reject(new Error("Root shell request failed"));
     }
@@ -96,6 +110,38 @@ export const requestSaduSystemResult = (path: string, body: unknown): Promise<Sa
 
 export const requestSaduSystem = (path: string, body: unknown): Promise<void> =>
   requestSaduSystemResult(path, body).then(() => undefined);
+
+const RESEND_MS = [15 * 1000, 45 * 1000, 2 * 60 * 1000, 5 * 60 * 1000];
+/**
+ * Sends one of the owner's choices until the TV has taken it: the root shell is away for up to a minute after a start
+ * or an update, and a choice made then used to be lost. Returns the way to stop, for a newer choice.
+ */
+export const untilTaken = (name: string, send: () => Promise<void>, taken?: () => void) => {
+  let timer = 0;
+  let tries = 0;
+  let over = false;
+  const attempt = () => {
+    send().then(
+      () => {
+        if (!over) {
+          taken?.();
+        }
+      },
+      (error: unknown) => {
+        console.warn(name + " unavailable", error);
+        if (!over) {
+          timer = window.setTimeout(attempt, RESEND_MS[Math.min(tries, RESEND_MS.length - 1)]);
+          tries += 1;
+        }
+      },
+    );
+  };
+  attempt();
+  return () => {
+    over = true;
+    window.clearTimeout(timer);
+  };
+};
 
 const nativeProtectionCommand = (value: number): string =>
   "native_value=" +

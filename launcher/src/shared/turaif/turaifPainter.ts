@@ -230,6 +230,17 @@ export const paintTuraif = (
   layer("land", LAND_TOP);
 };
 
+/**
+ * The same moment without its moon, half the size: what glass is cut from. Through glass the moon is a pale spot that
+ * stands under somebody's words.
+ */
+export const paintBehindGlass = (moment: TuraifMoment, art: Parameters<typeof paintTuraif>[2]) => {
+  const canvas = makeCanvas(CLEAR_WIDTH, CLEAR_HEIGHT);
+  canvas.getContext("2d")?.scale(CLEAR_WIDTH / TURAIF_WIDTH, CLEAR_HEIGHT / TURAIF_HEIGHT);
+  paintTuraif(canvas, { ...moment, moon: null }, art, 0);
+  return canvas;
+};
+
 /** The picture as brown glass shows it: every shape still there, its colours drawn toward amber. */
 export const clearCopy = (picture: HTMLCanvasElement, clear = makeCanvas(CLEAR_WIDTH, CLEAR_HEIGHT)) => {
   const context = clear.getContext("2d");

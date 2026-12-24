@@ -23,7 +23,8 @@ android {
 
     defaultConfig {
         applicationId "io.github.algnaas20.sdu"
-        minSdk 28
+        // Android 11: the oldest SDU can update itself on.
+        minSdk 30
         targetSdk 34
         // 100000 + the version: above the test builds of 2026-12-18 (10004), so updates are never a downgrade.
         versionCode 100000 + versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]

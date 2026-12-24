@@ -396,9 +396,10 @@ test("clock publication does not query view hosts and starts one shared timer", 
   assert.equal(timers[0].delay, 10_000);
   assert.equal(updates, 1);
   timers[0].tick();
+  assert.equal(updates, 1, "a look within the same minute draws nothing");
   A.clock.tick();
-  assert.equal(updates, 3, "manual and scheduled ticks publish even when the timestamp matches");
+  assert.equal(updates, 2, "a manual tick publishes even when the timestamp matches");
   unsubscribe();
   A.clock.tick();
-  assert.equal(updates, 3);
+  assert.equal(updates, 2);
 });

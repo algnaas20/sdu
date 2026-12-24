@@ -16,8 +16,9 @@ const VERSION = /^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const MAX_BYTES = 60 * 1024 * 1024;
 const MAX_UNPACKED_BYTES = 200 * 1024 * 1024;
-// The root shell this job is driven through lives in the Watcher service, which the install restarts: the new
-// Home can confirm only once the root agent has connected to the new Watcher again.
+// The root shell this job is driven through belongs to the program that rooted the TV, but Tizen runs its service in one
+// process with SDU's own Watcher, which the install restarts: the shell is away for up to a minute, and only then can
+// the new Home confirm.
 const CONFIRM_SECONDS = 90;
 const STATES = ["downloading", "ready", "installing", "installed", "failed"] as const;
 // The same rule build_release_asset.py applies to every name.
@@ -54,7 +55,7 @@ const head = (version: string) =>
     "V=" + version,
     // pid and boot id let the status reader tell a running job from one that a power cut or reboot ended.
     "B=$(cat /proc/sys/kernel/random/boot_id 2>/dev/null)",
-    "st() { printf 'state=%s\\nversion=%s\\nstage=%s\\npid=%s\\nboot=%s\\n' \"$1\" \"$V\" \"$2\" \"$$\" \"$B\" > \"$D/status.tmp\" && mv \"$D/status.tmp\" \"$D/status\"; }",
+    'st() { printf \'state=%s\\nversion=%s\\nstage=%s\\npid=%s\\nboot=%s\\n\' "$1" "$V" "$2" "$$" "$B" > "$D/status.tmp" && mv "$D/status.tmp" "$D/status"; }',
     // Longer than the slowest job (two curls of 300 s with two retries each).
     'find "$D" -maxdepth 1 -name lock -type d -mmin +40 -exec rmdir {} + 2>/dev/null',
     // Another job is running; it writes its own status, which the launcher follows.
@@ -78,7 +79,12 @@ export const fetchScript = (version: string, sha256: string) => {
     // Without a digest from the API, the release carries sdu-X.Y.Z.wgt.sha256 next to the package.
     '[ -n "$S" ] || S=$(' + curl + " --max-filesize 4096 '" + url + ".sha256' | grep -o -m1 '[0-9a-f]\\{64\\}')",
     '[ -n "$S" ] || { st failed digest; exit 0; }',
-    curl + " --max-filesize " + MAX_BYTES + ' -o "$D/sdu-$V.part" \'' + url + "' || { rm -f \"$D/sdu-$V.part\"; st failed download; exit 0; }",
+    curl +
+      " --max-filesize " +
+      MAX_BYTES +
+      ' -o "$D/sdu-$V.part" \'' +
+      url +
+      '\' || { rm -f "$D/sdu-$V.part"; st failed download; exit 0; }',
     '[ "$(sha256sum "$D/sdu-$V.part" | cut -d" " -f1)" = "$S" ] || { rm -f "$D/sdu-$V.part"; st failed verify; exit 0; }',
     'mv "$D/sdu-$V.part" "$D/sdu-$V.wgt"',
     "st ready ''",
@@ -91,21 +97,21 @@ export const fetchScript = (version: string, sha256: string) => {
 export const installBody = (app = APP) =>
   [
     "R=" + app + "/res; W=$R/wgt; N=$R/.sdu-new; P=$R/.sdu-prev; M=sdu-files.sha256",
-    'restart() { app_launcher -k DclHome001.Watcher >/dev/null 2>&1; app_launcher -k DclHome001.Home >/dev/null 2>&1; app_launcher -s DclHome001.Watcher >/dev/null 2>&1; app_launcher -s DclHome001.Home >/dev/null 2>&1; }',
+    "restart() { app_launcher -k DclHome001.Watcher >/dev/null 2>&1; app_launcher -k DclHome001.Home >/dev/null 2>&1; app_launcher -s DclHome001.Watcher >/dev/null 2>&1; app_launcher -s DclHome001.Home >/dev/null 2>&1; }",
     'fail() { rm -rf "$N"; st failed "$1"; exit 0; }',
     '[ -f "$D/sdu-$V.wgt" ] || { st failed missing; exit 0; }',
     '[ -f "$W/index.html" ] || { st failed missing; exit 0; }',
     "st installing check",
     // Names first: no absolute path, no "..", nothing outside the build's own characters, and the manifest.
     'L=$(unzip -Z1 "$D/sdu-$V.wgt" 2>/dev/null) || fail unpack',
-    "printf '%s\\n' \"$L\" | grep -q -x \"$M\" || fail check",
+    'printf \'%s\\n\' "$L" | grep -q -x "$M" || fail check',
     "printf '%s\\n' \"$L\" | grep -v -q -E '" + NAME + "' && fail check",
     "printf '%s\\n' \"$L\" | grep -q -E '(^|/)[.][.](/|$)' && fail check",
     // Room for the new tree next to the old one and the kept previous copy. UnZip 6.0 prints "N files, B bytes
     // uncompressed", the TV's UnZip 6.1 prints "Members: N; Bytes uncompressed: B".
     'T=$(unzip -Zt "$D/sdu-$V.wgt" 2>/dev/null | sed -n -e "s/^[0-9]* files*, \\([0-9]*\\) bytes uncompressed.*/\\1/p" -e "s/.*Bytes uncompressed: \\([0-9]*\\).*/\\1/p" | head -n 1)',
     '[ -n "$T" ] && [ "$T" -le ' + MAX_UNPACKED_BYTES + " ] || fail space",
-    'F=$(df -k "$R" | awk \'NR==2 {print $4}\')',
+    "F=$(df -k \"$R\" | awk 'NR==2 {print $4}')",
     '[ -n "$F" ] && [ $((F * 1024)) -ge $((T * 2 + 52428800)) ] || fail space',
     "st installing unpack",
     'rm -rf "$N" && mkdir "$N" && nice -n 19 unzip -q -o "$D/sdu-$V.wgt" -d "$N" >/dev/null 2>&1 || fail unpack',
@@ -132,13 +138,15 @@ export const installBody = (app = APP) =>
     "sync; restart",
     "st installing confirm",
     // The new Home writes alive (confirmCommand) a few seconds after it starts.
-    'i=0; while [ $i -lt ' + CONFIRM_SECONDS + ' ] && [ "$(cat "$D/alive" 2>/dev/null)" != "$V" ]; do sleep 1; i=$((i + 1)); done',
-    'ps -eo args | grep -q "[D]clHome001.Watcher" || app_launcher -s DclHome001.Watcher >/dev/null 2>&1',
+    "i=0; while [ $i -lt " +
+      CONFIRM_SECONDS +
+      ' ] && [ "$(cat "$D/alive" 2>/dev/null)" != "$V" ]; do sleep 1; i=$((i + 1)); done',
+    'app_launcher -S | grep -q "DclHome001\\.Watcher" || app_launcher -s DclHome001.Watcher >/dev/null 2>&1',
     'if [ "$(cat "$D/alive" 2>/dev/null)" = "$V" ]; then rm -f "$D/sdu-$V.wgt"; st installed \'\'; exit 0; fi',
     // No word from the new Home: the previous files come back and the package stays for a press.
     'rm -rf "$N"; mv "$W" "$N" && mv "$P" "$W"; sync; restart; rm -rf "$N"',
     "st failed rollback",
-    'sleep 5; ps -eo args | grep -q "[D]clHome001.Watcher" || app_launcher -s DclHome001.Watcher >/dev/null 2>&1',
+    'sleep 5; app_launcher -S | grep -q "DclHome001\\.Watcher" || app_launcher -s DclHome001.Watcher >/dev/null 2>&1',
   ].join("\n");
 
 export const installScript = (version: string) => {
@@ -156,7 +164,15 @@ export const confirmCommand = (version: string) => {
 // first is still reading it) and runs detached from the exec request.
 export const detached = (script: string) =>
   // A folder root made itself is root's; one made by anyone else fails the check in the job's head.
-  "[ ! -L " + DIR + " ] && mkdir -p " + DIR + " && chmod 755 " + DIR + " && nohup " + inline(script) + " </dev/null >/dev/null 2>&1 &";
+  "[ ! -L " +
+  DIR +
+  " ] && mkdir -p " +
+  DIR +
+  " && chmod 755 " +
+  DIR +
+  " && nohup " +
+  inline(script) +
+  " </dev/null >/dev/null 2>&1 &";
 
 // The exec server mangles backslashes and quotes in a plain command, so every script goes base64-encoded.
 export const inline = (script: string) => "/bin/sh -c \"$(printf %s '" + btoa(script) + "' | base64 -d)\"";

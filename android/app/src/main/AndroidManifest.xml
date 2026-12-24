@@ -12,6 +12,12 @@
 
     <!-- Android 11+ shows other apps only to apps that ask: SDU lists every app the TV can open. -->
     <queries>
+        <!-- Casting receivers have no icon to open: the switches must still see whether they are on. -->
+        <package android:name="com.google.android.apps.mediashell" />
+        <package android:name="com.tcl.miracast" />
+        <package android:name="com.realtek.airplay2" />
+        <package android:name="com.mediatek.AirplayAPK" />
+        <package android:name="com.tcl.airplay2" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />

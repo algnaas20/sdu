@@ -15,7 +15,7 @@ export const UPDATE_KEY = "sdu-update";
 export const UPDATE_EVENT = "sdu-update-install";
 
 // States in which OK on the label does something (install, try again) or that follow such a press.
-const PRESSABLE: readonly LauncherUpdateInstall[] = ["ready", "installing", "failed"];
+const PRESSABLE: readonly LauncherUpdateInstall[] = ["ready", "installing", "failed", "notallowed"];
 // States the label keeps telling after About was read, without OK doing anything.
 const TELLING: readonly LauncherUpdateInstall[] = ["downloading", "pconly"];
 const TEXT: Record<LauncherUpdateInstall, MessageKey> = {
@@ -25,6 +25,7 @@ const TEXT: Record<LauncherUpdateInstall, MessageKey> = {
   ready: "sadu.updateReady",
   installing: "sadu.updateInstalling",
   failed: "sadu.updateFailed",
+  notallowed: "sadu.updateNotAllowed",
   pconly: "sadu.updateNeedsPc",
 };
 

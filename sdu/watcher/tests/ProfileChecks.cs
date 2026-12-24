@@ -144,6 +144,21 @@ public static class ProfileChecks {
    lockMs+=4000;guard.Observe("org.tizen.menu",true);lockFake.values["picture"]=4;guard.Observe("org.tizen.menu",true);
    Check(File.ReadAllText(Lock+"/app-profiles.json").Contains("\"picture\":4"));Directory.Delete(Lock,true);
    Console.WriteLine("PASS a picture mode locked by Samsung's Home flag is released, and what comes back with it is not saved");
+   // A mode Samsung changes by itself while a panel is open is not his edit: he pressed nothing in it.
+   string Own=folder+"-own";long ownMs=1000000,ownKey=0;var ownFake=new Fake{values=new(){{"hdr",0},{"rawHdr",0},{"picture",2},{"sound",5},{"backlight",20}}};
+   var owned=new SaduAppProfiles(Own,ownFake){AdoptAfterMs=0,WritesPerBurst=1000,Now=()=>ownMs,LastEditKey=()=>ownKey};
+   owned.Observe(App,true);string mine=File.ReadAllText(Own+"/app-profiles.json");
+   ownMs+=500;owned.Observe("com.samsung.tv.quicklaunch",true);ownFake.values["picture"]=1;ownMs+=500;owned.Observe("com.samsung.tv.quicklaunch",true);
+   Check(File.ReadAllText(Own+"/app-profiles.json")==mine);
+   ownMs+=500;ownKey=ownMs;ownFake.values["picture"]=4;owned.Observe("com.samsung.tv.quicklaunch",true);
+   Check(File.ReadAllText(Own+"/app-profiles.json").Contains("\"picture\":4"));
+   Console.WriteLine("PASS a picture Samsung changes by itself under an open panel is not saved, one he chose there is");
+   // He closes the panel right after choosing: the new mode's own values come a moment later and are kept, not undone.
+   ownMs+=500;owned.Observe(App,true);ownMs+=500;owned.Observe("com.samsung.tv.quicklaunch",true);
+   ownMs+=500;ownKey=ownMs;ownFake.values["picture"]=3;ownMs+=200;owned.Observe(App,true);
+   ownFake.values["backlight"]=31;ownMs+=500;owned.Observe(App,true);
+   Check(ownFake.values["backlight"]==31&&File.ReadAllText(Own+"/app-profiles.json").Contains("\"backlight\":31"));Directory.Delete(Own,true);
+   Console.WriteLine("PASS the values of a mode chosen just before the panel closed are kept");
    if(File.Exists("/bin/sh")){
     var clock=System.Diagnostics.Stopwatch.StartNew();Check(SaduShell.Run("sleep 10",1000)==""&&clock.ElapsedMilliseconds<4000&&SaduShell.Run("echo ok")=="ok\n");
     Console.WriteLine("PASS a stuck system command is stopped after its time limit and the watcher carries on");

@@ -1,17 +1,10 @@
 import type { LauncherStartup } from "../contracts/diagnostics";
 import type { LauncherRuntime } from "../platform/tizen/launcherRuntime";
+import { tvSystem } from "../shared/tvSystem";
 
 type BootRuntime = Pick<
   LauncherRuntime,
-  | "apps"
-  | "clock"
-  | "continueWatching"
-  | "homeScreen"
-  | "homewatch"
-  | "inputs"
-  | "network"
-  | "settings"
-  | "tizen"
+  "apps" | "clock" | "continueWatching" | "homeScreen" | "homewatch" | "inputs" | "network" | "settings" | "tizen"
 >;
 type BootHost = Pick<
   Window,
@@ -26,6 +19,8 @@ type BootHost = Pick<
 
 const APP_REPORT_DEBOUNCE_MS = 1500;
 const STARTUP_REPORT_DELAY_MS = 1500;
+/** Reading Android's list blocks the page for a moment: Home comes back first. */
+const ANDROID_RETURN_DELAY_MS = 1500;
 
 export const startLauncherBoot = (host: BootHost, runtime: BootRuntime, startup: LauncherStartup) => {
   const { document } = host;
@@ -40,16 +35,21 @@ export const startLauncherBoot = (host: BootHost, runtime: BootRuntime, startup:
   let reportedAppIds: string | undefined;
 
   const refreshAppsOnReturn = () => {
-    if (!discoveryStarted || !runtime.tizen || document.hidden || refreshTimer !== undefined) {
+    const android = !tvSystem().samsungFeatures;
+    // The preview on a PC has no list that could change.
+    if (!discoveryStarted || !(runtime.tizen || android) || document.hidden || refreshTimer !== undefined) {
       return;
     }
     // An existing launcher can receive both events when it comes to the front.
-    refreshTimer = host.setTimeout(() => {
-      refreshTimer = undefined;
-      if (!document.hidden) {
-        apps.load();
-      }
-    }, 0);
+    refreshTimer = host.setTimeout(
+      () => {
+        refreshTimer = undefined;
+        if (!document.hidden) {
+          apps.load();
+        }
+      },
+      android ? ANDROID_RETURN_DELAY_MS : 0,
+    );
   };
   const onVisibility = () => {
     if (!document.hidden) {

@@ -53,7 +53,7 @@ export const AppCard = memo(
         )}
         {library && (
           <span class={styles.libraryName} aria-hidden="true">
-            {app.name}
+            <bdi>{app.name}</bdi>
           </span>
         )}
       </HomeAppCard>

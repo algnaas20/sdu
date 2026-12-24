@@ -3,6 +3,7 @@ import {
   clearCopy,
   deepCopy,
   type GlassLook,
+  paintBehindGlass,
   paintCalm,
   paintGlass,
   paintTuraif,
@@ -156,12 +157,13 @@ export const createTuraifScene = () => {
         if (!first) {
           await nextFrame();
         }
-        soft = softCopy(target, soft);
+        const behind = moment.moon ? paintBehindGlass(moment, { from, to }) : target;
+        soft = softCopy(behind, soft);
         if (!first) {
           await nextFrame();
         }
         deep = deepCopy(soft, deep);
-        clear = clearCopy(target, clear);
+        clear = clearCopy(behind, clear);
         if (calm) {
           const blurred = deep;
           present(calm, (canvas) => paintCalm(canvas, blurred));

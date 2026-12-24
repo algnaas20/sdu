@@ -47,14 +47,19 @@ Everything here can be undone, and each step says how.
 
 1. With the owner's yes: `adb shell cmd package set-home-activity io.github.algnaas20.sdu/.MainActivity`
    then press Home on the remote. `adb shell cmd role get-role-holders android.app.role.HOME` must
-   print `io.github.algnaas20.sdu`.
+   print `io.github.algnaas20.sdu`. Where that command answers nothing (some Android 11 TVs):
+   `adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME`
+   must name `io.github.algnaas20.sdu/.MainActivity`.
 2. Undo: the same command with the previous Home (read it first with the role command above), or
    `adb uninstall io.github.algnaas20.sdu`.
 3. Only if the owner asks to remove the previous launcher: copy it first
    (`adb shell pm path <package>`, then `adb pull <path> <folder on the owner's computer>`), then
    `adb uninstall <package>`. Undo: `adb install <the saved apk>`.
 4. The remote's settings key opens the TV settings (picture under «العرض والصوت»); on TCL it sends
-   key 83, which SDU handles.
+   key 83 or 4077, depending on the model, and SDU handles both.
+5. Allow SDU once: SDU → gear → «السكون» → «اسمح الآن», then «Always allow» on the question the TV
+   shows. With it SDU's idle card becomes the TV's screen saver, over other apps too, and casting and
+   updates work. Undo: Developer options → «Revoke USB debugging authorisations».
 
 ## D. A lighter Android (list first, then the owner's choice)
 
@@ -80,7 +85,8 @@ Settings → «المصادر» has «البث من الجوال» (Chromecast a
 the phone connects to. SDU switches them through the TV's own ADB service on `127.0.0.1:5555`
 (library `com.tananaev:adblib`, BSD 3-Clause), so network debugging must stay on. The first time,
 the TV asks to allow SDU: the owner chooses «Always allow». Once allowed, SDU also renews the
-grants of B3 and sets itself as Home again after each update.
+grants of B3 and sets itself as Home again after each update. Android forgets a key nobody has used
+for seven days; SDU uses its own about once a day, so the question should not come back.
 
 ## F. Updates
 
@@ -96,5 +102,7 @@ uninstall first (`adb uninstall io.github.algnaas20.sdu`), and the owner's SDU s
 - Home key shows SDU; OK on an app opens it; Back inside an app returns.
 - `adb shell dumpsys meminfo | grep -E "TOTAL|algnaas20"` and `grep MemAvailable /proc/meminfo`
   (through `adb shell`): note the numbers for the owner.
+- Left alone, the TV shows SDU's idle card: `adb shell settings get secure screensaver_components`
+  names `io.github.algnaas20.sdu/.SaduDream`.
 - If the screen stays black after SDU starts: `adb logcat -d | grep -A20 AndroidRuntime` and
   report it; undo with step C2.

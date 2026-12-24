@@ -21,7 +21,7 @@ export const CastingSettings = ({ active }: { active: boolean }) => {
       return;
     }
     setState(casting.read());
-    const timer = window.setInterval(() => setState(casting.read()), 1500);
+    const timer = window.setInterval(() => !document.hidden && setState(casting.read()), 1500);
     return () => window.clearInterval(timer);
   }, [active, casting]);
   if (!casting) {

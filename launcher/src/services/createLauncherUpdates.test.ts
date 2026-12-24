@@ -372,3 +372,22 @@ test("a started Home confirms its version once, with retries when the root shell
   expect(tv.installer.confirm).toHaveBeenCalledTimes(2);
   updates.dispose();
 });
+
+test("a Home that cannot draw its cards is not confirmed, so the version before it comes back", async () => {
+  vi.useFakeTimers();
+  const tv = fakeTv();
+  let healthy = false;
+  const updates = createLauncherUpdates("1.0.0", tv.installer, {
+    auto: () => false,
+    healthy: () => healthy,
+    playing: () => false,
+  });
+  updates.confirmStarted();
+  await vi.advanceTimersByTimeAsync(60000);
+  expect(tv.installer.confirm).not.toHaveBeenCalled();
+  // Cards that came back in time are worth keeping.
+  healthy = true;
+  await vi.advanceTimersByTimeAsync(22000);
+  expect(tv.installer.confirm).toHaveBeenCalledTimes(1);
+  updates.dispose();
+});

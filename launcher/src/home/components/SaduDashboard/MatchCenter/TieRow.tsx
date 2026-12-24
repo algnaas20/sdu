@@ -1,4 +1,5 @@
-import { formatShortDate, formatTime, type Match } from "../dashboardData";
+import { useTranslation } from "../../../../shared/i18n/useTranslation";
+import { formatShortDate, formatTime, type Match, timeKnown } from "../dashboardData";
 import { teamName } from "../names";
 import { TeamBadge } from "../TeamBadge";
 
@@ -16,6 +17,7 @@ export const TieRow = ({
   teamIds: readonly (string | undefined)[];
   tie: CupTie;
 }) => {
+  const { t } = useTranslation();
   const side = (index: 0 | 1) => {
     const team = tie.sides[index];
     const out = tie.winner !== undefined && tie.winner !== index;
@@ -49,7 +51,7 @@ export const TieRow = ({
       ) : (
         <time>
           <span>{formatShortDate(tie.date)}</span>
-          <span>{formatTime(tie.date)}</span>
+          {(tie.off || timeKnown(tie.match)) && <span>{tie.off ? t(`sadu.${tie.off}`) : formatTime(tie.date)}</span>}
         </time>
       )}
       {side(1)}

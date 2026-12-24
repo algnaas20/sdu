@@ -1,6 +1,7 @@
 import type { InputOption } from "../../../contracts/launcher";
 import { SADU_HOME_LIMIT } from "../../../home/saduApps";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { tvSystem } from "../../../shared/tvSystem";
 import { LockedSettings } from "../../components/LockedSettings/LockedSettings";
 import { SettingsField } from "../../components/SettingsField/SettingsField";
 import { SettingsSection } from "../../components/SettingsSection/SettingsSection";
@@ -18,16 +19,20 @@ interface Props extends SettingsSectionProps {
 
 export const InputSettings = ({ settings, actions, inputs, selectedPorts, slotsUsed = 0 }: Props) => {
   const { t } = useTranslation();
+  // The live TV card and IP Remote are Samsung's: an Android TV lists its own TV app among the apps.
+  const samsung = tvSystem().samsungFeatures;
   return (
     <>
-      <SettingsField title={t("inputs.liveTv")} description={t("inputs.liveTvHint")}>
-        <SettingsToggle
-          focusKey="live-tv-visibility"
-          label={t("inputs.liveTvVisibility")}
-          checked={settings.showLiveTv}
-          onChange={actions.setLiveTvVisible}
-        />
-      </SettingsField>
+      {samsung && (
+        <SettingsField title={t("inputs.liveTv")} description={t("inputs.liveTvHint")}>
+          <SettingsToggle
+            focusKey="live-tv-visibility"
+            label={t("inputs.liveTvVisibility")}
+            checked={settings.showLiveTv}
+            onChange={actions.setLiveTvVisible}
+          />
+        </SettingsField>
+      )}
       <SettingsField title={t("inputs.showHeading")}>
         <SettingsToggle
           focusKey="inputs-heading-visibility"
@@ -91,9 +96,11 @@ export const InputSettings = ({ settings, actions, inputs, selectedPorts, slotsU
           ))}
         </div>
       </SettingsSection>
-      <LockedSettings>
-        <IpControlProbe />
-      </LockedSettings>
+      {samsung && (
+        <LockedSettings>
+          <IpControlProbe />
+        </LockedSettings>
+      )}
     </>
   );
 };

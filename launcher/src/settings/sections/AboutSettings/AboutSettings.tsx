@@ -35,6 +35,7 @@ const INSTALL_MESSAGES: Readonly<Record<LauncherUpdateInstall, MessageKey | null
   downloading: "sadu.updateDownloading",
   installing: "sadu.updateInstalling",
   failed: "sadu.updateFailed",
+  notallowed: "sadu.updateNotAllowedHint",
   pconly: "sadu.updateNeedsPcHint",
 };
 

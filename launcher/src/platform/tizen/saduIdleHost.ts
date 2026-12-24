@@ -36,7 +36,18 @@ const send = (cmd: string) =>
   requestSaduSystem("/exec", { cmd }).catch((error: unknown) => console.warn("Sadu idle over apps", error));
 
 export const confirmIdleShown = (token: string) => send(`rm -f ${WAKE}; printf %s ${token} > ${SHOWN}`);
-/** A key: the watcher returns the app that was on screen. */
-export const wakeFromIdle = () => send(`printf wake > ${WAKE}; rm -f ${SHOWN}`);
+/**
+ * A key: the watcher returns the app that was on screen. False when the watcher has ended the idle screen already (the
+ * Home key never reaches the page, the watcher sees it): then nothing comes back and Home itself is wanted.
+ */
+export const wakeFromIdle = async (): Promise<boolean> => {
+  try {
+    const cmd = `if [ -f ${SHOWN} ]; then printf wake > ${WAKE}; rm -f ${SHOWN}; echo app; else echo home; fi`;
+    return (await requestSaduSystemResult("/exec", { cmd }))?.output?.trim() !== "home";
+  } catch (error) {
+    console.warn("Sadu idle over apps", error);
+    return true;
+  }
+};
 /** The owner went somewhere himself (Home, another app): nothing is brought back. */
 export const leaveIdle = () => send(`rm -f ${SHOWN} ${WAKE}`);

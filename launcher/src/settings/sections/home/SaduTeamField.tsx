@@ -28,7 +28,8 @@ export const SaduTeamField = ({
   actions: SettingsActions;
   active: boolean;
 }) => {
-  const { t } = useTranslation();
+  const { language, t } = useTranslation();
+  const named = (entry: { ar: string; en: string }) => (language === "ar" ? entry.ar : entry.en);
   const id = "sadu-team" + slot;
   const editor = usePickerEditor(id, active);
   const team = settings.saduTeams[slot];
@@ -56,13 +57,13 @@ export const SaduTeamField = ({
     <InputScopeContext.Provider value={editor.inputScope}>
       <SettingsField
         title={title}
-        description={team.ar}
+        description={named(team)}
         hidden={!settings.saduShowMatches}
         detailsHidden={!editor.editing}
         fullWidthDetails
         details={
           <div id={id + "-editor"} class={styles.editor} hidden={!editor.editing}>
-            <SettingsHint>{t("sadu.countryStep", { country: country.ar })}</SettingsHint>
+            <SettingsHint>{t("sadu.countryStep", { country: named(country) })}</SettingsHint>
             <SettingsTextInput
               focusKey={id + ":country"}
               active={editor.editing}
@@ -91,11 +92,11 @@ export const SaduTeamField = ({
                     navigation.select(id + ":team");
                   }}
                 >
-                  {entry.ar}
+                  {named(entry)}
                 </ChoiceOption>
               ))}
             </div>
-            <SettingsHint>{t("sadu.teamStep", { country: country.ar })}</SettingsHint>
+            <SettingsHint>{t("sadu.teamStep", { country: named(country) })}</SettingsHint>
             <SettingsTextInput
               focusKey={id + ":team"}
               active={editor.editing}
@@ -121,7 +122,7 @@ export const SaduTeamField = ({
                   truncate
                   onSelect={() => choose(entry)}
                 >
-                  {entry.ar}
+                  {named(entry)}
                 </ChoiceOption>
               ))}
             </div>

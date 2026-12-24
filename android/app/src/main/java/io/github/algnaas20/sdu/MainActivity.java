@@ -59,7 +59,7 @@ public final class MainActivity extends Activity {
     private static final String START_URL = "file:///android_asset/launcher/index.html";
     /** Must match ANDROID_ICON_ORIGIN in launcher/src/platform/android/installAndroidPlatform.ts. */
     private static final String ICON_ORIGIN = "https://sdu-android.invalid/icon/";
-    private static final int ICON_MAX = 640;
+    private static final int ICON_MAX = 480;
     private static final int ICON_SIDE = 288;
     /** The maker's own home app, opened by the maker's button at the top of SDU (TCL Home on TCL). */
     private static final String[] MAKER_HOMES = {"com.tcl.dashboard"};
@@ -77,21 +77,60 @@ public final class MainActivity extends Activity {
 
     /** Casting receivers, off by default (lightening); SDU turns them on through the TV's own ADB service. */
     private static final String[] PHONE_CAST = {"com.google.android.apps.mediashell", "com.tcl.miracast"};
-    private static final String[] IPHONE_CAST = {"com.realtek.airplay2"};
+    private static final String[] IPHONE_CAST = {"com.realtek.airplay2", "com.mediatek.AirplayAPK", "com.tcl.airplay2"};
+    /** The remote's settings key: Android's own, TCL G10 (83), TCL G05 (4077). */
+    private static final int TCL_SETTINGS_KEY = 4077;
     private final ExecutorService adbWorker = Executors.newSingleThreadExecutor();
     private LocalAdb adb;
     private Screensaver screensaver;
     private volatile String castBusy = "";
     private volatile String castError = "";
+    private volatile boolean allowRefused;
+
+    /** The apps as the page reads them; read anew only after one was installed or removed. */
+    private volatile String appList;
+    private volatile int appChanges;
+    private final android.content.BroadcastReceiver packageChanges = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context context, Intent intent) {
+            appChanges++;
+            appList = null;
+        }
+    };
 
     private WebView web;
+    private boolean resumed;
+    private static volatile MainActivity current;
+    private static volatile long leftAt;
+    /** The TV's screen saver covers Home first and starts right after. */
+    private static final long JUST_LEFT_MS = 3000;
+
+    /** True when Home is what the idle screen lies over. */
+    static boolean wasOnScreen() {
+        MainActivity home = current;
+        return home != null && (home.resumed || android.os.SystemClock.elapsedRealtime() - leftAt < JUST_LEFT_MS);
+    }
+
+    /** The idle screen wants newer words: Home's page, when it is still there, looks and answers with idle(). */
+    static void askForIdleFeed() {
+        MainActivity home = current;
+        if (home != null && home.web != null) {
+            home.web.evaluateJavascript("window.dispatchEvent(new Event('sdu-idle-feed'))", null);
+        }
+    }
 
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        current = this;
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
         adb = new LocalAdb(this);
         screensaver = new Screensaver(this, adb);
+        android.content.IntentFilter packages = new android.content.IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        packages.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        packages.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        packages.addDataScheme("package");
+        registerReceiver(packageChanges, packages);
         forgetFinishedUpdate();
         setUpAfterUpdate();
         createWebView();
@@ -144,7 +183,8 @@ public final class MainActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         // The remote's settings key (TCL sends 83) reaches the Home app, which opens the TV settings panel
         // (picture, sound, network), as the previous launcher did.
-        if (event.getKeyCode() == KeyEvent.KEYCODE_NOTIFICATION || event.getKeyCode() == KeyEvent.KEYCODE_SETTINGS) {
+        if (event.getKeyCode() == KeyEvent.KEYCODE_NOTIFICATION || event.getKeyCode() == KeyEvent.KEYCODE_SETTINGS
+                || event.getKeyCode() == TCL_SETTINGS_KEY) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 openSettings();
             }
@@ -159,16 +199,33 @@ public final class MainActivity extends Activity {
         return super.dispatchKeyEvent(event);
     }
 
+    /** The Home key while SDU is already in front (the idle card, a sheet, Settings): the page never sees that key. */
     @Override
-    protected void onResume() {
-        super.onResume();
-        if (web != null) {
-            web.onResume();
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (web != null && intent.hasCategory(Intent.CATEGORY_HOME)) {
+            web.evaluateJavascript("window.dispatchEvent(new Event('sdu-home'))", null);
         }
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        resumed = true;
+        if (web == null) {
+            createWebView();
+        }
+        web.onResume();
+        adbWorker.execute(() -> {
+            adb.renew();
+            applyWantedIdle();
+        });
+    }
+
+    @Override
     protected void onPause() {
+        resumed = false;
+        leftAt = android.os.SystemClock.elapsedRealtime();
         // The page sees document.hidden, like Home on the Samsung TV when an app is in front.
         if (web != null) {
             web.onPause();
@@ -180,9 +237,12 @@ public final class MainActivity extends Activity {
     protected void onDestroy() {
         healthReader.shutdownNow();
         adbWorker.shutdownNow();
+        unregisterReceiver(packageChanges);
+        if (current == this) {
+            current = null;
+        }
         if (web != null) {
-            web.destroy();
-            web = null;
+            dropWebView(web);
         }
         super.onDestroy();
     }
@@ -212,16 +272,25 @@ public final class MainActivity extends Activity {
 
         @Override
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
-            // The renderer died (memory): start the page again instead of closing the app.
-            ViewGroup parent = (ViewGroup) view.getParent();
-            if (parent != null) {
-                parent.removeView(view);
+            // The renderer died (memory): start the page again instead of closing the app. Behind another app it waits
+            // for Home: that app needs the memory now.
+            dropWebView(view);
+            if (resumed) {
+                createWebView();
+                web.onResume();
             }
-            view.destroy();
-            web = null;
-            createWebView();
             return true;
         }
+    }
+
+    /** Out of the window first: a page destroyed while the window draws it can end the app. */
+    private void dropWebView(WebView view) {
+        ViewGroup parent = (ViewGroup) view.getParent();
+        if (parent != null) {
+            parent.removeView(view);
+        }
+        view.destroy();
+        web = null;
     }
 
     /** The icon at the finest density the app ships: the usual call returns a launcher-size one, soft on a TV tile. */
@@ -256,8 +325,12 @@ public final class MainActivity extends Activity {
             if (drawable == null) {
                 return squareIconPng(pm, packageName);
             }
-            int width = Math.max(1, Math.min(ICON_MAX, drawable.getIntrinsicWidth() > 0 ? drawable.getIntrinsicWidth() : 320));
-            int height = Math.max(1, Math.min(ICON_MAX, drawable.getIntrinsicHeight() > 0 ? drawable.getIntrinsicHeight() : 180));
+            int fullWidth = drawable.getIntrinsicWidth() > 0 ? drawable.getIntrinsicWidth() : 320;
+            int fullHeight = drawable.getIntrinsicHeight() > 0 ? drawable.getIntrinsicHeight() : 180;
+            // Both sides by the same measure, or a 1280x720 banner is squeezed into a square.
+            float scale = Math.min(1f, (float) ICON_MAX / Math.max(fullWidth, fullHeight));
+            int width = Math.max(1, Math.round(fullWidth * scale));
+            int height = Math.max(1, Math.round(fullHeight * scale));
             Bitmap bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
             Canvas canvas = new Canvas(bitmap);
             drawable.setBounds(0, 0, width, height);
@@ -424,17 +497,30 @@ public final class MainActivity extends Activity {
         // An install clears the Home choice; set it again only when SDU was the Home app before it.
         boolean restoreHome = prefs.getBoolean("home", false) && !me.equals(home);
         if (prefs.getLong("version", -1) == version && !restoreHome) {
+            // A wish from the time SDU was not allowed, or one the TV never answered.
+            adbWorker.execute(this::applyWantedIdle);
             return;
         }
         adbWorker.execute(() -> {
             try {
-                adb.run("pm grant " + me + " android.permission.DUMP; appops set " + me + " GET_USAGE_STATS allow"
+                // The last two are TCL's own: without them it may keep the idle screen from starting. Other TVs refuse them.
+                adb.run("pm grant " + me + " android.permission.DUMP; appops set " + me + " GET_USAGE_STATS allow; "
+                        + "appops set " + me + " AUTO_START allow; appops set " + me + " APP_AUTO_START allow"
                         + (restoreHome ? "; cmd package set-home-activity " + me + "/.MainActivity" : ""), 20000);
                 prefs.edit().putLong("version", version).apply();
             } catch (Exception ignored) {
                 // Next start tries again.
             }
+            applyWantedIdle();
         });
+    }
+
+    private void applyWantedIdle() {
+        try {
+            screensaver.applyWanted();
+        } catch (Exception error) {
+            Log.w("SDU", "Screen saver: " + error);
+        }
     }
 
     /** Package of the default Home app; "android" while the system asks which one to use. */
@@ -596,7 +682,10 @@ public final class MainActivity extends Activity {
             // run, giving SDU the Home role back (an install can take it away) and opening it again.
             String home = getPackageName() + "/.MainActivity";
             String log = "/data/local/tmp/sdu-update.log";
-            String out = adb.run("setsid -w sh -c \"cat '" + apk.getAbsolutePath() + "' | pm install -r -S " + apk.length()
+            // Under the idle screen the TV is woken first: the install ends SDU and so its idle screen, and a TV whose
+            // screen saver dies by itself goes to standby. One already switched off stays off.
+            String out = adb.run("setsid -w sh -c \"dumpsys power | grep -q mWakefulness=Dreaming && input keyevent 224; "
+                    + "cat '" + apk.getAbsolutePath() + "' | pm install -r -S " + apk.length()
                     + " >" + log + " 2>&1; if grep -q Success " + log + "; then "
                     + (getPackageName().equals(currentHome()) ? "cmd package set-home-activity " + home + "; " : "")
                     + "am start -n " + home + "; fi\" </dev/null >/dev/null 2>&1; cat " + log, 120000);
@@ -605,7 +694,7 @@ public final class MainActivity extends Activity {
                 saveUpdate("failed", "install", version);
             }
         } catch (Exception error) {
-            saveUpdate("failed", adb.allowed() ? "install" : "allow", version);
+            saveUpdate("failed", error instanceof LocalAdb.NotAllowed ? "allow" : "install", version);
         }
     }
 
@@ -673,11 +762,12 @@ public final class MainActivity extends Activity {
                     }
                 }
                 adb.run(command.toString(), 60000);
+                setUpAfterUpdate();
                 if (on && open) {
                     runOnUiThread(() -> openCastScreen(kind));
                 }
             } catch (Exception error) {
-                castError = adb.allowed() ? "failed" : "notAllowed";
+                castError = error instanceof LocalAdb.NotAllowed ? "notAllowed" : "failed";
             } finally {
                 castBusy = "";
             }
@@ -688,6 +778,11 @@ public final class MainActivity extends Activity {
     private final class Bridge {
         @JavascriptInterface
         public String apps() {
+            String known = appList;
+            if (known != null) {
+                return known;
+            }
+            int changes = appChanges;
             PackageManager pm = getPackageManager();
             Map<String, String> found = new LinkedHashMap<>();
             for (String category : new String[] {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
@@ -708,7 +803,11 @@ public final class MainActivity extends Activity {
             } catch (JSONException error) {
                 return "[]";
             }
-            return list.toString();
+            String fresh = list.toString();
+            if (changes == appChanges) {
+                appList = fresh;
+            }
+            return fresh;
         }
 
         @JavascriptInterface
@@ -817,6 +916,45 @@ public final class MainActivity extends Activity {
                 // Turn it on below.
             }
             setCastingNow(kind, true, true);
+        }
+
+        /** What the idle screen says from now on (IdleFeed): drawn without this page, also after SDU was closed. */
+        @JavascriptInterface
+        public void idle(String feed) {
+            getSharedPreferences(SaduDream.PREFS, MODE_PRIVATE).edit().putString(SaduDream.FEED, feed).apply();
+        }
+
+        /** True while the idle screen lies over Home itself: nobody is watching anything. */
+        @JavascriptInterface
+        public boolean resting() {
+            return SaduDream.restsOverHome();
+        }
+
+        /** True once the owner has allowed SDU on the TV's ADB service. */
+        @JavascriptInterface
+        public boolean allowed() {
+            return adb.allowed();
+        }
+
+        /** True when the last press of "allow" came to nothing: refused, no answer, or network debugging is off. */
+        @JavascriptInterface
+        public boolean refused() {
+            return allowRefused;
+        }
+
+        /** Shows the TV's own question and, once allowed, sets up what needs it: idle over apps, status, updates. */
+        @JavascriptInterface
+        public void allow() {
+            allowRefused = false;
+            adbWorker.execute(() -> {
+                try {
+                    adb.run("true", 60000);
+                    setUpAfterUpdate();
+                } catch (Exception error) {
+                    allowRefused = error instanceof LocalAdb.NotAllowed;
+                    Log.w("SDU", "Allow: " + error);
+                }
+            });
         }
 
         /** True while the TV's screen saver is SDU's idle screen, so the page does not run its own. */

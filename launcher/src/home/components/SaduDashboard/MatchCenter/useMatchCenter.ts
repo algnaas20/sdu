@@ -1,7 +1,8 @@
 import { useEffect, useState } from "preact/hooks";
 
-import { ESPN, loadJson, type Match, matchState } from "../dashboardData";
-import { slimMatch } from "../matchFeed";
+import { isMatch } from "../answers";
+import { calledOff, ESPN, loadJson, type Match, matchState } from "../dashboardData";
+import { boardDayOf, slimMatch } from "../matchFeed";
 
 import {
   type CenterReport,
@@ -12,6 +13,8 @@ import {
   type CupTie,
   knockoutStart,
   type PitchPlayer,
+  roundAround,
+  roundMonths,
   roundsOf,
   type Scorer,
   scorersOf,
@@ -26,7 +29,12 @@ import { type PlayerNumbers, ratingFrom } from "./rating";
 const TABLE_URL = "https://site.api.espn.com/apis/v2/sports/soccer/";
 const LIVE_MS = 20 * 1000;
 const QUIET_MS = 60 * 1000;
+const RETRY_MS = 15 * 1000;
 const KEPT_MS = 10 * 60 * 1000;
+const KEPT_ANSWERS = 80;
+
+/** Nobody looks: an app is in front, or the idle screen lies over the sheet. */
+const resting = () => document.hidden || document.body.hasAttribute("data-sadu-idle-on");
 
 /** Only the finished answer is kept, never ESPN's file: a year of a cup is 200 KB of text and a few KB of rounds. */
 const kept = new Map<string, { at: number; value: Promise<unknown> }>();
@@ -36,23 +44,72 @@ const keep = <T>(key: string, load: () => Promise<T>): Promise<T> => {
     return saved.value as Promise<T>;
   }
   const value = load();
+  kept.delete(key);
   kept.set(key, { at: Date.now(), value });
+  if (kept.size > KEPT_ANSWERS) {
+    kept.delete([...kept.keys()][0]);
+  }
   value.catch(() => kept.delete(key));
   return value;
 };
 
-const useKept = <T>(key: string | undefined, load: () => Promise<T>) => {
+/** `again` says after how long an answer is asked for anew while its page is open; a failed one always is. */
+const useKept = <T>(key: string | undefined, load: () => Promise<T>, again?: (value: T) => number | undefined) => {
   const [answer, setAnswer] = useState<{ failed?: boolean; key: string; value?: T }>();
   useEffect(() => {
     if (!key) {
       return;
     }
-    let active = true;
-    keep(key, load)
-      .then((value) => active && setAnswer({ key, value }))
-      .catch(() => active && setAnswer({ key, failed: true }));
+    let turn = 0;
+    let timer = 0;
+    const later = (wait: number, fresh: boolean) => {
+      timer = window.setTimeout(() => {
+        if (resting()) {
+          later(Math.min(wait, QUIET_MS), fresh);
+          return;
+        }
+        if (fresh) {
+          kept.delete(key);
+        }
+        read();
+      }, wait);
+    };
+    const read = () => {
+      window.clearTimeout(timer);
+      const mine = ++turn;
+      keep(key, load)
+        .then((value) => {
+          if (mine !== turn) {
+            return;
+          }
+          setAnswer({ key, value });
+          const wait = again?.(value);
+          if (wait) {
+            later(wait, true);
+          }
+        })
+        .catch(() => {
+          if (mine === turn) {
+            setAnswer((current) => (current?.key === key && current.value ? current : { key, failed: true }));
+            later(RETRY_MS, false);
+          }
+        });
+    };
+    // A sheet left open under an app, the idle screen or a TV that was off: days may have gone by. What is still fresh
+    // is not fetched again.
+    const back = () => {
+      if (!resting()) {
+        read();
+      }
+    };
+    read();
+    document.addEventListener("visibilitychange", back);
+    document.addEventListener("sadu-idle-end", back);
     return () => {
-      active = false;
+      turn = -1;
+      window.clearTimeout(timer);
+      document.removeEventListener("visibilitychange", back);
+      document.removeEventListener("sadu-idle-end", back);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- the key names what `load` fetches
   }, [key]);
@@ -74,19 +131,33 @@ export const useReport = (match: Match | undefined) => {
       return;
     }
     let active = true;
+    let timer = 0;
     const update = () => {
-      if (!document.hidden) {
-        void loadJson<CenterReport>(ESPN + league + "/summary?event=" + id, true)
-          .then((data) => active && setSaved({ id, data }))
-          .catch(() => {});
+      const next = (wait: number) => {
+        if (active) {
+          timer = window.setTimeout(update, wait);
+        }
+      };
+      if (resting()) {
+        next(state === "in" ? LIVE_MS : QUIET_MS);
+        return;
       }
+      void loadJson<CenterReport>(ESPN + league + "/summary?event=" + id, true)
+        .then((data) => {
+          if (active) {
+            setSaved({ id, data });
+          }
+          // A finished game does not change any more.
+          if (state !== "post") {
+            next(state === "in" ? LIVE_MS : QUIET_MS);
+          }
+        })
+        .catch(() => next(RETRY_MS));
     };
     update();
-    // A finished game does not change any more.
-    const timer = state === "post" ? 0 : window.setInterval(update, state === "in" ? LIVE_MS : QUIET_MS);
     return () => {
       active = false;
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
     };
   }, [id, league, state]);
   return saved?.id === id ? saved?.data : undefined;
@@ -94,11 +165,13 @@ export const useReport = (match: Match | undefined) => {
 
 /** A scoreboard does not repeat on each game which league it belongs to. */
 const inLeague = (board: CupBoard | undefined, slug: string | undefined): CupEvent[] =>
-  (board?.events ?? []).map((event) => ({ ...event, league: { name: board?.leagues?.[0]?.name, slug } }));
+  (board?.events ?? [])
+    .filter(isMatch)
+    .map((event) => ({ ...event, league: { name: board?.leagues?.[0]?.name, slug } }));
 
 /** The league's tables, and whether it has a knock-out part. */
 export const useLeague = (league: string | undefined) =>
-  useKept<{ knockout: boolean; round: CupTie[]; tables: TableRow[][] }>(league && "league " + league, async () => {
+  useKept<{ knockout: boolean; tables: TableRow[][] }>(league && "league " + league, async () => {
     const [standings, board] = await Promise.all([
       loadJson<Standings>(TABLE_URL + league + "/standings").catch(() => undefined),
       loadJson<CupBoard>(ESPN + league + "/scoreboard").catch(() => undefined),
@@ -109,9 +182,63 @@ export const useLeague = (league: string | undefined) =>
     return {
       tables: tablesOf(standings),
       knockout: knockoutStart(board) !== undefined,
-      round: tiesOf(inLeague(board, league)),
     };
   });
+
+/** A timer holds 24 days at most; beyond that it fires at once, again and again. */
+const LONGEST_MS = 24 * 3600 * 1000;
+/** ESPN gives a hundred games unless it is asked for more. */
+const ALL_GAMES = "limit=500&dates=";
+const ROUND_MS = 60 * 1000;
+const PLAYING_MS = 3 * 3600 * 1000;
+/** The round last read, as ESPN sent it: while somebody follows its games, only their days are read again. */
+let lastRound: { at: number; events: CupEvent[]; key: string } | undefined;
+
+/** The whole round of a game. Months of scoreboards are big, so it is read only when somebody opens it. */
+export const useRound = (league: string | undefined, match: Match | undefined, wanted: boolean) => {
+  const key = wanted && league && match ? "round " + league + " " + match.id : undefined;
+  const playing = (event: Match) => {
+    const since = Date.now() - Date.parse(event.date);
+    return matchState(event)?.type?.state !== "post" && !calledOff(event) && since > -ROUND_MS && since < PLAYING_MS;
+  };
+  return useKept<CupTie[]>(
+    key,
+    async () => {
+      if (!key || !match) {
+        return [];
+      }
+      const read = async (dates: string) =>
+        inLeague(await loadJson<CupBoard>(ESPN + league + "/scoreboard?" + ALL_GAMES + dates, true), league);
+      const last = lastRound;
+      const age = Date.now() - (last?.at ?? 0);
+      if (last?.key === key && age >= 0 && age < KEPT_MS) {
+        const days = [...new Set(last.events.filter(playing).map((event) => boardDayOf(event.date)))];
+        for (const day of days) {
+          const fresh = await read(day);
+          last.events = last.events.map((event) => fresh.find((entry) => entry.id === event.id) ?? event);
+        }
+        last.at = Date.now();
+        return tiesOf(last.events);
+      }
+      const events: CupEvent[] = [];
+      for (const month of roundMonths(match.date)) {
+        events.push(...(await read(month)));
+      }
+      const round = roundAround(events, match);
+      lastRound = { key, events: round, at: Date.now() };
+      return tiesOf(round);
+    },
+    () => {
+      const events = lastRound?.events ?? [];
+      if (events.some(playing)) {
+        return ROUND_MS;
+      }
+      // A page left open looks again when the next game of the round has started.
+      const waits = events.map((event) => Date.parse(event.date) - Date.now()).filter((wait) => wait > 0);
+      return waits.length ? Math.min(...waits, LONGEST_MS) + ROUND_MS : undefined;
+    },
+  );
+};
 
 /** The rounds of the cup, read only when somebody opens them. */
 export const useCup = (league: string | undefined, wanted: boolean) =>
@@ -121,7 +248,7 @@ export const useCup = (league: string | undefined, wanted: boolean) =>
     const events: CupEvent[] = [];
     for (const dates of cupDates(board, Date.now())) {
       // One after another: each file is big for a TV.
-      const part = await loadJson<CupBoard>(ESPN + league + "/scoreboard?dates=" + dates);
+      const part = await loadJson<CupBoard>(ESPN + league + "/scoreboard?" + ALL_GAMES + dates);
       events.push(...inLeague(part, league));
       if (events.some((event) => event.season?.year === year && event.season?.slug === "final")) {
         break;
@@ -144,7 +271,7 @@ export const useResults = (teamId: number | undefined) =>
   useKept<Match[]>(teamId ? "results " + teamId : undefined, async () => {
     const read = async (query: string) =>
       ((await loadJson<{ events?: Match[] }>(ESPN + "all/teams/" + teamId + "/schedule" + query)).events ?? [])
-        .filter((match) => matchState(match)?.type?.state === "post")
+        .filter((match) => isMatch(match) && matchState(match)?.type?.state === "post" && !calledOff(match))
         .sort((one, other) => Date.parse(one.date) - Date.parse(other.date));
     const recent = (games: readonly Match[]) =>
       games
@@ -161,7 +288,7 @@ const COMING = 10;
 export const useComing = (teamId: number | undefined) =>
   useKept<Match[]>(teamId ? "coming " + teamId : undefined, async () =>
     ((await loadJson<{ events?: Match[] }>(ESPN + "all/teams/" + teamId + "/schedule?fixture=true")).events ?? [])
-      .filter((match) => matchState(match)?.type?.state !== "post")
+      .filter((match) => isMatch(match) && matchState(match)?.type?.state !== "post")
       .sort((one, other) => Date.parse(one.date) - Date.parse(other.date))
       .slice(0, COMING)
       .map(slimMatch),

@@ -1,3 +1,4 @@
+import { hijriOn } from "./hijri";
 import { PRAYER_NAMES } from "./saduLanguage";
 
 // Prayer times by standard solar formulas (as in PrayTimes.org) for any city. Asr uses a shadow factor of 1.
@@ -65,23 +66,15 @@ export const zoneOffset = (zone: string, at: number) => {
   return local - (at - (at % 1000));
 };
 
-/** `hijriShift` moves the Hijri calendar by whole days, for a country whose sighting differs from Umm al-Qura. */
-export const createPrayer = (place: PrayerPlace, names: readonly string[] = NAMES, hijriShift = 0) => {
+/** The civil day of a moment in a zone, counted in days since 1970. */
+export const localDay = (at: number, zone: string) => Math.floor((at + zoneOffset(zone, at)) / 86400000);
+
+export const createPrayer = (place: PrayerPlace, names: readonly string[] = NAMES) => {
   const LAT = place.latitude;
   const LNG = place.longitude;
   const method = prayerMethod(place.country);
   const rad = Math.PI / 180;
-  const ramadan = (() => {
-    try {
-      const format = new Intl.DateTimeFormat("en-u-ca-islamic-umalqura", {
-        month: "numeric",
-        timeZone: place.timezone,
-      });
-      return (utcMs: number) => parseInt(format.format(new Date(utcMs + hijriShift * 86400000)), 10) === 9;
-    } catch (e) {
-      return () => false;
-    }
-  })();
+  const ramadan = (utcMs: number) => hijriOn(localDay(utcMs, place.timezone)).month === 9;
 
   function sun(jd: number) {
     const d = jd - 2451545.0;

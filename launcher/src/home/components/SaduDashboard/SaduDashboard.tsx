@@ -9,6 +9,7 @@ import {
   configureSaduWatcherOptions,
   setSaduSleepTimer,
   startSamsungHomeCleanup,
+  untilTaken,
 } from "../../../platform/tizen/saduSystem";
 import { setNativeScreensaver } from "../../../platform/tizen/setNativeScreensaver";
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
@@ -20,6 +21,7 @@ import type { HomeEnvironment } from "../../types";
 import { HomeControl } from "../HomeControl/HomeControl";
 
 import {
+  calledOff,
   displayScore,
   formatFullDate,
   formatHijri,
@@ -29,12 +31,15 @@ import {
   matchState,
   matchTeams,
   mergedMatches,
+  penaltiesOf,
   saduCityName,
   setClockHours,
   setHijriShift,
   setSaduLanguage,
+  timeKnown,
   upcomingMatches,
   useDashboardData,
+  useSaudiHijri,
 } from "./dashboardData";
 import { DetailSheet } from "./DetailSheet";
 import { MatchCenter } from "./MatchCenter/MatchCenter";
@@ -43,6 +48,7 @@ import { teamName } from "./names";
 import { PrayerDetails } from "./PrayerDetails";
 import { PrayerSummary } from "./PrayerSummary";
 import styles from "./SaduDashboard.module.css";
+import { idleFeed } from "./SaduIdle/idleFeed";
 import { SaduIdleCard } from "./SaduIdle/SaduIdleCard";
 import { useSaduIdle } from "./SaduIdle/useSaduIdle";
 import { TeamBadge } from "./TeamBadge";
@@ -52,6 +58,8 @@ import { WeatherDetails } from "./WeatherDetails";
 import { describeWeather, WeatherIcon } from "./WeatherIcon";
 
 const STALE_WEATHER_MS = 90 * 60 * 1000;
+/** Long enough for one look at the services, short enough not to go on behind the app the idle screen left. */
+const ASKED_MS = 45 * 1000;
 
 const describeAlert = (alert: WeatherAlert, t: ReturnType<typeof useTranslation>["t"]) => {
   if (alert.kind === "dust") {
@@ -99,8 +107,27 @@ export const SaduDashboard = memo(
     // The card whose details are on screen; it outlives `card` while the sheet shrinks back.
     const [shown, setShown] = useState<Card>();
     const [pageVisible, setPageVisible] = useState(!document.hidden);
+    useSaudiHijri(pageVisible);
     // Scrolling to the library does not leave Home: retain its data refresh lifecycle.
-    const data = useDashboardData(pageVisible, preferences.showWeather, {
+    const [asked, setAsked] = useState(false);
+    useEffect(() => {
+      if (!tvSystem().showIdle) {
+        return;
+      }
+      let timer = 0;
+      const ask = () => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => setAsked(false), ASKED_MS);
+        setAsked(true);
+      };
+      window.addEventListener("sdu-idle-feed", ask);
+      return () => {
+        window.clearTimeout(timer);
+        window.removeEventListener("sdu-idle-feed", ask);
+      };
+    }, []);
+    const data = useDashboardData(pageVisible || asked, preferences.showWeather, {
+      behindIdle: asked,
       teams: preferences.saduTeams,
       city: preferences.saduCity,
       matchesEnabled: preferences.saduShowMatches,
@@ -128,15 +155,43 @@ export const SaduDashboard = memo(
       [],
     );
     const idleMatches = mergedMatches(fixtures);
+    // A TV that draws the idle card itself is told what it says whenever that changes.
+    const told = useRef("");
+    useEffect(() => {
+      const show = tvSystem().showIdle;
+      if (!show || !(pageVisible || asked)) {
+        return;
+      }
+      try {
+        const feed = JSON.stringify(
+          idleFeed(asked ? Date.now() : now, {
+            fixtures: preferences.saduShowMatches ? idleMatches : undefined,
+            showDate: preferences.showDate,
+            showTime: preferences.showTime,
+            timeFormat: preferences.timeFormat,
+            weather: preferences.showWeather ? data.weather : undefined,
+            weatherAt: data.weatherAt,
+          }),
+        );
+        if (feed !== told.current) {
+          told.current = feed;
+          show(feed);
+        }
+      } catch (error) {
+        // The idle card keeps its last words; a mistake in them must not take the cards of Home down.
+        console.error("Idle card", error);
+      }
+      // eslint-disable-next-line react-hooks/exhaustive-deps -- the matches are made anew from data with every minute
+    }, [asked, data, language, now, pageVisible, preferences]);
     if (card && card !== shown) {
       setShown(card);
     }
     const currentWeather = data.weather?.current;
     const weatherCode = currentWeather?.weather_code;
     const weatherState = describeWeather(weatherCode);
-    const matchesNote = () => {
+    const matchesNote = (row: number) => {
       if (data.fixtures) {
-        return t("sadu.noFixture");
+        return t(data.unknown?.[row] ? "sadu.matchesOffline" : "sadu.noFixture");
       }
       return t(data.matchesFailed ? "sadu.matchesOffline" : "sadu.matchesLoading");
     };
@@ -145,28 +200,38 @@ export const SaduDashboard = memo(
     const weatherStale = Boolean(data.weatherAt && now - data.weatherAt > STALE_WEATHER_MS);
 
     useEffect(() => startSamsungHomeCleanup(), []);
-    useEffect(() => {
-      void configureSaduAppProfiles(preferences.saduAppProfilesEnabled).catch((error: unknown) =>
-        console.warn("App profiles unavailable", error),
-      );
-    }, [preferences.saduAppProfilesEnabled]);
-    useEffect(() => {
-      void configureSaduWatcherOptions(
-        preferences.saduBackgroundCloseHours,
-        preferences.saduIdleOverHdmi,
-        preferences.saduRemoteRemap,
-      ).catch((error: unknown) => console.warn("Watcher options unavailable", error));
-    }, [preferences.saduBackgroundCloseHours, preferences.saduIdleOverHdmi, preferences.saduRemoteRemap]);
+    useEffect(
+      () => untilTaken("App profiles", () => configureSaduAppProfiles(preferences.saduAppProfilesEnabled)),
+      [preferences.saduAppProfilesEnabled],
+    );
+    useEffect(
+      () =>
+        untilTaken("Watcher options", () =>
+          configureSaduWatcherOptions(
+            preferences.saduBackgroundCloseHours,
+            preferences.saduIdleOverHdmi,
+            preferences.saduRemoteRemap,
+          ),
+        ),
+      [preferences.saduBackgroundCloseHours, preferences.saduIdleOverHdmi, preferences.saduRemoteRemap],
+    );
     const sleepAt = preferences.saduSleep?.at ?? null;
-    const sleepSent = useRef(sleepAt);
+    const sleepSent = useRef<number | null | undefined>(sleepAt);
     useEffect(() => {
       // Only a choice made now is sent: a Home that starts again (after the TV was turned off) must not arm a
       // timer the watcher already dropped.
       if (sleepSent.current === sleepAt) {
         return;
       }
-      sleepSent.current = sleepAt;
-      void setSaduSleepTimer(sleepAt).catch((error: unknown) => console.warn("Sleep timer unavailable", error));
+      // Until the TV answers nobody knows which one it holds: a choice taken back meanwhile has to be sent as well.
+      sleepSent.current = undefined;
+      return untilTaken(
+        "Sleep timer",
+        () => setSaduSleepTimer(sleepAt),
+        () => {
+          sleepSent.current = sleepAt;
+        },
+      );
     }, [sleepAt]);
     setClockHours(preferences.timeFormat);
     useEffect(() => {
@@ -241,6 +306,15 @@ export const SaduDashboard = memo(
       return () => window.removeEventListener("keydown", handle, true);
     }, [card, idle, onClose, wake, endIdle]);
 
+    // Android's Home key never reaches the page as a key (MainActivity.onNewIntent).
+    useEffect(() => {
+      if (!card) {
+        return;
+      }
+      window.addEventListener("sdu-home", onClose);
+      return () => window.removeEventListener("sdu-home", onClose);
+    }, [card, onClose]);
+
     return (
       <>
         <section class={styles.dashboard} aria-label={t("sadu.dashboard")} aria-hidden={!visible}>
@@ -303,8 +377,10 @@ export const SaduDashboard = memo(
                 const key = TEAM_KEYS[row];
                 const teams = match ? matchTeams(match) : [];
                 const status = match ? matchState(match) : undefined;
-                const live = status?.type?.state === "in";
-                const ended = status?.type?.state === "post";
+                const off = calledOff(match);
+                const live = status?.type?.state === "in" && !off;
+                const ended = status?.type?.state === "post" && !off;
+                const penalties = ended ? penaltiesOf(teams) : undefined;
                 const league = match ? matchLeague(match) : "";
                 return (
                   <Fragment key={key}>
@@ -334,19 +410,34 @@ export const SaduDashboard = memo(
                             )}
                             <span class={styles.teamSummary} key={team.team.displayName} data-match-team>
                               <TeamBadge team={team} />
-                              <strong>{teamName(team.team.displayName, team.team.id)}</strong>
+                              <strong>
+                                <bdi>{teamName(team.team.displayName, team.team.id)}</bdi>
+                              </strong>
                             </span>
                           </>
                         ))}
-                        {!teams.length && <span class={styles.matchesNote}>{matchesNote()}</span>}
+                        {!teams.length && <span class={styles.matchesNote}>{matchesNote(row)}</span>}
                       </span>
                       <span class={styles.kickoff}>
                         <span class={styles.matchLeague} data-match-league>
                           {league || teamTitle(row)}
                         </span>
-                        {ended && <span>{t("sadu.elapsed")}</span>}
-                        {match && !live && !ended && (
-                          <MatchKickoff date={match.date} now={now} active={visible && pageVisible && !idle && !card} />
+                        {off && <span>{t(`sadu.${off}`)}</span>}
+                        {ended && !penalties && <span>{t("sadu.elapsed")}</span>}
+                        {penalties && (
+                          <span data-match-penalties>
+                            {t("sadu.shootout")} <bdi>{penalties[0]}</bdi>
+                            {" – "}
+                            <bdi>{penalties[1]}</bdi>
+                          </span>
+                        )}
+                        {match && !live && !ended && !off && (
+                          <MatchKickoff
+                            date={match.date}
+                            hour={timeKnown(match)}
+                            now={now}
+                            active={visible && pageVisible && !idle && !card}
+                          />
                         )}
                         {live && (
                           <b class={styles.matchTimer} data-match-clock>
@@ -369,6 +460,7 @@ export const SaduDashboard = memo(
           kind={shown}
           origin={shown ? env.nodes.get(shown) : undefined}
           label={shown ? titleOf(shown) : ""}
+          onBroken={onClose}
           onClosed={() => setShown(undefined)}
         >
           {shown && teamSlot(shown) < 0 && (
@@ -387,7 +479,11 @@ export const SaduDashboard = memo(
           {shown && teamSlot(shown) < 0 && <i class={styles.cutBand} aria-hidden="true" />}
           {shown === "sadu-prayer" && <PrayerDetails now={now} active={Boolean(card) && pageVisible} />}
           {shown === "sadu-weather" &&
-            (data.weather ? <WeatherDetails weather={data.weather} now={now} /> : <p>{t("sadu.weatherPending")}</p>)}
+            (data.weather ? (
+              <WeatherDetails weather={data.weather} now={now} alert={alertText || undefined} />
+            ) : (
+              <p>{t("sadu.weatherPending")}</p>
+            ))}
           {teamSlot(shown) >= 0 && (
             <MatchCenter
               // Another team is another sheet: its own game, its own tab.
@@ -395,6 +491,7 @@ export const SaduDashboard = memo(
               keys={matchKeys}
               team={preferences.saduTeams[teamSlot(shown)]}
               upcoming={fixtures[teamSlot(shown)] ?? []}
+              unknown={!data.fixtures || data.unknown?.[teamSlot(shown)]}
               first={rows[teamSlot(shown)]?.id}
             />
           )}

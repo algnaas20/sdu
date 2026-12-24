@@ -12,10 +12,15 @@ export const categories = [
   { id: "about", title: "settings.about.title", hint: "settings.about.hint", icon: Info },
 ] as const;
 export type VisibleCategory = (typeof categories)[number]["id"];
-// Without the Samsung picture per app, the system page is only about speed and the system status.
+// On other TVs than Samsung the system page is only about speed and the system status, and the inputs come with casting
+// instead of live TV.
+const ELSEWHERE = {
+  sources: { title: "common.inputs", hint: "sadu.sourcesHint" },
+  system: { title: "sadu.performanceSettings", hint: "sadu.performanceSettingsHint" },
+} as const;
 export const categoryText = (category: (typeof categories)[number]) =>
-  category.id === "system" && !tvSystem().samsungFeatures
-    ? ({ title: "sadu.performanceSettings", hint: "sadu.performanceSettingsHint" } as const)
+  !tvSystem().samsungFeatures && (category.id === "system" || category.id === "sources")
+    ? ELSEWHERE[category.id]
     : category;
 // Retired panes keep their ids so their (unmounted) components still type-check.
 export type Category = VisibleCategory | "language" | "status" | "weather";

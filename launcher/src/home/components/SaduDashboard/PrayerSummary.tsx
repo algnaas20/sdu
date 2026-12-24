@@ -4,6 +4,7 @@ import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 
 import { fastingNow, formatTime, getPrayers, nextPrayer, previousPrayer } from "./dashboardData";
+import { hijriEdition } from "./hijri";
 import { stateOf } from "./PrayerDetails";
 import styles from "./SaduDashboard.module.css";
 import { remainingText, useSecondTime } from "./useSecondTime";
@@ -13,6 +14,7 @@ export const PrayerSummary = ({ active }: { active: boolean }) => {
   const now = useSecondTime(active);
   const cached = useRef<{
     day: ReturnType<typeof getPrayers>;
+    edition: number;
     fasting: ReturnType<typeof fastingNow>;
     next: ReturnType<typeof nextPrayer>;
     previous: ReturnType<typeof previousPrayer>;
@@ -23,6 +25,8 @@ export const PrayerSummary = ({ active }: { active: boolean }) => {
     !cached.current ||
     !cached.current.next ||
     cached.current.language !== language ||
+    // Ramadan may be announced while the card is on screen.
+    cached.current.edition !== hijriEdition() ||
     now >= cached.current.next.at ||
     now < cached.current.sampled ||
     now - cached.current.sampled > 2000
@@ -31,6 +35,7 @@ export const PrayerSummary = ({ active }: { active: boolean }) => {
     cached.current = {
       sampled: now,
       language,
+      edition: hijriEdition(),
       next,
       previous: previousPrayer(now),
       fasting: fastingNow(now),

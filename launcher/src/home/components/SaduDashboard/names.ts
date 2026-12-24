@@ -66,9 +66,14 @@ const venues: Record<string, string> = {
   "al awwal park": "الأول بارك",
   "king abdullah sports city": "مدينة الملك عبدالله الرياضية",
   "mrsool park": "مرسول بارك",
+  "al majma'a sport city stadium": "مدينة المجمعة الرياضية",
+  "prince abdullah al faisal stadium": "استاد الأمير عبدالله الفيصل",
+  "prince mohamed bin fahd stadium": "استاد الأمير محمد بن فهد",
+  "king abdulaziz stadium": "استاد الملك عبدالعزيز",
 };
 
 const key = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, "");
+const venueByKey = new Map(Object.keys(venues).map((name) => [key(name), venues[name]]));
 
 const byId = new Map<string, string>();
 /** For a name that comes without an id: a player's country. */
@@ -84,4 +89,4 @@ for (const country of teamCatalog) {
 export const teamName = (name: string, id?: string) =>
   saduLanguage() === "en" ? name : (id && byId.get(id)) || teams[key(name)] || byName.get(key(name)) || name;
 
-export const venueName = (name: string) => (saduLanguage() === "en" ? name : venues[key(name)] || name);
+export const venueName = (name: string) => (saduLanguage() === "en" ? name : venueByKey.get(key(name)) || name);

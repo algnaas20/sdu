@@ -678,6 +678,7 @@ html[data-performance-mode="true"] .wallpaper {
   justify-content: center;
 }
 .teamSummary strong {
+  unicode-bidi: plaintext;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -696,10 +697,22 @@ html[data-performance-mode="true"] .wallpaper {
   color: #f69b83;
 }
 
+/* A little light behind the crest: dark blue ones sank into the night. */
 .teamBadge {
   width: 90px;
   height: 90px;
+  background: radial-gradient(circle closest-side, #fff4e44d 40%, #fff4e400);
   object-fit: contain;
+}
+/* Without a picture: a shield in the middle of that light. */
+span.teamBadge {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+span.teamBadge svg {
+  width: 62%;
+  height: 62%;
 }
 
 .weather .weatherRange {
@@ -715,9 +728,31 @@ html[data-performance-mode="true"] .wallpaper {
   align-items: end;
   margin-top: 18px;
   padding: 22px 26px 20px;
-  border: 1px solid #ffffff3d;
   border-radius: 27px;
-  background: radial-gradient(ellipse at 80% 0%, #f2d6ae24, #ffffff0f 70%);
+}
+
+/* The same shiny pieces as in the match sheet (MatchCenter.module.css), over a darker ground for the words. */
+.prayerHero,
+.weatherHero,
+.hourSection {
+  position: relative;
+  z-index: 0;
+  background: #1c0f0a3d;
+}
+.prayerHero::before,
+.weatherHero::before,
+.hourSection::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  box-sizing: border-box;
+  border: 40px solid transparent;
+  border-image: var(--glass-light-panel) 56 fill stretch;
+  pointer-events: none;
 }
 
 .prayerHero strong {
@@ -770,8 +805,14 @@ html[data-performance-mode="true"] .wallpaper {
   font-variant-numeric: tabular-nums;
 }
 
+/* Quieter, yet still read over a bright afternoon: a softer colour, not a see-through one. */
 .detail .prayerGrid li[data-state="passed"] {
-  opacity: 0.55;
+  border-color: #f3e9d714;
+  background: #1a0f0a47;
+}
+.detail .prayerGrid li[data-state="passed"] span,
+.detail .prayerGrid li[data-state="passed"] b {
+  color: #cdb79d;
 }
 
 .detail .prayerGrid li[data-sunrise="true"] b {
@@ -829,9 +870,7 @@ html[data-performance-mode="true"] .wallpaper {
   justify-content: center;
   margin-top: 17px;
   padding: 12px 26px;
-  border: 1px solid #ffffff3d;
   border-radius: 27px;
-  background: radial-gradient(ellipse at 50% 0%, #f2d6ae24, #ffffff0f 70%);
 }
 
 .weatherHero > strong {
@@ -846,6 +885,12 @@ html[data-performance-mode="true"] .wallpaper {
 
 .weatherHero small {
   color: #e9d0b4;
+}
+.weatherHero .weatherAlert {
+  display: block;
+  color: #ffd08a;
+  font-size: 25px;
+  font-weight: 500;
 }
 
 .heroIcon svg {
@@ -878,9 +923,7 @@ html[data-performance-mode="true"] .wallpaper {
 
 .hourSection {
   padding: 19px 18px 12px;
-  border: 1px solid #f3dbbe47;
   border-radius: 24px;
-  background: #ffffff12;
 }
 
 .hourSection h3 {
@@ -959,7 +1002,7 @@ html[data-performance-mode="true"] .wallpaper {
 .weekDay {
   display: grid;
   align-items: center;
-  min-height: 51px;
+  min-height: 48px;
   grid-column-gap: 13px;
   border-top: 1px solid #eee0e026;
   font:

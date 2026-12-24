@@ -4,8 +4,9 @@ export type LauncherUpdateCheck = "idle" | "checking" | "current" | "failed";
 
 // What the TV can do with a newer SDU release. "unavailable": no root shell, the notice only tells.
 // "pconly": the release changes config.xml, which only an install from the PC can register.
+// "notallowed": Android's question was refused or nobody answered it; a press asks again.
 export type LauncherUpdateInstall =
-  "none" | "unavailable" | "downloading" | "ready" | "installing" | "failed" | "pconly";
+  "none" | "unavailable" | "downloading" | "ready" | "installing" | "failed" | "notallowed" | "pconly";
 
 // "manual": the TV downloads by itself and installs on a press. "auto": it also installs by itself once Home
 // has been left alone for a while and nothing plays.

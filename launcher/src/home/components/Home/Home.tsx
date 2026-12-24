@@ -1,5 +1,5 @@
 import { ArrowUp } from "lucide-preact";
-import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { getHomeLayout } from "../../../shared/homeLayout";
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
@@ -19,6 +19,7 @@ import { HomeHeader } from "../HomeHeader/HomeHeader";
 import { InputDock } from "../InputDock/InputDock";
 import { dashboardKeys, SaduDashboard } from "../SaduDashboard/SaduDashboard";
 import sadu from "../SaduDashboard/SaduDashboard.module.css";
+import { Safe } from "../Safe";
 import { TuraifBackdrop } from "../TuraifBackdrop/TuraifBackdrop";
 
 import {
@@ -120,6 +121,16 @@ export const Home = ({ env }: Props) => {
     window.addEventListener("sadu-card", handle);
     return () => window.removeEventListener("sadu-card", handle);
   }, []);
+  useEffect(() => {
+    // Android's Home key while SDU is in front: from the list of apps back to the top.
+    const top = () => {
+      if (env.state.getSnapshot().page !== "home") {
+        env.showPage("home");
+      }
+    };
+    window.addEventListener("sdu-home", top);
+    return () => window.removeEventListener("sdu-home", top);
+  }, [env]);
   const scrollMode = onHome ? definition.scroll : "offset";
   const visibleHome = useMemo(
     () => draft ?? pinnedApps(apps, ready, settings, env.runtime.config.FIREPLACE_ID),
@@ -136,8 +147,13 @@ export const Home = ({ env }: Props) => {
   const atAppsEnd = page === "apps" && scroll === appsEndOffset;
   // A page change always comes from the controller's showPage, which focuses right after it publishes; focusing
   // again here doubled the layout reads and renders on the Home <-> All apps switch.
+  const cardOpen = useRef(false);
+  cardOpen.current = Boolean(card);
   useLayoutEffect(() => {
-    env.bridge.focus();
+    // The remote stands inside an open card: a console that turns on must not pull it out from under it.
+    if (!cardOpen.current) {
+      env.bridge.focus();
+    }
   }, [
     env,
     apps,
@@ -262,7 +278,9 @@ export const Home = ({ env }: Props) => {
             >
               <HomeFocusIndicator env={env} container={env.rows} blocked={Boolean(card)} layout={visibleHome} />
               <div class={styles.page} data-home-page data-page={page} data-docked="false">
-                <SaduDashboard env={env} visible={onHome && active} card={card} onClose={closeCard} />
+                <Safe onBroken={closeCard}>
+                  <SaduDashboard env={env} visible={onHome && active} card={card} onClose={closeCard} />
+                </Safe>
                 <Sections definition={definition} sections={homeSections} />
                 {
                   <h1 class={sadu.libraryTitle}>

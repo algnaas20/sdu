@@ -32,11 +32,15 @@ export const useSaduIdle = ({
   latestPlaying.current = mediaPlaying;
   const returning = useRef(0);
   const shownAt = useRef(0);
+  /** Starts the wait of Home left alone again; set while the owner has the idle screen on. */
+  const restart = useRef<() => void>();
 
   const end = useCallback(() => {
     window.clearTimeout(returning.current);
     returning.current = 0;
     setReason(undefined);
+    // Nobody may touch the TV again after the key that ended it.
+    restart.current?.();
   }, []);
 
   /** A key or a click. Over another app the screen stays black until that app is back in front. */
@@ -46,8 +50,12 @@ export const useSaduIdle = ({
       return;
     }
     if (!returning.current) {
-      void wakeFromIdle();
       returning.current = window.setTimeout(end, RETURN_MS);
+      void wakeFromIdle().then((appComes) => {
+        if (!appComes && reasonNow.current === "over") {
+          end();
+        }
+      });
     }
   }, [end]);
 
@@ -70,18 +78,35 @@ export const useSaduIdle = ({
         }, minutes * MINUTE_MS);
       }
     };
+    restart.current = reset;
     reset();
+    // On the window, before a sheet or the idle screen takes the key for itself (SaduDashboard).
     const events = ["keydown", "pointerdown", "play", "pause", "ended"] as const;
-    events.forEach((name) => document.addEventListener(name, reset, true));
+    events.forEach((name) => window.addEventListener(name, reset, true));
     document.addEventListener("visibilitychange", reset);
     const unsubscribeFireplace = window.Fireplace?.subscribe?.(reset);
     return () => {
       window.clearTimeout(timer);
-      events.forEach((name) => document.removeEventListener(name, reset, true));
+      restart.current = undefined;
+      events.forEach((name) => window.removeEventListener(name, reset, true));
       document.removeEventListener("visibilitychange", reset);
       unsubscribeFireplace?.();
     };
   }, [enabled, minutes]);
+
+  // Android: SDU left the screen (another app, its own key on the remote) or the Home key called it to the front.
+  useEffect(() => {
+    if (tvSystem().samsungFeatures) {
+      return;
+    }
+    const left = () => document.hidden && end();
+    document.addEventListener("visibilitychange", left);
+    window.addEventListener("sdu-home", end);
+    return () => {
+      document.removeEventListener("visibilitychange", left);
+      window.removeEventListener("sdu-home", end);
+    };
+  }, [end]);
 
   // Asked for by the watcher, over another app.
   useEffect(() => {
@@ -117,6 +142,10 @@ export const useSaduIdle = ({
     };
     document.addEventListener("visibilitychange", visible);
     window.addEventListener("appcontrol", asked);
+    // A Home the watcher had to start for this is on screen from the first moment: no change of sight tells it.
+    if (!document.hidden) {
+      visible();
+    }
     return () => {
       live = false;
       window.clearTimeout(returning.current);

@@ -128,7 +128,9 @@ test("a job runs only inside a root-owned 755 folder and records its pid and boo
   for (const script of [fetchScript("1.2.3", SHA), installScript("1.2.3")]) {
     const lines = script.split("\n");
     expect(lines[1]).toBe("[ ! -L /opt/usr/share/sadu-home/update ] || exit 0");
-    expect(lines[2]).toBe('cd /opt/usr/share/sadu-home/update 2>/dev/null && [ "$(stat -c %u:%a .)" = 0:755 ] || exit 0');
+    expect(lines[2]).toBe(
+      'cd /opt/usr/share/sadu-home/update 2>/dev/null && [ "$(stat -c %u:%a .)" = 0:755 ] || exit 0',
+    );
     expect(lines[3]).toBe("D=.");
     expect(script).toContain("pid=%s\\nboot=%s");
     expect(script).toContain("-mmin +40");

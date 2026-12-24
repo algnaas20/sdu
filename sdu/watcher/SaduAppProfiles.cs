@@ -24,6 +24,10 @@ public sealed class SaduAppProfiles {
  // What the TV holds back while no video plays is tried again at growing intervals, for the moment a video starts.
  const long FirstRetryMs=5000,LongestRetryMs=60000;long retryAt=0,retryWait=FirstRetryMs;
  public Func<long> Now=()=>Environment.TickCount64;
+ // When the owner last pressed a key that can change a setting (arrows, OK), in the same milliseconds. Samsung changes
+ // the mode by itself about a second after an app or a video starts: with a panel just opened and nothing pressed in
+ // it, that is not his edit.
+ public Func<long> LastEditKey=()=>long.MaxValue;long outside=long.MinValue;
  // An app (or its first HDR video) seen for the first time still carries the picture of what was on before: Samsung sets
  // its own about a second later. What it is given is taken once it has stood still this long.
  public long AdoptAfterMs=3000;string fresh="";long freshSince=0;Dictionary<string,int> freshValues;
@@ -77,6 +81,8 @@ public sealed class SaduAppProfiles {
   // Back in the app only the values of his new mode still arrive; another mode by now is the TV's own doing.
   if(afterwards&&edits.ContainsKey("picture")){settling=0;return;}
   baseline=live;if(edits.Count==0)return;
+  // Only while the panel is open: what still arrives after it closed belongs to the mode he chose in it.
+  if(!afterwards&&LastEditKey()<=outside)return;
   string key=currentApp+"|hdr="+live["hdr"];
   var profile=profiles.TryGetValue(key,out var stored)?new Dictionary<string,int>(stored):Adopt(live);
   // Another picture mode is another set of values: mixed with those of the mode before, neither would be right.
@@ -96,6 +102,7 @@ public sealed class SaduAppProfiles {
    // The poll after an editor closes commits only when he is back in the same app (not Home or another app).
    if(editor||((inEditor||settling>0)&&app==currentApp)){Invalidate();CommitEdits(!editor&&!inEditor);}
    inEditor=editor;
+   if(!editor)outside=Now();
    if(editor)return currentApp==""?"native-input-or-system":"editing";
    if(!Eligible(app)){Reset();return "native-input-or-system";}
    if(observedApp!=app){observedApp=app;Invalidate();}

@@ -5,6 +5,7 @@ import type { MessageKey } from "../../shared/i18n/catalogues";
 import { createInputScope } from "../../shared/input/createInputScope";
 import { focusControl } from "../../shared/navigation/focusControl";
 import { createStore } from "../../shared/state/createStore";
+import { tvSystem } from "../../shared/tvSystem";
 import { TEAM_KEYS } from "../components/SaduDashboard/teamKeys";
 import { ADD_APPS_KEY } from "../homeControls";
 import {
@@ -247,13 +248,12 @@ export const createHomeController = (
       return { allRows, scroll: "offset" as const };
     }
     // The owner can hide the prayer and the matches cards; hidden cards are not in any row.
+    // Weather first in both languages: it stands above the matches, so the way up from them ends on it. Sideways the
+    // places themselves decide.
     const saduRows = [
-      [...(preferences.saduShowPrayer ? ["sadu-prayer"] : []), ...(preferences.showWeather ? ["sadu-weather"] : [])],
+      [...(preferences.showWeather ? ["sadu-weather"] : []), ...(preferences.saduShowPrayer ? ["sadu-prayer"] : [])],
       ...(preferences.saduShowMatches ? TEAM_KEYS.slice(0, preferences.saduTeams.length).map((key) => [key]) : []),
     ].filter((row) => row.length > 0);
-    if (document.documentElement.dir === "rtl") {
-      saduRows.forEach((row) => row.reverse());
-    }
     allRows.push(...saduRows);
     const { items } = inventory.getSnapshot();
     const continueRows =
@@ -463,13 +463,15 @@ export const createHomeController = (
       label: "home.closeBackground",
       disabled: !runtime.apps.canClose?.(state.getSnapshot().menu?.id || ""),
     };
+    // Closing an app from outside is something only the Samsung build can do.
+    const closing = tvSystem().samsungFeatures ? [close] : [];
     if (state.getSnapshot().page === "home") {
-      return [...HOME_MENU_CHOICES, close];
+      return [...HOME_MENU_CHOICES, ...closing];
     }
     const selected = homeIds().includes(state.getSnapshot().menu?.id || "");
     return [
       selected ? APP_MENU_CHOICES.remove : { ...APP_MENU_CHOICES.add, disabled: dockKeys().length >= SADU_HOME_LIMIT },
-      close,
+      ...closing,
     ];
   };
   const choose = (index: number) => {
@@ -632,7 +634,9 @@ export const createHomeController = (
         }
         return;
       }
-      if (current.page === "home" && dockKeys().includes(current.selected) && code === K.DOWN) {
+      // With nothing in the dock the last row leads on to the apps by itself.
+      const lowest = dockKeys().length ? dockKeys().includes(current.selected) : row === all.length - 1;
+      if (current.page === "home" && lowest && code === K.DOWN) {
         showPage("apps", true);
         return;
       }

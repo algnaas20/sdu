@@ -1,3 +1,4 @@
+import { isMatch, isWeather } from "./answers";
 import type { Match } from "./dashboardData";
 
 /**
@@ -33,14 +34,15 @@ const boardDay = new Intl.DateTimeFormat("en-CA", {
   day: "2-digit",
 });
 
+/** The day a game is filed under, as the scoreboards want it. */
+export const boardDayOf = (date: string) => boardDay.format(Date.parse(date)).replace(/\D/g, "");
+
 /** One path per league and day for the games now on; games already over are not asked about again. */
 export const scoreboards = (events: readonly Match[], now: number): string[] => {
   const paths = events
     .filter((match) => hasStarted(match, now) && stateOf(match) !== "post")
     .filter((match) => /^[a-z0-9._-]+$/.test(match.league?.slug ?? ""))
-    .map(
-      (match) => match.league?.slug + "/scoreboard?dates=" + boardDay.format(Date.parse(match.date)).replace(/\D/g, ""),
-    );
+    .map((match) => match.league?.slug + "/scoreboard?dates=" + boardDayOf(match.date));
   return [...new Set(paths)];
 };
 
@@ -81,6 +83,8 @@ export interface SavedMatches {
   /** The fixtures of each team, in the order the owner chose. */
   readonly fixtures: Match[][];
   readonly key: string;
+  /** Teams whose file has never come: nothing known of their games, which is not the same as no games. */
+  readonly unknown?: readonly boolean[];
 }
 
 const MATCHES = "sdu.matches.v1";
@@ -92,6 +96,7 @@ export const slimMatch = ({ id, date, league, status, competitions }: Match): Ma
   status,
   competitions: competitions.slice(0, 1).map((game) => ({
     status: game.status,
+    ...(game.timeValid === false ? { timeValid: false } : {}),
     venue: game.venue && { fullName: game.venue.fullName },
     competitors: game.competitors.map(({ homeAway, score, shootoutScore, team }) => ({
       homeAway,
@@ -105,12 +110,16 @@ const slim = (events: readonly Match[]) => events.slice(0, SAVED_FIXTURES).map(s
 
 export const readMatches = (key: string) => {
   const saved = read<SavedMatches>(MATCHES);
-  return saved?.key === key && Array.isArray(saved.fixtures) && saved.fixtures.every(Array.isArray) ? saved : undefined;
+  return saved?.key === key && Array.isArray(saved.fixtures) && saved.fixtures.every(Array.isArray)
+    ? { ...saved, fixtures: saved.fixtures.map((games) => games.filter(isMatch)) }
+    : undefined;
 };
 export const saveMatches = (saved: SavedMatches) => write(MATCHES, { ...saved, fixtures: saved.fixtures.map(slim) });
 
 export interface SavedWeather<T> {
   readonly at: number;
+  /** Micrograms per cubic metre; missing until its own answer came. */
+  readonly dust?: number;
   readonly place: string;
   readonly weather: T;
 }
@@ -118,6 +127,16 @@ const WEATHER = "sdu.weather.v1";
 const WEATHER_KEPT_MS = 12 * 60 * MINUTE;
 export const readWeather = <T>(place: string, now: number) => {
   const saved = read<SavedWeather<T>>(WEATHER);
-  return saved?.place === place && now - saved.at < WEATHER_KEPT_MS ? saved : undefined;
+  return saved?.place === place && now - saved.at < WEATHER_KEPT_MS && isWeather(saved.weather) ? saved : undefined;
 };
 export const saveWeather = <T>(saved: SavedWeather<T>) => write(WEATHER, saved);
+
+/** After a failure on Home: whatever was kept may be the reason. */
+export const forgetAnswers = () => {
+  try {
+    localStorage.removeItem(MATCHES);
+    localStorage.removeItem(WEATHER);
+  } catch {
+    // Nothing was kept.
+  }
+};

@@ -2,6 +2,7 @@ import { useLayoutEffect, useRef } from "preact/hooks";
 
 import { glassLight } from "../../../../shared/turaif/glassLight";
 import {
+  calledOff,
   fastingNow,
   formatFullDate,
   formatHijri,
@@ -83,8 +84,8 @@ export const SaduIdleCard = ({
     : formatTime(now);
   const games = upcomingMatches(matches ? [...matches] : undefined, now);
   const match =
-    games.find((game) => matchState(game)?.type?.state === "in") ??
-    games.find((game) => matchState(game)?.type?.state === "post") ??
+    games.find((game) => matchState(game)?.type?.state === "in" && !calledOff(game)) ??
+    games.find((game) => matchState(game)?.type?.state === "post" && !calledOff(game)) ??
     games[0];
   return (
     <div class={styles.idle} data-sadu-idle onPointerDown={onWake}>

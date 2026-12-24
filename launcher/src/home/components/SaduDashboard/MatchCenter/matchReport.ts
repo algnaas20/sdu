@@ -1,4 +1,4 @@
-import type { Match, Team } from "../dashboardData";
+import { calledOff, type Match, type Team } from "../dashboardData";
 import { slimMatch } from "../matchFeed";
 
 /** What the match sheet reads from ESPN, cut down to the parts it shows. */
@@ -421,6 +421,8 @@ export interface CupTie {
   readonly live: boolean;
   /** The game to open: the one to come or, once all is played, the last. */
   readonly match: Match;
+  /** Not played to its end, and why. */
+  readonly off?: "abandoned" | "cancelled" | "postponed";
   readonly over: boolean;
   readonly sides: readonly [CupSide, CupSide];
   /** 0 or 1 once somebody is through. */
@@ -494,7 +496,8 @@ const tieOf = (games: readonly CupEvent[]): CupTie => {
       penalties: own[own.length - 1]?.shootoutScore,
     };
   };
-  const over = games.every((game) => state(game) === "post");
+  const off = calledOff(last);
+  const over = !off && games.every((game) => state(game) === "post");
   const final = (last.competitions[0]?.competitors ?? []) as readonly CupTeam[];
   const through =
     final.find((team) => team.advance === true) ?? final.find((team) => games.length === 1 && team.winner);
@@ -502,16 +505,47 @@ const tieOf = (games: readonly CupEvent[]): CupTie => {
   return {
     id: first.id,
     date: (games.find((game) => state(game) !== "post") ?? last).date,
-    live: games.some((game) => state(game) === "in"),
+    live: !off && games.some((game) => state(game) === "in"),
     match: slimMatch(games.find((game) => state(game) !== "post") ?? last),
+    ...(off ? { off } : {}),
     over,
     sides: [side(0), side(1)],
     winner: over && winner >= 0 ? winner : undefined,
   };
 };
 
-/** The games of the current round of any competition, each on its own. */
+/** Games, each on its own. */
 export const tiesOf = (events: readonly CupEvent[]): CupTie[] => events.map((event) => tieOf([event]));
+
+const ROUND_REACH_MS = 6 * 24 * 3600000;
+/**
+ * The round a game belongs to. ESPN does not number them, but in a round every team plays once: from the game outwards,
+ * each team's nearest game.
+ */
+export const roundAround = (events: readonly CupEvent[], match: { readonly date: string; readonly id: string }) => {
+  const centre = Date.parse(match.date);
+  const away = (event: CupEvent) => (event.id === match.id ? -1 : Math.abs(Date.parse(event.date) - centre));
+  const taken = new Set<string>();
+  const round: CupEvent[] = [];
+  [...events]
+    .filter((event) => away(event) <= ROUND_REACH_MS)
+    .sort((one, other) => away(one) - away(other))
+    .forEach((event) => {
+      const teams = (event.competitions[0]?.competitors ?? []).map((team) => team.team.id ?? team.team.displayName);
+      if (!teams.some((team) => taken.has(team)) && !round.some((other) => other.id === event.id)) {
+        teams.forEach((team) => taken.add(team));
+        round.push(event);
+      }
+    });
+  return round.sort((one, other) => Date.parse(one.date) - Date.parse(other.date));
+};
+
+/** The months of scoreboards that hold the round of a game: its own and, near an edge, the one beside it. */
+export const roundMonths = (date: string): string[] => {
+  const centre = Date.parse(date);
+  const month = (at: number) => new Date(at).toISOString().slice(0, 7).replace("-", "");
+  return [...new Set([centre - ROUND_REACH_MS / 2, centre, centre + ROUND_REACH_MS / 2].map(month))];
+};
 
 /** The rounds of this season in order. Two legs of one tie become one, with their goals together. */
 export const roundsOf = (events: readonly CupEvent[], year: number | undefined): CupRound[] => {

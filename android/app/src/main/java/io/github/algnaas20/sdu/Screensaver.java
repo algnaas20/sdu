@@ -20,7 +20,13 @@ final class Screensaver {
     };
     private static final Pattern PLAIN = Pattern.compile("[A-Za-z0-9_./,$-]{1,300}");
     private static final String CHOICE = "choice";
+    /** The owner's last wish, also while SDU is not allowed yet: applied right after he allows it. */
+    private static final String WANTED = "wanted";
     private static final String OFF = "off";
+    /** Noted while a change is on its way: without the TV's word that it is done, the wish is sent again. */
+    private static final String UNSURE = "?";
+    /** Stands between the TV's answers, one of which may be empty. */
+    private static final String MARK = "--sdu--";
 
     private final Context context;
     private final LocalAdb adb;
@@ -44,15 +50,21 @@ final class Screensaver {
     /** Blocks on the ADB service: call it off the page's thread. */
     void choose(boolean on, int minutes) throws Exception {
         String choice = on ? String.valueOf(Math.max(1, Math.min(60, minutes))) : OFF;
+        prefs().edit().putString(WANTED, choice).apply();
+        applyWanted();
+    }
+
+    void applyWanted() throws Exception {
+        String choice = prefs().getString(WANTED, prefs().getString(CHOICE, OFF));
         if (!adb.allowed() || choice.equals(prefs().getString(CHOICE, OFF))) {
             return;
         }
-        if (on) {
+        if (!OFF.equals(choice)) {
             keepEarlier();
-            adb.run("settings put secure screensaver_components " + context.getPackageName() + "/.SaduDream; "
+            change(choice, "settings put secure screensaver_components " + context.getPackageName() + "/.SaduDream; "
                     + "settings put secure screensaver_enabled 1; "
                     + "settings put secure screensaver_activate_on_sleep 1; "
-                    + "settings put system screen_off_timeout " + Integer.parseInt(choice) * 60000, 20000);
+                    + "settings put system screen_off_timeout " + Integer.parseInt(choice) * 60000 + "; ");
         } else {
             StringBuilder back = new StringBuilder();
             for (String key : KEYS) {
@@ -60,8 +72,13 @@ final class Screensaver {
                 back.append(PLAIN.matcher(value).matches() && !"null".equals(value)
                         ? "settings put " + key + " '" + value + "'; " : "settings delete " + key + "; ");
             }
-            adb.run(back.toString(), 20000);
+            change(choice, back.toString());
         }
+    }
+
+    private void change(String choice, String commands) throws Exception {
+        prefs().edit().putString(CHOICE, UNSURE).commit();
+        adb.run(commands, 20000);
         prefs().edit().putString(CHOICE, choice).apply();
     }
 
@@ -69,19 +86,22 @@ final class Screensaver {
         if (!OFF.equals(prefs().getString(CHOICE, OFF))) {
             return;
         }
-        SharedPreferences.Editor edit = prefs().edit();
+        // All in one connection: where he did not tick "always", each one brings the TV's question again.
+        StringBuilder ask = new StringBuilder();
         for (String key : KEYS) {
-            // The dot tells an empty value, which is a value, from a TV that did not answer.
-            String answer = adb.run("settings get " + key + "; echo .", 20000).trim();
-            if (!answer.endsWith(".")) {
-                throw new IllegalStateException("No answer for " + key);
-            }
-            String value = answer.substring(0, answer.length() - 1).trim();
-            if (value.startsWith(context.getPackageName() + "/")) {
-                // A power cut came between the change and its note: the earlier values are already kept.
-                return;
-            }
-            edit.putString(key, value);
+            ask.append("settings get ").append(key).append("; echo ").append(MARK).append("; ");
+        }
+        String[] answers = adb.run(ask.toString(), 20000).split(MARK, -1);
+        if (answers.length != KEYS.length + 1) {
+            throw new IllegalStateException("The TV stopped answering");
+        }
+        if (answers[0].trim().startsWith(context.getPackageName() + "/")) {
+            // A power cut came between the change and its note: the earlier values are already kept.
+            return;
+        }
+        SharedPreferences.Editor edit = prefs().edit();
+        for (int i = 0; i < KEYS.length; i++) {
+            edit.putString(KEYS[i], answers[i].trim());
         }
         edit.commit();
     }
