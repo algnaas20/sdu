@@ -1,4 +1,6 @@
-# Publishes the GitHub Release a TV updates from, for every pushed version tag vX.Y.Z.
+# Prepares the GitHub Release every TV updates from, for every pushed version tag vX.Y.Z. It stays a draft, which no TV
+# sees, until the Android file is added by the maintainer (its signing key is on his PC only); then it is published, so
+# Samsung and Android TVs are offered the same version at the same moment.
 # The TV reads only the latest published release and its sdu-X.Y.Z.wgt (launcher/src/services/createLauncherUpdates.ts).
 # The package is unsigned by design: no secret and no certificate are used here, only the built-in GITHUB_TOKEN.
 name: Release
@@ -95,5 +97,13 @@ jobs:
             "dist/release/sdu-$version.wgt.sha256" \
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
+            --draft \
             --title "SDU $version" \
-            --notes "SDU $version. TVs running SDU find this release by themselves; see INSTALL.md."
+            --notes "One version for every TV.
+
+          | TV | File |
+          |---|---|
+          | Samsung (Tizen) | \`sdu-$version.wgt\` |
+          | Android TV (TCL and others) | \`sdu-android-$version.apk\` |
+
+          TVs that run SDU find it by themselves. First install: INSTALL.md (Samsung), ANDROID.md (Android TV)."

@@ -22,7 +22,7 @@ Other models may work, but are untested with the SDU changes.
 
 The same home runs on both TVs; the button at the top carries the TV maker's name («سامسونج», TCL).
 
-## Two TV types, two kinds of release
+## One release for every TV
 
 | TV | Release tag | File | Install guide (for an AI assistant) | Lighter TV |
 |---|---|---|---|---|
@@ -30,8 +30,8 @@ The same home runs on both TVs; the button at the top carries the TV maker's nam
 | Android TV | `v<version>` | `sdu-android-<version>.apk` | [ANDROID.md](ANDROID.md) | [ANDROID.md](ANDROID.md), part D |
 
 Both TV types share one version number (`SDU_VERSION` in `launcher/src/shared/sduVersion.ts`) and
-one release per version, which carries both files. Each TV installs only its own file; a release
-without the Android file (a Samsung-only fix) leaves Android TVs on the last release that had one.
+one release per version. A release is published only once it carries both files, so every TV is
+offered the same version at the same moment; each installs only its own file.
 
 The whole project is free and open source under the MIT licence. Change anything you like.
 
