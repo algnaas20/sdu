@@ -129,28 +129,17 @@
 /* Sadu: the long-press menu wears the same warm glass as the dashboard cards and settings: a flat dark
    surface (no large blur shadow, which the TV paints slowly), a thin woven band on top, gold focus. */
 [data-sadu="true"] .menu {
-  padding-top: 20px;
+  border-radius: 34px;
   color: var(--sadu-cream);
-  border-color: var(--sadu-glass-border);
-  background: #1d1411f5;
-  box-shadow: var(--sadu-glass-highlight);
-
-  &::before {
-    content: "";
-    position: absolute;
-    top: 0;
-    left: 22px;
-    right: 22px;
-    height: 6px;
-    border-radius: 0 0 3px 3px;
-    background: var(--sadu-band-thin);
-  }
+  border: 0;
+  background: none;
+  font-family: "Sadu Plex", sans-serif;
+  box-shadow: 0 18px 44px #06050f66;
 }
 
 [data-sadu="true"] .focus {
-  top: 20px;
   border-color: var(--sadu-focus);
-  background: #7a3d2c8c;
+  background: #ffffff26;
 }
 
 [data-sadu="true"] .option {
@@ -166,5 +155,5 @@
 }
 
 [data-sadu="true"] .backdrop {
-  background: #0b0710a6;
+  background: #0b071073;
 }

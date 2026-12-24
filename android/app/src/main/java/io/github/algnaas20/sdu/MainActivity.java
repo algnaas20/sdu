@@ -60,6 +60,7 @@ public final class MainActivity extends Activity {
     /** Must match ANDROID_ICON_ORIGIN in launcher/src/platform/android/installAndroidPlatform.ts. */
     private static final String ICON_ORIGIN = "https://sdu-android.invalid/icon/";
     private static final int ICON_MAX = 640;
+    private static final int ICON_SIDE = 288;
     /** The maker's own home app, opened by the maker's button at the top of SDU (TCL Home on TCL). */
     private static final String[] MAKER_HOMES = {"com.tcl.dashboard"};
     // SDU's repository; a fork changes this and SDU_REPOSITORY in launcher/src/shared/sduVersion.ts.
@@ -221,13 +222,37 @@ public final class MainActivity extends Activity {
         }
     }
 
+    /** The icon at the finest density the app ships: the usual call returns a launcher-size one, soft on a TV tile. */
+    private byte[] squareIconPng(PackageManager pm, String packageName) throws PackageManager.NameNotFoundException {
+        android.content.pm.ApplicationInfo info = pm.getApplicationInfo(packageName, 0);
+        Drawable drawable = null;
+        if (info.icon != 0) {
+            try {
+                drawable = pm.getResourcesForApplication(info)
+                        .getDrawableForDensity(info.icon, android.util.DisplayMetrics.DENSITY_XXXHIGH, null);
+            } catch (RuntimeException ignored) {
+                // Fall through to the system's own copy.
+            }
+        }
+        if (drawable == null) {
+            drawable = pm.getApplicationIcon(packageName);
+        }
+        Bitmap bitmap = Bitmap.createBitmap(ICON_SIDE, ICON_SIDE, Bitmap.Config.ARGB_8888);
+        drawable.setBounds(0, 0, ICON_SIDE, ICON_SIDE);
+        drawable.draw(new Canvas(bitmap));
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        bitmap.compress(Bitmap.CompressFormat.PNG, 100, out);
+        bitmap.recycle();
+        return out.toByteArray();
+    }
+
     /** The TV banner (16:9) when the app has one, otherwise its icon, as PNG. */
     private byte[] iconPng(String packageName) {
         try {
             PackageManager pm = getPackageManager();
             Drawable drawable = pm.getApplicationBanner(packageName);
             if (drawable == null) {
-                drawable = pm.getApplicationIcon(packageName);
+                return squareIconPng(pm, packageName);
             }
             int width = Math.max(1, Math.min(ICON_MAX, drawable.getIntrinsicWidth() > 0 ? drawable.getIntrinsicWidth() : 320));
             int height = Math.max(1, Math.min(ICON_MAX, drawable.getIntrinsicHeight() > 0 ? drawable.getIntrinsicHeight() : 180));

@@ -2,8 +2,7 @@ import { memo } from "preact/compat";
 import { useMemo } from "preact/hooks";
 
 import type { InstalledApp } from "../../contracts/launcher";
-import { ANDROID_ICON_ORIGIN } from "../../platform/android/androidIconOrigin";
-import { knownAppLogo } from "../saduApps";
+import { knownAppLogo, knownAppTint } from "../saduApps";
 import type { HomeEnvironment } from "../types";
 
 import styles from "./AppGrid/AppGrid.module.css";
@@ -23,8 +22,9 @@ export const AppCard = memo(
     onHome?: boolean;
     library?: boolean;
   }) => {
-    // On Android TV every app has a 16:9 banner (served by the SDU shell); Samsung icons are too small for a tile.
-    const logo = knownAppLogo(app.id) ?? (app.icon?.startsWith(ANDROID_ICON_ORIGIN) ? app.icon : undefined);
+    // A few apps bring their own drawing; every other app, on any TV, shows the icon or banner it was installed with.
+    const logo = knownAppLogo(app.id);
+    const tint = logo && knownAppTint(logo);
     const presentation = useMemo(() => env.describe(app), [env, app]);
     return (
       <HomeAppCard
@@ -37,7 +37,13 @@ export const AppCard = memo(
         className={library ? styles.libraryTile : styles.dockTile}
       >
         {logo ? (
-          <div class={styles.localLogo} data-pinned-logo aria-hidden="true">
+          <div
+            class={styles.localLogo}
+            data-pinned-logo
+            data-mark={tint ? "true" : undefined}
+            style={tint ? { "--app-tint": tint } : undefined}
+            aria-hidden="true"
+          >
             <img src={logo} alt="" />
           </div>
         ) : (

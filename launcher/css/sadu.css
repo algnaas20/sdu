@@ -3,6 +3,10 @@
    and dhurus), thread colours: ui-kit\schools\sadu\palettes\madder.css (dark). Copied 2026-12-13 as static
    coloured tiles (no CSS masks), so the TV draws each band once and never repaints it. */
 :root {
+  /* Motifs of the shared Sadu kit cut into glass (references/wallpapers/etch_sadu.py), at twice their size here. */
+  --sadu-cut-shajarah: url("../assets/turaif/sadu-shajarah.webp");
+  --sadu-cut-uwairjan: url("../assets/turaif/sadu-uwairjan.webp");
+  --sadu-cut-selvage: url("../assets/turaif/sadu-selvage.webp");
   --sadu-cream: #fff1dc;
   --sadu-cream-2: #e9ceb5;
   --sadu-muted: #d9c2a8;
@@ -13,10 +17,11 @@
   --sadu-wool-red: #b93a26;
   --sadu-wool-black: #170d0a;
   --sadu-wool-white: #efe5d0;
-  --sadu-glass: linear-gradient(150deg, #f4ecdc24, #f4ecdc0a 38%, #f4ecdc00 62%), #150d0bb3;
-  --sadu-glass-plate: #0e0908b8;
-  --sadu-glass-border: #e9d6bf5c;
-  --sadu-glass-highlight: inset 0 1px #fff2d94d;
+  /* Clear glass for the many small tiles: light on the face and a bright rim, no picture of its own. */
+  --sadu-glass: linear-gradient(150deg, #ffffff45, #ffffff17 38%, #ffffff0d 62%, #ffffff2b), #1a142240;
+  --sadu-glass-plate: #0f0b142e;
+  --sadu-glass-border: #ffffff4d;
+  --sadu-glass-highlight: inset 0 1px 1px #ffffff8c, inset 0 -1px 1px #ffffff38, inset 0 14px 18px -14px #ffffff5c;
   --sadu-glass-shadow: 0 24px 60px #0000008c;
   --sadu-weave-uwairjan: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23170d0a' d='M0 0h8v5H0z'/%3E%3Cpath fill='%23efe5d0' d='M3 2h1v1h-1zM2 3h3v1h-3zM1 4h5v1h-5z'/%3E%3Cpath fill='%23b93a26' d='M0 0h2v1h-2zM5 0h3v1h-3zM0 1h1v1h-1zM6 1h2v1h-2zM7 2h1v1h-1z'/%3E%3C/svg%3E");
   --sadu-weave-dhurus: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cpath fill='%23170d0a' d='M0 0h8v5H0z'/%3E%3Cpath fill='%23efe5d0' d='M0 0h3v1h-3zM0 1h3v1h-3zM0 2h3v1h-3z'/%3E%3Cpath fill='%23b93a26' d='M4 2h3v1h-3zM4 3h3v1h-3zM4 4h3v1h-3z'/%3E%3C/svg%3E");
@@ -39,18 +44,4 @@ body.editing [data-home-header][data-sadu-home="true"] {
 body.editing [data-home-header][data-sadu-home="true"] #samsung-home-shortcut,
 body.editing [data-home-header][data-sadu-home="true"] [data-home-update-label] {
   opacity: 0.48;
-}
-
-/* The Home wallpaper photo is a file next to the page, not inlined into the script bundle (smaller to parse and
-   hold). The body prefix makes these win over the plain backgrounds in the bundle's styles in any load order. */
-body [data-sadu-wallpaper] {
-  background:
-    linear-gradient(180deg, #05081154, #03061012 59%, #100806b8 100%),
-    url("../assets/sadu/turaif.jpg") center / cover;
-}
-
-body [data-sadu-idle] {
-  background:
-    linear-gradient(#000000fa, #000000fa),
-    url("../assets/sadu/turaif.jpg") center / cover;
 }

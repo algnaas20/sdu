@@ -10,16 +10,16 @@
 }
 
 .frame {
-  --settings-sidebar-width: 430px;
+  --settings-sidebar-width: 460px;
 
   position: absolute;
-  top: 104px;
+  top: 128px;
   left: 60px;
   display: flex;
   width: 1520px;
   height: 912px;
   max-width: calc(100% - 120px);
-  max-height: calc(100% - 146px);
+  max-height: calc(100% - 170px);
   overflow: hidden;
 
   &[data-expanded="false"] {
@@ -39,7 +39,7 @@
   flex: 0 0 var(--settings-sidebar-width);
   min-width: 0;
   height: 100%;
-  padding: 34px 18px 24px;
+  padding: 40px 18px 24px 66px;
   line-height: var(--settings-sidebar-line-height, normal);
   background: transparent;
   border-right: 1px solid var(--border-control);
@@ -49,6 +49,8 @@
   }
 
   [dir="rtl"] & {
+    padding-right: 66px;
+    padding-left: 18px;
     border-right: 0;
     border-left: 1px solid var(--border-control);
 
@@ -60,17 +62,6 @@
 
 .head {
   padding: 0 14px 8px;
-
-  /* One woven band under the title: the Sadu signature of the panel. */
-  &::after {
-    content: "";
-    display: block;
-    height: 14px;
-    margin-bottom: 10px;
-    border-radius: 3px;
-    background: var(--sadu-band-thin);
-    opacity: 0.9;
-  }
 }
 
 .kicker {
@@ -115,7 +106,7 @@
   min-width: 0;
   box-sizing: border-box;
   height: 100%;
-  padding: 34px 40px 30px 44px;
+  padding: 40px 40px 30px 44px;
   background: var(--settings-main-surface);
   border-radius: 0 var(--settings-radius) var(--settings-radius) 0;
 
@@ -202,26 +193,26 @@
   }
 }
 
-/* Transparent Sadu glass: Turaif shows through the panel; text sits on a darker plate. No blur (TV cost). */
+/* The panel's glass is GlassSurface, painted once; here are only the colours of what lies on it. */
 .frame[data-settings-drawer="frame"] {
   --font-ui: "Sadu Plex", sans-serif;
-  --settings-surface: var(--sadu-glass);
-  --settings-border: var(--sadu-glass-border);
-  --settings-shadow: var(--sadu-glass-highlight), var(--sadu-glass-shadow);
-  --settings-radius: 36px;
+  --settings-surface: transparent;
+  --settings-border: transparent;
+  --settings-shadow: none;
+  --settings-radius: 44px;
   --settings-main-surface: var(--sadu-glass-plate);
   --settings-text: var(--sadu-cream);
-  --settings-muted: var(--sadu-muted);
-  --settings-subtitle: var(--sadu-muted);
+  --settings-muted: var(--sadu-cream-2);
+  --settings-subtitle: var(--sadu-cream-2);
   --settings-kicker: var(--sadu-gold);
   --settings-category-text: var(--sadu-cream-2);
   --settings-divider: #e9d6bf26;
   --settings-heading-divider: #e9d6bf38;
   --settings-close-surface: #f4ecdc12;
   --settings-focus-border: var(--sadu-focus);
-  --settings-focused-surface: var(--sadu-maroon);
-  --settings-sidebar-focus-surface: #6e403dc4;
-  --settings-sidebar-focus-shadow: inset 0 0 0 1px #e8c3a08c;
+  --settings-focused-surface: #ffffff26;
+  --settings-sidebar-focus-surface: #ffffff29;
+  --settings-sidebar-focus-shadow: inset 0 1px 1px #ffffff80;
   /* The content ring draws above the control: a near-clear fill keeps the gold toggle readable. */
   --settings-content-focus-surface: #fff1dc12;
   --selection-surface: linear-gradient(160deg, #ffe2b0, #d99a5a);
@@ -238,9 +229,9 @@
   --choice-selected-surface: linear-gradient(160deg, #ffe2b0, #d99a5a);
   --choice-selected-border: var(--sadu-focus);
   --choice-selected-text: #2a1510;
-  --choice-focused-surface: var(--sadu-maroon);
-  --surface-control: #f4ecdc0d;
-  --border-control: #e9d6bf33;
+  --choice-focused-surface: #ffffff29;
+  --surface-control: #ffffff17;
+  --border-control: #ffffff38;
   --control-text: var(--sadu-cream);
   --control-focused-text: #fff8ee;
   --control-radius: 18px;

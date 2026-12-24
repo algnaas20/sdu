@@ -23,18 +23,11 @@
   bottom: 0;
   left: 0;
   pointer-events: none;
-  /* The photo layer is added in css/sadu.css ([data-sadu-wallpaper]): a file there is not inlined into the bundle. */
-  background: linear-gradient(180deg, #05081154, #03061012 59%, #100806b8 100%);
+  /* Under the canvas of home/turaif until its first picture is ready. */
+  background: linear-gradient(180deg, #04070f, #0d1833 68%, #120b08 74%, #060404);
   /* Keep the wallpaper in its own layer: otherwise the dim's layer appears and disappears on every Home <->
      All apps switch, and the TV re-rasters the full screen on the CPU twice (measured ~150 ms freeze). */
   will-change: transform;
-}
-
-/* Sadu motifs, also used by the details sheet that lives outside the dashboard. */
-.dashboard,
-.sheetFrame {
-  --sadu-m-uwairjan-a: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cpath d='M3 2h1v1h-1zM2 3h3v1h-3zM1 4h5v1h-5z'/%3E%3C/svg%3E");
-  --sadu-m-uwairjan-b: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cpath d='M0 0h2v1h-2zM5 0h3v1h-3zM0 1h1v1h-1zM6 1h2v1h-2zM7 2h1v1h-1z'/%3E%3C/svg%3E");
 }
 
 .dashboard {
@@ -58,24 +51,21 @@
    card's top, and ends above the palm crowns of the Turaif wallpaper (owner: not too high, not on the trees). */
 .left {
   width: 710px;
-  margin-top: 46px;
+  margin-top: 40px;
 }
 
 .right {
   width: 504px;
 }
 
+/* Home cards: the glass itself is GlassSurface; the card only holds the shape and a soft shadow. */
 .card,
-.scoreboard,
-.sheetSurface,
-.idleCard {
+.scoreboard {
   position: relative;
-  border: 2px solid #e9d6bf75;
-  border-radius: 39px;
-  background: linear-gradient(148deg, #f4ecdc37 2%, #ad9eaa1a 41%, #151e3f38 78%);
-  box-shadow:
-    inset 0 1px #fff2d944,
-    0 14px 38px #06050f42;
+  isolation: isolate;
+  border: 0;
+  border-radius: 40px;
+  box-shadow: 0 16px 38px #06050f4d;
 }
 
 /* Cards hand their place to the details sheet by opacity: a permanent layer keeps that off the main layer. */
@@ -85,23 +75,33 @@
 }
 
 .card {
-  transition: background-color var(--motion-duration-feedback) ease-out;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  padding: 20px 27px 24px;
+  padding: 22px 29px 26px;
   direction: rtl;
   text-align: right;
 }
 
 .prayer {
-  width: 411px;
-  padding-top: 18px;
-  padding-bottom: 48px;
+  width: 440px;
+  padding-top: 26px;
+  padding-bottom: 28px;
 }
 
-.prayer .summary {
-  margin-top: 4px;
+.nextPrayer {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  color: #f6e6d0;
+  font-size: 30px;
+}
+
+.nextPrayer b {
+  color: #fff6e8;
+  font:
+    600 38px "Sadu Kufi",
+    sans-serif;
 }
 
 .prayer .countdown {
@@ -109,8 +109,9 @@
 }
 
 /* Time from the last prayer to the next: one bar scaled on the compositor, never resized. */
-.prayerTrack,
 .prayerProgress {
+  grid-column: 1 / -1;
+  margin-top: 18px;
   position: relative;
   display: block;
   overflow: hidden;
@@ -119,11 +120,6 @@
   background: #f4e4cc24;
 }
 
-.prayerTrack {
-  margin-top: 12px;
-}
-
-.prayerTrack i,
 .prayerProgress i {
   position: absolute;
   top: 0;
@@ -135,16 +131,71 @@
   transform-origin: right center;
 }
 
+/* The way to the next prayer, figure by figure: earrings, comb, diamond, coffee pot. They are all cut into the glass;
+   the ones whose time has passed are lit, from the reading side. */
+.weave,
+.weave i {
+  background: var(--sadu-cut-shajarah) center / auto 37px repeat-x;
+}
+
+.weave {
+  position: relative;
+  display: block;
+  height: 37px;
+  margin-top: 18px;
+  background: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: var(--sadu-cut-shajarah) center / auto 37px repeat-x;
+    opacity: 0.3;
+  }
+}
+
+.weave i {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  clip-path: inset(0 0 0 var(--weave-left));
+}
+
+html[dir="ltr"] .weave i {
+  clip-path: inset(0 var(--weave-left) 0 0);
+}
+
+.selvage {
+  position: absolute;
+  top: 34px;
+  bottom: 34px;
+  left: 20px;
+  width: 38px;
+  background: var(--sadu-cut-selvage) center / 38px auto repeat-y;
+  opacity: 0.6;
+  -webkit-mask-image: linear-gradient(transparent, #000 90px, #000 calc(100% - 90px), transparent);
+
+  [dir="rtl"] & {
+    right: 20px;
+    left: auto;
+  }
+}
+
 .prayerSteps {
   display: flex;
   justify-content: space-between;
-  margin-top: 8px;
-  color: #cdb9a3;
-  font-size: 19px;
+  margin-top: 16px;
+  color: #e6d5bf;
+  font-size: 22px;
 }
 
 .prayerSteps span[data-state="passed"] {
-  color: #8f8273;
+  color: #ab9d8b;
 }
 
 .prayerSteps span[data-state="next"] {
@@ -152,123 +203,13 @@
   font-weight: 600;
 }
 
-/* The woven Sadu band is woven into the card glass itself (Apple-style material, not a sticker): it runs
-   from edge to edge along the card's rounded bottom (prayer) or top (matches board), sinks into a darker
-   seam of the glass, and tilts with the card because it is the card's own pseudo-element. A shine runs along
-   the threads when the card takes focus; it has its own small layer, so it never repaints the card. */
-.prayer::before,
-.prayer::after,
-.scoreboard::before,
-.scoreboard::after {
-  position: absolute;
-  right: 0;
-  left: 0;
-  height: 56px;
-  content: "";
-  pointer-events: none;
-}
-
-.prayer::before {
-  bottom: 0;
-  border-radius: 0 0 37px 37px;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cdefs%3E%3ClinearGradient id='c' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff7e6'/%3E%3Cstop offset='1' stop-color='%23d6b07a'/%3E%3C/linearGradient%3E%3ClinearGradient id='r' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23f2967a'/%3E%3Cstop offset='1' stop-color='%23a63f2c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23c)' d='M3 2h1v1h-1zM2 3h3v1h-3zM1 4h5v1h-5z'/%3E%3Cpath fill='url(%23r)' d='M0 0h2v1h-2zM5 0h3v1h-3zM0 1h1v1h-1zM6 1h2v1h-2zM7 2h1v1h-1z'/%3E%3C/svg%3E")
-      center bottom / 32px 20px repeat-x,
-    linear-gradient(#1a0f0a00, #1a0f0a2e 45%, #1a0f0a52);
-}
-
-.scoreboard::before {
-  top: 0;
-  border-radius: 37px 37px 0 0;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cdefs%3E%3ClinearGradient id='c' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff7e6'/%3E%3Cstop offset='1' stop-color='%23d6b07a'/%3E%3C/linearGradient%3E%3ClinearGradient id='r' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23f2967a'/%3E%3Cstop offset='1' stop-color='%23a63f2c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23c)' d='M3 2h1v1h-1zM2 3h3v1h-3zM1 4h5v1h-5z'/%3E%3Cpath fill='url(%23r)' d='M0 0h2v1h-2zM5 0h3v1h-3zM0 1h1v1h-1zM6 1h2v1h-2zM7 2h1v1h-1z'/%3E%3C/svg%3E")
-      center top / 32px 20px repeat-x,
-    linear-gradient(#1a0f0a52, #1a0f0a2e 55%, #1a0f0a00);
-}
-
-.prayer::after,
-.scoreboard::after {
-  opacity: 0;
-  will-change: transform;
-  background: linear-gradient(100deg, #fff0 38%, #fffaf0e6 50%, #fff0 62%) 130% 0 / 260% 100% no-repeat;
-}
-
-.prayer::after {
-  bottom: 0;
-  border-radius: 0 0 37px 37px;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cpath d='M3 2h1v1h-1zM2 3h3v1h-3zM1 4h5v1h-5zM0 0h2v1h-2zM5 0h3v1h-3zM0 1h1v1h-1zM6 1h2v1h-2zM7 2h1v1h-1z'/%3E%3C/svg%3E")
-    center bottom / 32px 20px repeat-x;
-}
-
-.scoreboard::after {
-  top: 0;
-  border-radius: 37px 37px 0 0;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cpath d='M3 2h1v1h-1zM2 3h3v1h-3zM1 4h5v1h-5zM0 0h2v1h-2zM5 0h3v1h-3zM0 1h1v1h-1zM6 1h2v1h-2zM7 2h1v1h-1z'/%3E%3C/svg%3E")
-    center top / 32px 20px repeat-x;
-}
-
-/* The details sheet keeps its own small glass tube: it sits inside the sheet's scroll box. */
-.sheetStripe::before {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  content: "";
-  pointer-events: none;
-  border-radius: 9px;
-  background:
-    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cdefs%3E%3ClinearGradient id='c' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23fff7e6'/%3E%3Cstop offset='1' stop-color='%23d6b07a'/%3E%3C/linearGradient%3E%3ClinearGradient id='r' x2='0' y2='1'%3E%3Cstop offset='0' stop-color='%23f2967a'/%3E%3Cstop offset='1' stop-color='%23a63f2c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Cpath fill='url(%23c)' d='M3 2h1v1h-1zM2 3h3v1h-3zM1 4h5v1h-5z'/%3E%3Cpath fill='url(%23r)' d='M0 0h2v1h-2zM5 0h3v1h-3zM0 1h1v1h-1zM6 1h2v1h-2zM7 2h1v1h-1z'/%3E%3C/svg%3E")
-      center / 18px 11px repeat-x,
-    linear-gradient(#fff3dc2e, #fff3dc08 55%, #1a0f0a2e);
-  box-shadow:
-    inset 0 1px #fff6e45c,
-    inset 0 -1px #1a0f0a40,
-    0 0 0 1px #f3e2c424;
-}
-
-.sheetStripe::after {
-  position: absolute;
-  top: 3px;
-  right: 0;
-  bottom: 3px;
-  left: 0;
-  content: "";
-  pointer-events: none;
-  opacity: 0;
-  will-change: transform;
-  background: linear-gradient(100deg, #fff0 38%, #fffaf0e6 50%, #fff0 62%) 130% 0 / 260% 100% no-repeat;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5' viewBox='0 0 8 5' shape-rendering='crispEdges'%3E%3Cpath d='M3 2h1v1h-1zM2 3h3v1h-3zM1 4h5v1h-5zM0 0h2v1h-2zM5 0h3v1h-3zM0 1h1v1h-1zM6 1h2v1h-2zM7 2h1v1h-1z'/%3E%3C/svg%3E")
-    center / 18px 11px repeat-x;
-  animation: sadu-shine 1.1s 0.5s cubic-bezier(0.3, 0, 0.2, 1) both;
-}
-
-.prayer[data-focused="true"]::after,
-.scoreboard:focus-within::after {
-  animation: sadu-shine 1.1s 0.08s cubic-bezier(0.3, 0, 0.2, 1) both;
-}
-
-@keyframes sadu-shine {
-  0% {
-    opacity: 0;
-    background-position: 130% 0;
-  }
-  15% {
-    opacity: 1;
-  }
-  85% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 0;
-    background-position: -30% 0;
-  }
-}
-
 .card[data-focused="true"],
 .match[data-focused="true"] {
   outline: none;
-  background-color: #c18d5724;
+}
+
+.match[data-focused="true"] {
+  background-color: #ffffff21;
 }
 
 /* Focus tilts the card a little toward the middle of the screen (the Sadu band and its shine tilt with it).
@@ -317,9 +258,9 @@ html[data-performance-mode="true"] .scoreboard .match {
 }
 
 .label {
-  color: #f4b68d;
+  color: #ffc79c;
   font:
-    600 25px "Sadu Kufi",
+    600 26px "Sadu Kufi",
     sans-serif;
 }
 
@@ -333,17 +274,19 @@ html[data-performance-mode="true"] .scoreboard .match {
 }
 
 .countdown {
+  /* It changes every second: in a layer of its own, only these digits are repainted, never the glass under them. */
+  will-change: transform;
   align-self: flex-start;
   margin-top: 12px;
   color: #f9ead3;
-  font-size: 64px;
+  font-size: 74px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
 }
 
 .scoreboard {
   margin-top: 18px;
-  padding: 40px 19px 13px;
+  padding: 20px 19px 18px;
 }
 
 .match {
@@ -357,12 +300,26 @@ html[data-performance-mode="true"] .scoreboard .match {
   direction: rtl;
   text-align: right;
   box-sizing: border-box;
-  height: 144px;
+  height: 128px;
   justify-content: center;
 }
 
+/* Between the two games: one thread of uwairjan cut into the glass. */
 .match + .match {
-  border-top-color: #f2dfcd22;
+  margin-top: 26px;
+}
+
+.match + .match::before {
+  content: "";
+  position: absolute;
+  top: -24px;
+  right: 40px;
+  left: 40px;
+  height: 23px;
+  background: var(--sadu-cut-uwairjan) center / auto 23px repeat-x;
+  opacity: 0.62;
+  pointer-events: none;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%, #000 70%, transparent);
 }
 
 .kickoff {
@@ -380,14 +337,16 @@ html[data-performance-mode="true"] .scoreboard .match {
 }
 
 .matchLeague {
-  flex: 0 0 auto;
+  flex: 0 1 auto;
+  -webkit-margin-end: 18px;
   display: block;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-size: 18px;
-  line-height: 1.4;
-  color: #f2b28a;
+  font:
+    22px "Sadu Plex",
+    sans-serif;
+  color: #f0dcc6;
   white-space: nowrap;
 }
 
@@ -398,9 +357,9 @@ html[data-performance-mode="true"] .scoreboard .match {
   margin-right: 0;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: #dac2ab;
+  color: #ecdac4;
   font:
-    20px "Sadu Plex",
+    22px "Sadu Plex",
     sans-serif;
 }
 .matchTimer {
@@ -459,8 +418,7 @@ html[data-performance-mode="true"] .scoreboard .match {
   left: 0;
   display: grid;
   place-items: center;
-  /* css/sadu.css adds the faint photo under the black ([data-sadu-idle]) where the launcher loads it. */
-  background: #000000fa;
+  background: #000;
   color: #f3e9d7;
   font:
     31px "Sadu Plex",
@@ -475,7 +433,7 @@ html[data-performance-mode="true"] .scoreboard .match {
   right: 0;
   bottom: 0;
   left: 0;
-  background: #0b0710c4;
+  background: #0b07108f;
   /* Never quite 0: a layer at opacity 0 drops its tiles and repaints the whole screen when it returns. */
   opacity: 0.01;
   pointer-events: none;
@@ -508,26 +466,30 @@ html[data-performance-mode="true"] .scoreboard .match {
 .detail {
   position: relative;
   box-sizing: border-box;
-  width: 820px;
-  padding: 30px 44px 34px;
+  width: 860px;
+  padding: 40px 48px 40px 84px;
   pointer-events: auto;
+}
+
+/* The woven edge runs down the reading side; the text starts after it. */
+.detail[data-kind][dir="rtl"] {
+  padding-right: 84px;
+  padding-left: 48px;
 }
 
 .detail[data-closing="true"] {
   pointer-events: none;
 }
 
-/* The glass grows out of the card: transform only, from the top-left corner. */
+/* The glass grows out of the card: transform only, from the top-left corner. Its picture is one canvas, so scaling it
+   repaints nothing. No outer blur: a soft shadow this large takes ~100 ms per tile to paint on this TV. */
 .sheetSurface {
   position: absolute;
-  /* No outer blur: a soft shadow this large takes ~100 ms per tile to paint on this TV. */
-  box-shadow: inset 0 1px #fff2d944;
   top: 0;
   right: 0;
   bottom: 0;
   left: 0;
-  /* One flat colour: this layer is repainted at each scale while it grows, and flat tiles are almost free. */
-  background: #231d2ef7;
+  border-radius: 44px;
   transform-origin: 0 0;
   will-change: transform;
 }
@@ -557,12 +519,6 @@ html[data-performance-mode="true"] .scoreboard .match {
   margin-top: 6px;
   color: #d8c2a8;
   font-size: 23px;
-}
-
-.sheetStripe {
-  position: relative;
-  height: 17px;
-  margin: 17px 0 3px;
 }
 
 .detail h2 {
@@ -624,6 +580,7 @@ html[data-performance-mode="true"] .scoreboard .match {
 }
 
 .idleCard {
+  position: relative;
   display: grid;
   grid-row-gap: 24px;
   padding: 30px 38px;
@@ -758,12 +715,9 @@ html[data-performance-mode="true"] .scoreboard .match {
   min-height: 146px;
   margin: 118px auto 0;
   padding: 22px 32px;
-  border: 2px solid #f0d1b560;
-  border-radius: 62px;
-  background: linear-gradient(175deg, #e1b6a66b 1%, #5e3d38b0 45%, #392328a0 100%);
-  box-shadow:
-    inset 0 2px #fbd9ca4d,
-    0 20px 60px #0c05089c;
+  border-radius: 56px;
+  isolation: isolate;
+  box-shadow: 0 20px 48px #0c050880;
 }
 
 .dock [data-horizontal-scroller][data-enabled="true"] {
@@ -778,16 +732,6 @@ html[data-performance-mode="true"] .scoreboard .match {
   justify-content: start;
 }
 
-.dock::after {
-  position: absolute;
-  left: 50px;
-  right: 50px;
-  bottom: -20px;
-  height: 1px;
-  content: "";
-  background: linear-gradient(90deg, transparent, #e8b792ae, transparent);
-}
-
 .dockTitle {
   transition: opacity var(--motion-duration-sadu-focus) ease-out;
   position: absolute;
@@ -799,46 +743,14 @@ html[data-performance-mode="true"] .scoreboard .match {
   text-align: left;
   color: #fff0d6;
   font:
-    600 31px "Sadu Kufi",
+    600 32px "Sadu Kufi",
     sans-serif;
+  text-shadow: 0 2px 12px #060a14a6;
   pointer-events: none;
 }
 
-/* A woven Sadu band along the bottom edge of the Turaif photo. Painted inside the wallpaper's permanent layer,
-   so it costs nothing after the first frame. */
-.wallpaper::before {
-  content: "";
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  height: 21px;
-  background: var(--sadu-band);
-  opacity: 0.62;
-}
-.wallpaper::after {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  left: 0;
-  content: "";
-  background: linear-gradient(150deg, #080a14cb, #241e2fc9);
-  opacity: 0;
-  /* Navigation clock, like the rows camera entering All apps (return uses the return token). A permanent
-     layer makes the dim a compositor-only opacity change. */
-  transition: opacity var(--motion-duration-sadu-navigation) var(--motion-easing-sadu-navigation);
-  will-change: opacity;
-}
-.wallpaper[data-library="true"]::after {
-  opacity: 1;
-}
-.wallpaper:not([data-library="true"])::after {
-  transition-duration: var(--motion-duration-sadu-return);
-}
-/* Performance mode releases the permanent layers, like the rows in Home.module.css. */
-html[data-performance-mode="true"] .wallpaper,
-html[data-performance-mode="true"] .wallpaper::after {
+/* Performance mode releases the permanent layer, like the rows in Home.module.css. */
+html[data-performance-mode="true"] .wallpaper {
   will-change: auto;
 }
 .dock[data-library="true"] .dockTitle {
@@ -846,6 +758,8 @@ html[data-performance-mode="true"] .wallpaper::after {
 }
 
 .libraryTitle {
+  display: flex;
+  align-items: center;
   margin: 28px 26px 24px;
   color: #fff1db;
   font:
@@ -857,6 +771,21 @@ html[data-performance-mode="true"] .wallpaper::after {
    when the page moves to all apps. */
 [data-page="home"] > .libraryTitle {
   visibility: hidden;
+}
+
+/* A thread runs on from the title to the far edge of the page. */
+.libraryTitle::after {
+  content: "";
+  flex: 1 1 auto;
+  height: 37px;
+  margin: 0 10px;
+  background: var(--sadu-cut-shajarah) 0 50% / auto 37px repeat-x;
+  opacity: 0.55;
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 60%);
+}
+
+html[dir="ltr"] .libraryTitle::after {
+  -webkit-mask-image: linear-gradient(270deg, transparent, #000 60%);
 }
 
 .libraryTitle small {
@@ -905,8 +834,10 @@ html[data-performance-mode="true"] .wallpaper::after {
   margin-top: 7px;
 }
 
-.teamStrip .summary {
-  margin: 0 9px;
+.matchesNote {
+  grid-column: 1 / -1;
+  color: #ecdac4;
+  font-size: 25px;
 }
 
 .teamSummary {
@@ -944,14 +875,14 @@ html[data-performance-mode="true"] .wallpaper::after {
 .detail[data-kind="sadu-hilal"],
 .detail[data-kind="sadu-nassr"],
 .detail[data-kind="sadu-weather"] {
-  width: 1130px;
-  padding: 31px 43px;
+  width: 1170px;
+  padding: 40px 48px 40px 84px;
 }
 
 .weather .weatherRange {
   margin-top: 6px;
-  color: #d8c2a8;
-  font-size: 20px;
+  color: #ecdac4;
+  font-size: 22px;
 }
 
 /* Prayer details: the next prayer first, then the day's six times. */
@@ -961,9 +892,9 @@ html[data-performance-mode="true"] .wallpaper::after {
   align-items: end;
   margin-top: 18px;
   padding: 22px 26px 20px;
-  border: 1px solid #eaceb84c;
+  border: 1px solid #ffffff3d;
   border-radius: 27px;
-  background: radial-gradient(ellipse at 80% 0%, #f2d6ae24, #16202f90 70%);
+  background: radial-gradient(ellipse at 80% 0%, #f2d6ae24, #ffffff0f 70%);
 }
 
 .prayerHero strong {
@@ -986,11 +917,6 @@ html[data-performance-mode="true"] .wallpaper::after {
   font-size: 68px;
   font-variant-numeric: tabular-nums;
   line-height: 1;
-}
-
-.prayerProgress {
-  grid-column: 1 / -1;
-  margin-top: 18px;
 }
 
 .prayerGrid {
@@ -1047,9 +973,9 @@ html[data-performance-mode="true"] .wallpaper::after {
   align-items: center;
   margin: 24px 0 12px;
   padding: 25px 15px;
-  border: 1px solid #eaceb84c;
+  border: 1px solid #ffffff3d;
   border-radius: 27px;
-  background: radial-gradient(ellipse at center, #f2d6ae1c, #16202f90 70%);
+  background: radial-gradient(ellipse at center, #f2d6ae1c, #ffffff0f 70%);
 }
 
 .teamDetail {
@@ -1153,7 +1079,7 @@ html[data-performance-mode="true"] .wallpaper::after {
 
 .fixturePicker button[aria-pressed="true"] {
   border-color: #f6ddcb;
-  background: linear-gradient(145deg, #804b50, #4a303d);
+  background: #ffffff3d;
 }
 
 .fixturePicker button b {
@@ -1177,9 +1103,9 @@ html[data-performance-mode="true"] .wallpaper::after {
   justify-content: center;
   margin-top: 17px;
   padding: 12px 26px;
-  border: 1px solid #eaceb84c;
+  border: 1px solid #ffffff3d;
   border-radius: 27px;
-  background: radial-gradient(ellipse at 50% 0%, #f2d6ae24, #16202f90 70%);
+  background: radial-gradient(ellipse at 50% 0%, #f2d6ae24, #ffffff0f 70%);
 }
 
 .weatherHero > strong {
@@ -1228,7 +1154,7 @@ html[data-performance-mode="true"] .wallpaper::after {
   padding: 19px 18px 12px;
   border: 1px solid #f3dbbe47;
   border-radius: 24px;
-  background: #1a223180;
+  background: #ffffff12;
 }
 
 .hourSection h3 {
@@ -1293,7 +1219,7 @@ html[data-performance-mode="true"] .wallpaper::after {
 }
 
 .detail[data-kind="sadu-weather"] {
-  width: 1420px;
+  width: 1450px;
 }
 
 .forecastColumns {
@@ -1375,4 +1301,9 @@ html[dir="ltr"] .idleCard {
 /* In English the weather card keeps the city on the reading side and the temperature at the far end. */
 html[dir="ltr"] .weather {
   flex-direction: row;
+}
+
+html[dir="ltr"] .weatherNow svg {
+  margin-right: 0;
+  margin-left: 16px;
 }

@@ -16,12 +16,12 @@ The first commit of this repository is the unmodified upstream tree.
 
 ## Wallpaper
 
-`launcher/src/home/components/SaduDashboard/turaif.jpg` is an original illustration made for SDU,
+The pictures in `launcher/assets/turaif/` are original renders made for SDU,
 released under the same MIT licence.
 
 ## App logos
 
-The images in `launcher/src/home/dock-icons/` are the logos of the apps they stand for (Netflix,
+The images in `launcher/assets/dock/` are the logos of the apps they stand for (Netflix,
 YouTube, Emby, Samsung Gaming Hub, Samsung e-Manual, the Samsung browser, Thmanyah, Vetro,
 0Player and an alternative YouTube client). Each logo belongs to the owner of that app and is not
 covered by this repository's MIT licence. SDU uses a logo only on the Home tile of the same app,

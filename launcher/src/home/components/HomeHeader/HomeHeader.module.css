@@ -221,7 +221,9 @@
 
   border: 1px solid #f3e9d755;
   background: linear-gradient(155deg, #f4ecdc29, #56241991);
-  font-size: 24px;
+  font:
+    500 25px "Sadu Plex",
+    sans-serif;
 
   > span {
     margin: 0 7px;
@@ -249,13 +251,14 @@
 }
 
 .header[data-sadu-home="true"] .shortcut {
-  border: 1px solid #f4e7d230;
-  border-radius: 24px;
-  background: linear-gradient(155deg, #e9d5c22c, #2e192575);
+  border: 0;
+  border-radius: 32px;
+  background: none;
+  /* The glass lies under the icon, inside this box. */
+  isolation: isolate;
 }
 
 .header[data-sadu-home="true"] .shortcut[data-focused="true"] {
-  border-color: #f4e7d230;
   box-shadow: none;
 }
 
@@ -271,9 +274,7 @@
 }
 
 .shortcut[data-settings-open="true"] {
-  border-color: #f3c58f;
   color: #ffe6c2;
-  background: #c18d5740;
   box-shadow:
     0 0 0 4px #f3c58f2e,
     0 0 26px #f3b26a80;
@@ -296,6 +297,8 @@
     28px "Sadu Plex",
     sans-serif;
   pointer-events: none;
+  /* It stands on the bare sky, which is bright at noon. */
+  text-shadow: 0 2px 14px #060a1470;
 }
 
 .saduClock strong {
@@ -311,7 +314,7 @@
   margin-left: 12px;
   font-size: 28px;
   font-weight: 500;
-  color: #f0b387;
+  color: #ffd2a6;
 }
 
 .saduDates {
@@ -331,5 +334,5 @@
 
 .saduDates span + span {
   margin-top: 3px;
-  color: #f0b387;
+  color: #ffd2a6;
 }

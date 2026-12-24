@@ -35,6 +35,19 @@
   padding: var(--app-icon-padding);
 }
 
+.aura {
+  position: absolute;
+  top: -8%;
+  left: -8%;
+  width: 116%;
+  height: 116%;
+  opacity: 0.36;
+}
+
+.content[data-app-artwork-loaded="false"] > .aura {
+  opacity: 0;
+}
+
 .image {
   position: absolute;
   top: 0;

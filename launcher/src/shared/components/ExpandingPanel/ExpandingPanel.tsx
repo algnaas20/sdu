@@ -1,4 +1,4 @@
-import type { JSX } from "preact";
+import type { ComponentChildren, JSX } from "preact";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
 import styles from "./ExpandingPanel.module.css";
@@ -12,6 +12,8 @@ export interface ExpansionBox {
 interface Props extends Omit<JSX.HTMLAttributes<HTMLDivElement>, "ref"> {
   animateExit?: boolean;
   contentDuringExpansion?: boolean;
+  /** Drawn inside the moving surface, under the content. */
+  material?: ComponentChildren;
   motion?: "expand" | "panel";
   origin?: HTMLElement | null;
   progress?(amount: number, from: ExpansionBox, to: ExpansionBox): void;
@@ -26,6 +28,7 @@ const interpolate = (from: number, to: number, amount: number) => from + (to - f
 export const ExpandingPanel = ({
   animateExit = true,
   contentDuringExpansion = false,
+  material,
   motion = "expand",
   origin,
   progress,
@@ -261,7 +264,9 @@ export const ExpandingPanel = ({
   );
   return (
     <div {...props} ref={panel} data-expanding-panel data-motion-kind={motion}>
-      <div class={styles.surface} ref={surface} aria-hidden="true" data-expansion-surface />
+      <div class={styles.surface} ref={surface} aria-hidden="true" data-expansion-surface>
+        {material}
+      </div>
       <div class={styles.contentClip} ref={contentClip} data-expansion-clip>
         <div class={styles.content} ref={content} data-expansion-content>
           {children}

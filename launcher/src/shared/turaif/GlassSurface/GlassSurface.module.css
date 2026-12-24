@@ -1,0 +1,70 @@
+/* The glass lies under the card's content and tilts with the card. */
+.surface {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.surface > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* Focus lights the glass from inside; the ring around it is HomeFocusIndicator. */
+.surface::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  background: linear-gradient(150deg, #ffffff38, #ffffff0d 60%, #ffffff29);
+  opacity: 0;
+  transition: opacity var(--motion-duration-feedback) ease-out;
+}
+
+[data-focused="true"] > .surface::after {
+  opacity: 1;
+}
+
+/* One streak of light runs over the glass and its weave when the card takes focus. Transform only, once. */
+.glint {
+  position: absolute;
+  top: -20%;
+  bottom: -20%;
+  left: 0;
+  width: 34%;
+  background: linear-gradient(90deg, #fff0, #ffffff42 45%, #ffffff5c 52%, #fff0);
+  transform: translate3d(-140%, 0, 0) skewX(-18deg);
+}
+
+[data-focused="true"] > .surface > .glint {
+  animation: glassGlint 0.9s 0.06s cubic-bezier(0.3, 0, 0.2, 1) both;
+}
+
+html[data-performance-mode="true"] .glint {
+  display: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .glint {
+    display: none;
+  }
+}
+
+@keyframes glassGlint {
+  from {
+    transform: translate3d(-140%, 0, 0) skewX(-18deg);
+  }
+  to {
+    transform: translate3d(420%, 0, 0) skewX(-18deg);
+  }
+}

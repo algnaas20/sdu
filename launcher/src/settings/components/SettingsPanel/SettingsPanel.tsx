@@ -1,6 +1,7 @@
 import type { JSX } from "preact";
 
 import { ExpandingPanel } from "../../../shared/components/ExpandingPanel/ExpandingPanel";
+import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 
 import styles from "./SettingsPanel.module.css";
 
@@ -21,6 +22,12 @@ export const SettingsPanel = ({
   expandFrom ? (
     <ExpandingPanel
       motion="panel"
+      material={
+        <>
+          <GlassSurface depth={0.16} />
+          <i class={styles.selvage} />
+        </>
+      }
       {...props}
       class={styles.panel + " " + className}
       origin={expandFrom}

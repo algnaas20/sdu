@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { useStoreSelector } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { Icon } from "../../../shared/icons/Icon/Icon";
+import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 import type { HomeEnvironment } from "../../types";
 
 import styles from "./AppActionsMenu.module.css";
@@ -48,6 +49,7 @@ export const AppActionsMenu = ({ env }: { env: HomeEnvironment }) => {
         tabIndex={-1}
         aria-activedescendant={choices[selected] ? MENU_ITEM_ID_PREFIX + choices[selected].action : undefined}
       >
+        <GlassSurface depth={0.16} place={position.left + position.top} />
         <div
           class={styles.focus}
           data-app-actions-focus

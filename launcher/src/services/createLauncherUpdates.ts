@@ -27,6 +27,8 @@ const HTTP_NOT_FOUND = 404;
 // The download waits a little after Home starts, so it never competes with the first frames.
 const FETCH_DELAY_MS = 20000;
 const POLL_MS = 3000;
+/** The TV's shell is away for up to a minute after its helper restarts: keep asking this many times. */
+const STATUS_TRIES = 25;
 // After this many failed downloads of one version only a press in Home or Settings tries again.
 const MAX_AUTO_FETCHES = 3;
 // Automatic mode installs only after Home has been left alone this long with nothing playing.
@@ -209,6 +211,7 @@ export const createLauncherUpdates = (
   let autoArmed = false;
   let confirmTimer = 0;
   let syncing = false;
+  let statusMisses = 0;
 
   const latestVersion = () =>
     latest && isVersion(installedVersion) && isNewer(latest.version, installedVersion) ? latest.version : null;
@@ -354,8 +357,13 @@ export const createLauncherUpdates = (
     }
     if (status === undefined) {
       setInstall("unavailable");
+      statusMisses += 1;
+      if (statusMisses < STATUS_TRIES) {
+        poll();
+      }
       return;
     }
+    statusMisses = 0;
     const own = status && status.version === release.version ? status : null;
     if (!own && (status?.state === "downloading" || status?.state === "installing")) {
       // A job for another version still runs and holds the lock: wait for it instead of starting one that

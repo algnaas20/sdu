@@ -202,7 +202,8 @@
   --home-card-focus-shadow: 0 0 0 3px #f3e9d7, 0 18px 38px #10080580;
 }
 
-.home[data-sadu="true"] .page[data-page="home"] > [id="continue-section"] {
+.home[data-sadu="true"] .page[data-page="home"] > section[id="continue-section"] {
+  /* Low enough that its heading does not peek over the bottom edge of Home. */
   margin-top: 108px;
 }
 
@@ -255,6 +256,21 @@
   pointer-events: none;
   background: linear-gradient(transparent, #030610d9);
 }
+/* Nothing shows before the rest: header and cards wait for the first picture (turaifScene.ts), at most a second. */
+.home[data-sadu="true"]:not([data-dressed]) > header,
+.home[data-sadu="true"]:not([data-dressed]) > .viewport {
+  animation: homeAppear 1ms 1.2s both;
+}
+
+@keyframes homeAppear {
+  from {
+    visibility: hidden;
+  }
+  to {
+    visibility: visible;
+  }
+}
+
 .home[data-sadu="true"] .page {
   animation: none;
   height: auto;
@@ -266,7 +282,8 @@
   transition: opacity var(--motion-duration-sadu-panel) var(--motion-easing-sadu);
 }
 .home[data-sadu="true"] .viewport[data-dimmed="true"] .rows {
-  opacity: 0.04;
+  /* Not 0, which would drop the layer; low enough that no ghost of the cards shows on a day sky. */
+  opacity: 0.004;
 }
 .home[data-sadu="true"] .backToTop {
   position: relative;

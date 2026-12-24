@@ -1,0 +1,20 @@
+.picture,
+.calm {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 1920px;
+  height: 1080px;
+}
+
+/* Behind the list of all apps. It keeps its layer, so the switch only changes its opacity (docs/notes/tv-motion.md). */
+.calm {
+  opacity: 0.001;
+  will-change: opacity;
+  transition: opacity var(--motion-duration-sadu-return) var(--motion-easing-sadu-navigation);
+
+  [data-library="true"] > & {
+    opacity: 1;
+    transition-duration: var(--motion-duration-sadu-navigation);
+  }
+}

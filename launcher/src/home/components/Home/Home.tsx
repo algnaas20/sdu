@@ -5,6 +5,7 @@ import { getHomeLayout } from "../../../shared/homeLayout";
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { Icon } from "../../../shared/icons/Icon/Icon";
+import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 import { getHomeLayoutView } from "../../layouts/homeLayoutViews";
 import { dockInputs as getDockInputs, inputKey, libraryApps, pinnedApps, SADU_HOME_LIMIT } from "../../saduApps";
 import type { HomeEnvironment } from "../../types";
@@ -18,6 +19,7 @@ import { HomeHeader } from "../HomeHeader/HomeHeader";
 import { InputDock } from "../InputDock/InputDock";
 import { dashboardKeys, SaduDashboard } from "../SaduDashboard/SaduDashboard";
 import sadu from "../SaduDashboard/SaduDashboard.module.css";
+import { TuraifBackdrop } from "../TuraifBackdrop/TuraifBackdrop";
 
 import {
   type Bezier,
@@ -170,6 +172,7 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
           data-library={!onHome ? "true" : undefined}
           style={{ "--sadu-dock-count": String(visibleHome.length + pinnedSources.length) }}
         >
+          <GlassSurface />
           <HomeDockTitle env={env} apps={apps} sources={pinnedSources} />
           <AppGrid
             env={env}
@@ -229,7 +232,9 @@ export const Home = ({ env, onBackdropVisibilityChange }: Props) => {
       {ProgrammeFeature && showContinueWatching && (
         <ProgrammeFeature env={env} items={items} onBackdropVisibilityChange={onBackdropVisibilityChange} />
       )}
-      <div class={sadu.wallpaper} data-sadu-wallpaper data-library={!onHome ? "true" : undefined} aria-hidden="true" />
+      <div class={sadu.wallpaper} data-library={!onHome ? "true" : undefined} aria-hidden="true">
+        <TuraifBackdrop env={env} />
+      </div>
       <HomeHeader env={env} />
       <HomeFocusIndicator env={env} container={root} header blocked={Boolean(card)} layout={visibleHome} />
       <div

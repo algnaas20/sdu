@@ -2,6 +2,8 @@ import type { ComponentChildren } from "preact";
 import { createPortal } from "preact/compat";
 import { useLayoutEffect, useRef } from "preact/hooks";
 
+import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
+
 import styles from "./SaduDashboard.module.css";
 import { saduLanguage } from "./saduLanguage";
 
@@ -154,7 +156,10 @@ export const DetailSheet = ({
             aria-label={label}
             dir={saduLanguage() === "ar" ? "rtl" : "ltr"}
           >
-            <div ref={surface} class={styles.sheetSurface} aria-hidden="true" />
+            <div ref={surface} class={styles.sheetSurface} aria-hidden="true">
+              <GlassSurface depth={0.16} />
+              <i class={styles.selvage} />
+            </div>
             <div ref={body} class={styles.sheetBody}>
               {children}
             </div>

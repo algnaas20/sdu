@@ -451,5 +451,10 @@
   "sadu.remoteRemapHint": "The Prime Video key opens Emby and the Disney+ key opens YouTube.",
   "sadu.healthCpu": "Processor {{cpu}}%",
   "sadu.healthMemory": "{{available}} of {{total}} MB memory free",
-  "sadu.healthApps": "Apps in the background: {{apps}}"
+  "sadu.healthApps": "Apps in the background: {{apps}}",
+  "sadu.noFixture": "No match soon",
+  "sadu.matchesOffline": "Matches did not load, trying again",
+  "sadu.matchesLoading": "Loading matches…",
+  "sadu.halfTime": "Half time",
+  "sadu.lastUpdate": "Last update {{time}}"
 }

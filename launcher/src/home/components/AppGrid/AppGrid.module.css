@@ -124,12 +124,23 @@
   margin-top: 5px;
 }
 
-.libraryTile [data-app-artwork] {
+/* The icon at its own sharp size on glass that has taken its colour; it is never stretched past its pixels. */
+.libraryTile [data-app-artwork],
+.dockTile [data-app-artwork] {
+  position: relative;
+  top: auto;
+  left: auto;
+  width: auto;
+  height: auto;
   max-width: 72%;
-  max-height: 90px;
-  top: 13px;
-  left: 14%;
-  border-radius: 13px;
+  max-height: 100px;
+  margin: 0;
+  border-radius: 22px;
+}
+
+.dockTile [data-app-artwork] {
+  max-height: 74px;
+  border-radius: 17px;
 }
 
 .libraryName {
@@ -144,7 +155,8 @@
   text-overflow: ellipsis;
 }
 
-.libraryTile [data-app-fallback] {
+.libraryTile [data-app-fallback],
+.dockTile [data-app-fallback] {
   display: none;
 }
 
@@ -155,17 +167,14 @@
   width: 62px;
   height: 62px;
   box-sizing: border-box;
-  padding-bottom: 8px;
-  border: 1px solid #ffe4b866;
-  border-radius: 15px;
-  /* No logo: the first letter on dark wool with a woven selvedge, instead of a bare initial. */
-  background:
-    var(--sadu-weave-dhurus) 0 100% / 16px 10px repeat-x,
-    linear-gradient(160deg, #5a2f26, #1d110e);
+  border: 1px solid var(--sadu-glass-border);
+  border-radius: 18px;
+  /* No logo: the first letter on a small drop of glass. */
+  background: linear-gradient(150deg, #ffffff4d, #ffffff1a);
   color: var(--sadu-gold);
   text-align: center;
   font:
-    600 32px/52px "Sadu Kufi",
+    600 32px/60px "Sadu Kufi",
     sans-serif;
 }
 
@@ -205,6 +214,45 @@
 .dockTile > [data-app-artwork-kind],
 .dockTile .localLogo {
   height: 98px;
+}
+
+/* A TV banner (Android) is already drawn for a wide tile. */
+.libraryTile [data-app-artwork-shape="banner"] [data-app-artwork],
+.dockTile [data-app-artwork-shape="banner"] [data-app-artwork] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  border-radius: 0;
+  object-fit: cover;
+}
+
+/* The face of the glass over every tile, whatever is inside: light from above, a bright upper edge, a thin rim. */
+.localLogo::after,
+.libraryTile > [data-app-artwork-kind]::after,
+.dockTile > [data-app-artwork-kind]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: inherit;
+  background: linear-gradient(168deg, #ffffff47, #ffffff17 28%, #fff0 50%, #fff0 82%, #ffffff17);
+  box-shadow:
+    inset 0 2px 1px #ffffff9e,
+    inset 0 -1px 1px #ffffff52,
+    inset 0 0 0 1px #ffffff3d;
+}
+
+/* A mark in dark clear glass; its app's colour only glows up from below. */
+.localLogo[data-mark="true"] {
+  background:
+    linear-gradient(#17122200, #17122259), radial-gradient(ellipse 76% 92% at 50% 118%, var(--app-tint), transparent),
+    #1a152680;
 }
 
 /* Dock logos are wide artwork drawn edge to edge, so the whole card is the app's icon. */

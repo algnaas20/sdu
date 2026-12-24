@@ -105,11 +105,20 @@
   font-weight: 400;
 }
 
-/* Sadu home: the "add apps" tile is warm glass with a stitched edge, like a loom waiting for a new thread. */
+/* Sadu home: the "add apps" tile is glass with a clear face like its neighbours. */
 [data-sadu="true"] .large {
-  border: 2px dashed #ffe4b873;
+  border: 1px solid var(--sadu-glass-border);
   border-radius: 24px;
   background: var(--sadu-glass);
   box-shadow: var(--sadu-glass-highlight);
   color: var(--sadu-cream);
+
+  --font-ui: "Sadu Plex", sans-serif;
+  --store-label-size: 25px;
+  --store-subtitle-size: 20px;
+
+  /* The home's own focus ring is enough. */
+  &::after {
+    display: none;
+  }
 }

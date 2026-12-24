@@ -1,6 +1,7 @@
 import { useRef } from "preact/hooks";
 
 import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 
 import { formatTime, getPrayers, nextPrayer, previousPrayer } from "./dashboardData";
 import { stateOf } from "./PrayerDetails";
@@ -8,7 +9,7 @@ import styles from "./SaduDashboard.module.css";
 import { remainingText, useSecondTime } from "./useSecondTime";
 
 export const PrayerSummary = ({ active }: { active: boolean }) => {
-  const { t, language } = useTranslation();
+  const { language } = useTranslation();
   const now = useSecondTime(active);
   const cached = useRef<{
     day: ReturnType<typeof getPrayers>;
@@ -39,17 +40,22 @@ export const PrayerSummary = ({ active }: { active: boolean }) => {
   const { next, previous, day } = cached.current;
   const span = next && previous ? next.at - previous.at : 0;
   const progress = span > 0 && previous ? Math.min(1, Math.max(0, (now - previous.at) / span)) : 0;
+  // Half-percent steps: the figures light up a few times an hour, not with every second of the countdown.
+  const woven = Math.round(progress * 200) / 2;
   return (
     <>
-      <span class={styles.label}>{t("sadu.nextPrayer")}</span>
-      <span class={styles.summary}>{next ? next.name + " · " + formatTime(next.at) : "—"}</span>
+      <GlassSurface />
+      <span class={styles.nextPrayer}>
+        <b>{next ? next.name : "—"}</b>
+        <span>{next ? formatTime(next.at) : ""}</span>
+      </span>
       {next && (
         <strong class={styles.countdown} data-prayer-countdown dir="ltr">
           {remainingText(next.at, now)}
         </strong>
       )}
-      <span class={styles.prayerTrack} aria-hidden="true">
-        <i style={{ transform: "scaleX(" + progress + ")" }} />
+      <span class={styles.weave} data-prayer-weave aria-hidden="true">
+        <i style={{ "--weave-left": 100 - woven + "%" }} />
       </span>
       <span class={styles.prayerSteps} aria-hidden="true">
         {day.map((entry) => (

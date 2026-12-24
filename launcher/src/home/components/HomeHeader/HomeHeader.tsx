@@ -3,6 +3,7 @@ import { House, Settings } from "lucide-preact";
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { Icon } from "../../../shared/icons/Icon/Icon";
+import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 import type { HomeEnvironment } from "../../types";
 import { HomeControl } from "../HomeControl/HomeControl";
 
@@ -35,6 +36,7 @@ export const HomeHeader = ({ env }: { env: HomeEnvironment }) => {
           preserveSelection
           title={settingsTitle}
         >
+          <GlassSurface />
           <Icon icon={Settings} />
           {unread && <span class={styles.notice} data-home-update-notice aria-hidden="true" />}
         </HomeControl>
@@ -46,6 +48,7 @@ export const HomeHeader = ({ env }: { env: HomeEnvironment }) => {
           className={styles.shortcut + " " + styles.nativeShortcut}
           title={t("common.samsungHome")}
         >
+          <GlassSurface />
           <Icon icon={House} />
           <span>{t("sadu.samsung")}</span>
         </HomeControl>

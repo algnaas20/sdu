@@ -48,9 +48,6 @@ export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, Compo
     >
       <aside class={styles.sidebar} data-settings-drawer="sidebar" data-expanded={expanded}>
         <div class={styles.head}>
-          <div class={styles.kicker} data-product-name>
-            {t("sadu.brand")}
-          </div>
           <h2 class={styles.sidebarTitle}>{t("common.settings")}</h2>
         </div>
         <div class={styles.menu} data-settings-drawer="menu" ref={categoryMenu}>

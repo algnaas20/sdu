@@ -13,6 +13,7 @@ import { setNativeScreensaver } from "../../../platform/tizen/setNativeScreensav
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { isMediaPlaying } from "../../../shared/mediaPlaying";
+import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 import type { HomeEnvironment } from "../../types";
 import { HomeControl } from "../HomeControl/HomeControl";
 
@@ -20,8 +21,8 @@ import {
   displayScore,
   formatFullDate,
   formatHijri,
+  formatTime,
   matchLeague,
-  matchName,
   matchState,
   matchTeams,
   saduCityName,
@@ -43,6 +44,7 @@ import { WeatherDetails } from "./WeatherDetails";
 import { describeWeather, WeatherIcon } from "./WeatherIcon";
 
 const MINUTE_MS = 60 * 1000;
+const STALE_WEATHER_MS = 90 * MINUTE_MS;
 
 export const dashboardKeys = ["sadu-prayer", "sadu-weather", "sadu-hilal", "sadu-nassr"] as const;
 type Card = (typeof dashboardKeys)[number];
@@ -69,14 +71,12 @@ export const SaduDashboard = memo(
     const [matchIndex, setMatchIndex] = useState(0);
     // The card whose details are on screen; it outlives `card` while the sheet shrinks back.
     const [shown, setShown] = useState<Card>();
-    if (card && card !== shown) {
-      setShown(card);
-    }
     const [pageVisible, setPageVisible] = useState(!document.hidden);
     // Scrolling to the library does not leave Home: retain its data refresh lifecycle.
     const data = useDashboardData(pageVisible, preferences.showWeather || idle, {
       teams: preferences.saduTeams,
       city: preferences.saduCity,
+      matchesEnabled: preferences.saduShowMatches || idle,
     });
     // Internal keys stay "sadu-hilal" / "sadu-nassr"; they are the owner's two team slots.
     const title: Record<Card, string> = {
@@ -93,6 +93,16 @@ export const SaduDashboard = memo(
     const close = useRef<HTMLButtonElement>(null);
     const hilal = upcomingMatches(data.hilal, now);
     const nassr = upcomingMatches(data.nassr, now);
+    // When the two teams play each other, the second row shows its team's following game instead of a copy.
+    const secondRow = Math.max(
+      0,
+      nassr.findIndex((match) => match.id !== hilal[0]?.id),
+    );
+    if (card && card !== shown) {
+      setShown(card);
+      setMatchIndex(card === "sadu-nassr" ? secondRow : 0);
+    }
+    const rows = { "sadu-hilal": hilal[0], "sadu-nassr": nassr[secondRow] };
     const currentWeather = data.weather?.current;
     const weatherCode = currentWeather?.weather_code;
     const weatherState = describeWeather(weatherCode);
@@ -104,11 +114,13 @@ export const SaduDashboard = memo(
       "sadu-hilal": t("sadu.matchesOf", { team: title["sadu-hilal"] }),
       "sadu-nassr": t("sadu.matchesOf", { team: title["sadu-nassr"] }),
     };
-    const summary = {
-      "sadu-weather": weatherState,
-      "sadu-hilal": hilal[0] ? matchName(hilal[0]) : t("sadu.upcomingMatches"),
-      "sadu-nassr": nassr[0] ? matchName(nassr[0]) : t("sadu.upcomingMatches"),
+    const matchesNote = () => {
+      if (data.hilal) {
+        return t("sadu.noFixture");
+      }
+      return t(data.matchesFailed ? "sadu.matchesOffline" : "sadu.matchesLoading");
     };
+    const weatherStale = Boolean(data.weatherAt && now - data.weatherAt > STALE_WEATHER_MS);
 
     useEffect(() => startSamsungHomeCleanup(), []);
     useEffect(() => {
@@ -149,7 +161,6 @@ export const SaduDashboard = memo(
 
     useLayoutEffect(() => {
       if (card) {
-        setMatchIndex(0);
         close.current?.focus();
       }
     }, [card]);
@@ -275,10 +286,16 @@ export const SaduDashboard = memo(
                 className={styles.card + " " + styles.weather}
                 title={title["sadu-weather"]}
               >
+                <GlassSurface />
                 <div>
                   <span class={styles.label}>{saduCityName()}</span>
                   <span class={styles.summary}>{weatherState}</span>
-                  {data.weather?.daily && (
+                  {weatherStale && data.weatherAt && (
+                    <small class={styles.weatherRange}>
+                      {t("sadu.lastUpdate", { time: formatTime(data.weatherAt) })}
+                    </small>
+                  )}
+                  {!weatherStale && data.weather?.daily && (
                     <small class={styles.weatherRange} dir={language === "ar" ? "rtl" : "ltr"}>
                       {t("sadu.highs")} <bdi>{Math.round(data.weather.daily.temperature_2m_max[0])}°</bdi> ·{" "}
                       {t("sadu.lows")} <bdi>{Math.round(data.weather.daily.temperature_2m_min[0])}°</bdi>
@@ -292,11 +309,13 @@ export const SaduDashboard = memo(
               </HomeControl>
             )}
             <div class={styles.scoreboard} hidden={!preferences.saduShowMatches}>
+              <GlassSurface />
               {(["sadu-hilal", "sadu-nassr"] as const).map((key) => {
-                const match = (key === "sadu-hilal" ? hilal : nassr)[0];
+                const match = rows[key];
                 const teams = match ? matchTeams(match) : [];
                 const status = match ? matchState(match) : undefined;
                 const live = status?.type?.state === "in";
+                const ended = status?.type?.state === "post";
                 const league = match ? matchLeague(match) : "";
                 return (
                   <HomeControl
@@ -307,15 +326,12 @@ export const SaduDashboard = memo(
                     className={styles.match}
                     title={title[key]}
                   >
-                    <span class={styles.matchLeague} data-match-league>
-                      {league || title[key]}
-                    </span>
                     <span class={styles.teamStrip}>
                       {teams.map((team, index) => (
                         <>
                           {index === 1 && (
                             <b class={styles.matchScore} data-match-live-score={live ? "" : undefined}>
-                              {live ? (
+                              {live || ended ? (
                                 <>
                                   <bdi>{displayScore(teams[0])}</bdi>
                                   {" – "}
@@ -332,10 +348,14 @@ export const SaduDashboard = memo(
                           </span>
                         </>
                       ))}
-                      {!teams.length && <strong class={styles.summary}>{summary[key]}</strong>}
+                      {!teams.length && <span class={styles.matchesNote}>{matchesNote()}</span>}
                     </span>
                     <span class={styles.kickoff}>
-                      {match && !live && (
+                      <span class={styles.matchLeague} data-match-league>
+                        {league || title[key]}
+                      </span>
+                      {ended && <span>{t("sadu.elapsed")}</span>}
+                      {match && !live && !ended && (
                         <MatchKickoff date={match.date} now={now} active={visible && pageVisible && !idle && !card} />
                       )}
                       {live && (
@@ -346,9 +366,9 @@ export const SaduDashboard = memo(
                             data-pulse={visible && pageVisible && !idle && !card ? "true" : undefined}
                             aria-hidden="true"
                           />
-                          {status?.displayClock
+                          {status?.displayClock && status.type?.name !== "STATUS_HALFTIME"
                             ? t("sadu.matchMinute", { minute: status.displayClock })
-                            : t("sadu.live")}
+                            : t(status?.type?.name === "STATUS_HALFTIME" ? "sadu.halfTime" : "sadu.live")}
                         </b>
                       )}
                     </span>
@@ -376,7 +396,6 @@ export const SaduDashboard = memo(
               </button>
             </div>
           )}
-          {shown && <div class={styles.sheetStripe} aria-hidden="true" />}
           {shown === "sadu-prayer" && <PrayerDetails now={now} active={Boolean(card) && pageVisible} />}
           {shown === "sadu-weather" &&
             (data.weather ? <WeatherDetails weather={data.weather} now={now} /> : <p>{t("sadu.weatherPending")}</p>)}

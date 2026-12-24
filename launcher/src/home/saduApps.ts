@@ -4,15 +4,15 @@ import { hasRecognizedDevice } from "../shared/inputs/inputSources";
 
 // Dock logos are files next to index.html, not inlined into the bundle.
 const dockIcon = (file: string) => "assets/dock/" + file;
-const playerIcon = dockIcon("0player.png");
-const thmanyahIcon = dockIcon("app.png");
+const playerIcon = dockIcon("0player-mark.webp");
+const thmanyahIcon = dockIcon("app-mark.webp");
 const browserIcon = dockIcon("browser.png");
 const embyIcon = dockIcon("emby.png");
-const gamingIcon = dockIcon("gaminghub.png");
-const manualIcon = dockIcon("manual.png");
-const netflixIcon = dockIcon("netflix.png");
+const gamingIcon = dockIcon("gaminghub-mark.webp");
+const manualIcon = dockIcon("manual-mark.webp");
+const netflixIcon = dockIcon("netflix-mark.webp");
 const vetroIcon = dockIcon("vetro.png");
-const youtubeIcon = dockIcon("youtube.png");
+const youtubeIcon = dockIcon("youtube-mark.webp");
 // TizenTube (YouTube without ads) on both TVs: the red logo, so it is not confused with the official YouTube.
 const tizenTubeIcon = dockIcon("tizentube.png");
 
@@ -34,6 +34,17 @@ const homeLogos: Record<string, string> = {
 };
 
 export const knownAppLogo = (id: string) => homeLogos[id];
+
+/** Marks without a ground of their own sit in glass of their app's colour; the others are pictures that fill the tile. */
+const markTints: Readonly<Record<string, string>> = {
+  [playerIcon]: "#d9a43a",
+  [thmanyahIcon]: "#9aa3b8",
+  [gamingIcon]: "#b0148a",
+  [manualIcon]: "#ff8233",
+  [netflixIcon]: "#c40812",
+  [youtubeIcon]: "#ff3b3b",
+};
+export const knownAppTint = (logo: string) => markTints[logo];
 const samsungHome = [
   "9Ur5IzDKqV.TizenYouTube",
   "vYmY3ACVaa.emby",

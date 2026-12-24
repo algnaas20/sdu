@@ -2,6 +2,19 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import type { SaduTeam, WeatherLocation } from "../../../contracts/preferences";
 
+import {
+  keepStarted,
+  nextLook,
+  readMatches,
+  readWeather,
+  RESULT_MS,
+  type SavedMatches,
+  saveMatches,
+  saveWeather,
+  SCHEDULE_AGE_MS,
+  scoreboards,
+  withScores,
+} from "./matchFeed";
 import { teamName } from "./names";
 import { createPrayer, type PrayerPlace, RIYADH } from "./prayer";
 import { byLanguage, PRAYER_NAMES, saduLanguage, type SaduTextLanguage, setSaduTextLanguage } from "./saduLanguage";
@@ -46,6 +59,7 @@ const build = () => ({
     timeZone: place.timezone,
   }),
   weekday: new Intl.DateTimeFormat(byLanguage("ar-SA", "en-GB"), { weekday: "long", timeZone: place.timezone }),
+  hijriDay: new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "numeric", timeZone: place.timezone }),
   prayer: createPrayer(place, PRAYER_NAMES[saduLanguage()]),
 });
 let formats = build();
@@ -101,6 +115,8 @@ export const formatTimeParts = (time: number | string) =>
   typeof formats.time.formatToParts === "function" ? formats.time.formatToParts(new Date(time)) : [];
 export const formatDate = (time: number | string) => formats.date.format(new Date(time));
 export const formatHijri = (time: number | string) => formats.hijri.format(new Date(time));
+/** The day of the Hijri month as a number, for the shape of the moon. */
+export const hijriDay = (time: number) => parseInt(formats.hijriDay.format(new Date(time)), 10) || 15;
 export const formatFullDate = (time: number | string) => formats.fullDate.format(new Date(time));
 export const formatShortDate = (time: number | string) => formats.shortDate.format(new Date(time));
 export const formatWeekday = (time: number | string) => formats.weekday.format(new Date(time));
@@ -164,8 +180,11 @@ interface MatchReport {
 
 interface DashboardData {
   hilal?: Match[];
+  /** The first load failed and nothing is saved: the card says so instead of "no matches". */
+  matchesFailed?: boolean;
   nassr?: Match[];
   weather?: Weather;
+  weatherAt?: number;
 }
 
 const weatherUrl = () =>
@@ -180,121 +199,169 @@ const weatherUrl = () =>
   "&forecast_days=7";
 const espn = "https://site.api.espn.com/apis/site/v2/sports/soccer/";
 const schedule = (id: number) => espn + "all/teams/" + id + "/schedule?fixture=true";
+const REQUEST_TIMEOUT_MS = 10 * 1000;
+const RETRY_MS = 60 * 1000;
+const WEATHER_MS = 20 * 60 * 1000;
 const request = async <T>(url: string, fresh = false): Promise<T> => {
-  const response = await fetch(url, fresh ? { cache: "no-store" } : undefined);
-  if (!response.ok) {
-    throw new Error(String(response.status));
+  // A connection that hangs must not keep the cards waiting for good.
+  // eslint-disable-next-line compat/compat -- older engines go without the timeout
+  const abort = typeof AbortController === "function" ? new AbortController() : undefined;
+  const timer = window.setTimeout(() => abort?.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { cache: fresh ? "no-store" : "default", signal: abort?.signal });
+    if (!response.ok) {
+      throw new Error(String(response.status));
+    }
+    return (await response.json()) as T;
+  } finally {
+    window.clearTimeout(timer);
   }
-  return response.json() as Promise<T>;
 };
 
-const loadMatches = async (id: number) => (await request<{ events?: Match[] }>(schedule(id), true)).events ?? [];
+const loadEvents = async (url: string) => (await request<{ events?: Match[] }>(url, true)).events ?? [];
 
 export const useDashboardData = (
   visible: boolean,
   weatherEnabled: boolean,
-  options: { includeNassr?: boolean; teams?: readonly SaduTeam[]; city?: Readonly<WeatherLocation> | null } = {},
+  options: {
+    city?: Readonly<WeatherLocation> | null;
+    includeNassr?: boolean;
+    matchesEnabled?: boolean;
+    teams?: readonly SaduTeam[];
+  } = {},
 ) => {
   const includeNassr = options.includeNassr !== false;
+  const matchesEnabled = options.matchesEnabled !== false;
   const first = options.teams?.[0]?.id ?? 929;
   const second = options.teams?.[1]?.id ?? 817;
   setSaduCity(options.city ?? null);
   const placeKey = place.latitude + "," + place.longitude;
-  const [data, setData] = useState<DashboardData>({});
-  const savedMatches = useRef<{ key: string; hilal: Match[]; nassr: Match[] }>({ key: "", hilal: [], nassr: [] });
+  const teamsKey = first + "," + (includeNassr ? second : "");
+  // The last good answers survive a restart, so Home never opens on empty cards.
+  const [data, setData] = useState<DashboardData>(() => {
+    const matches = readMatches(teamsKey);
+    const weather = readWeather<Weather>(placeKey, Date.now());
+    return { hilal: matches?.hilal, nassr: matches?.nassr, weather: weather?.weather, weatherAt: weather?.at };
+  });
+  const savedMatches = useRef<SavedMatches>();
   const savedPlace = useRef(placeKey);
+
   useEffect(() => {
-    if (!visible) {
+    if (!visible || !weatherEnabled) {
       return;
     }
     let active = true;
     let timer = 0;
-    let weatherRetry = 0;
-    let matchesBusy = false;
-    const teamsKey = first + "," + second;
-    if (savedMatches.current.key !== teamsKey) {
-      // Another team was chosen: never show the previous team's fixtures while the new ones load.
-      savedMatches.current = { key: teamsKey, hilal: [], nassr: [] };
-      setData((current) => ({ ...current, hilal: undefined, nassr: undefined }));
-    }
+    let busy = false;
     if (savedPlace.current !== placeKey) {
       savedPlace.current = placeKey;
-      setData((current) => ({ ...current, weather: undefined }));
+      setData((current) => ({ ...current, weather: undefined, weatherAt: undefined }));
     }
-    let hilal = savedMatches.current.hilal;
-    let nassr = savedMatches.current.nassr;
-    const refreshWeather = () => {
-      if (!weatherEnabled || document.hidden) {
+    const refresh = async () => {
+      window.clearTimeout(timer);
+      if (document.hidden || busy) {
         return;
       }
-      window.clearTimeout(weatherRetry);
-      void request<Weather>(weatherUrl())
-        .then((weather) => {
-          if (active) {
-            setData((current) => ({ ...current, weather }));
-          }
-        })
-        .catch(() => {
-          // No network yet (router still starting, cable out): try again in a minute, not at the next 20-minute
-          // refresh, in case the TV does not report the connection coming back.
-          if (active) {
-            weatherRetry = window.setTimeout(refreshWeather, 60000);
-          }
-        });
-    };
-    const refreshMatches = () => {
-      if (document.hidden) {
-        timer = window.setTimeout(refreshMatches, 30000);
+      const age = Date.now() - (readWeather<Weather>(placeKey, Date.now())?.at ?? 0);
+      if (age >= 0 && age < WEATHER_MS) {
+        // Coming back from an app: what is on the card is still fresh.
+        timer = window.setTimeout(refresh, WEATHER_MS - age);
         return;
       }
-      matchesBusy = true;
-      void Promise.all([
-        loadMatches(first).catch(() => hilal),
-        includeNassr ? loadMatches(second).catch(() => nassr) : Promise.resolve([]),
-      ]).then(([home, away]) => {
-        matchesBusy = false;
-        if (!active) {
-          return;
+      busy = true;
+      try {
+        const weather = await request<Weather>(weatherUrl());
+        if (active) {
+          const at = Date.now();
+          saveWeather({ place: placeKey, at, weather });
+          setData((current) => ({ ...current, weather, weatherAt: at }));
+          timer = window.setTimeout(refresh, WEATHER_MS);
         }
-        hilal = home;
-        nassr = away;
-        savedMatches.current = { key: teamsKey, hilal, nassr };
-        setData((current) => ({ ...current, hilal, nassr }));
-        const now = Date.now();
-        const events = [...hilal, ...nassr];
-        const live = events.some((match) => matchState(match)?.type?.state === "in");
-        const near = events.some((match) => Math.abs(Date.parse(match.date) - now) < 30 * 60 * 1000);
-        let delay = 5 * 60 * 1000;
-        if (includeNassr && near) {
-          delay = 60000;
+      } catch {
+        // No network yet (router still starting, cable out): try again soon, in case the TV does not report it.
+        if (active) {
+          timer = window.setTimeout(refresh, RETRY_MS);
         }
-        if (includeNassr && live) {
-          delay = 15000;
-        }
-        timer = window.setTimeout(refreshMatches, delay);
-      });
-    };
-    // The moment the TV is back online (wired or Wi-Fi), fetch both again instead of waiting for the next round.
-    const reconnect = () => {
-      refreshWeather();
-      // A fetch already on its way schedules the next round itself: starting another would run two rounds.
-      if (!matchesBusy) {
-        window.clearTimeout(timer);
-        refreshMatches();
+      } finally {
+        busy = false;
       }
     };
-    refreshWeather();
-    refreshMatches();
-    const weatherTimer = window.setInterval(refreshWeather, 20 * 60 * 1000);
-    window.addEventListener("online", reconnect);
+    const now = () => void refresh();
+    now();
+    window.addEventListener("online", now);
     return () => {
       active = false;
       window.clearTimeout(timer);
-      window.clearTimeout(weatherRetry);
-      window.clearInterval(weatherTimer);
-      window.removeEventListener("online", reconnect);
+      window.removeEventListener("online", now);
     };
-  }, [visible, weatherEnabled, includeNassr, first, second, placeKey]);
+  }, [visible, weatherEnabled, placeKey]);
+
+  useEffect(() => {
+    if (!visible || !matchesEnabled) {
+      return;
+    }
+    let active = true;
+    let timer = 0;
+    let busy = false;
+    if (savedMatches.current?.key !== teamsKey) {
+      // Another team was chosen: never show the previous team's fixtures while the new ones load.
+      const stored = readMatches(teamsKey);
+      savedMatches.current = stored ?? { key: teamsKey, at: 0, hilal: [], nassr: [] };
+      setData((current) => ({ ...current, hilal: stored?.hilal, nassr: stored?.nassr, matchesFailed: false }));
+    }
+    const refresh = async () => {
+      window.clearTimeout(timer);
+      const saved = savedMatches.current;
+      if (document.hidden || busy || !saved) {
+        return;
+      }
+      busy = true;
+      let { at, hilal, nassr } = saved;
+      let failed = false;
+      const age = Date.now() - at;
+      if (age < 0 || age > SCHEDULE_AGE_MS) {
+        try {
+          const [home, away] = await Promise.all([
+            loadEvents(schedule(first)),
+            includeNassr ? loadEvents(schedule(second)) : Promise.resolve<Match[]>([]),
+          ]);
+          at = Date.now();
+          hilal = keepStarted(hilal, home, at);
+          nassr = keepStarted(nassr, away, at);
+        } catch {
+          failed = true;
+        }
+      }
+      const boards = await Promise.all(
+        scoreboards([...hilal, ...nassr], Date.now()).map((path) => loadEvents(espn + path).catch(() => [])),
+      );
+      busy = false;
+      if (!active) {
+        return;
+      }
+      for (const board of boards) {
+        hilal = withScores(hilal, board);
+        nassr = withScores(nassr, board);
+      }
+      savedMatches.current = { key: teamsKey, at, hilal, nassr };
+      if (at) {
+        saveMatches(savedMatches.current);
+        setData((current) => ({ ...current, hilal, nassr, matchesFailed: false }));
+      } else {
+        setData((current) => ({ ...current, matchesFailed: true }));
+      }
+      const wait = nextLook([...hilal, ...nassr], Date.now());
+      timer = window.setTimeout(refresh, failed ? Math.min(wait, RETRY_MS) : wait);
+    };
+    const now = () => void refresh();
+    now();
+    window.addEventListener("online", now);
+    return () => {
+      active = false;
+      window.clearTimeout(timer);
+      window.removeEventListener("online", now);
+    };
+  }, [visible, matchesEnabled, includeNassr, first, second, teamsKey]);
   return data;
 };
 
@@ -313,7 +380,8 @@ export const upcomingMatches = (events: Match[] | undefined, now: number) =>
   (events ?? [])
     .filter((event) => {
       const state = matchState(event)?.type?.state;
-      return state === "in" || (state !== "post" && Date.parse(event.date) >= now - 2 * 3600000);
+      // A result stays for a while after the final whistle.
+      return state === "in" || Date.parse(event.date) >= now - (state === "post" ? RESULT_MS : 2 * 3600000);
     })
     .sort((first, second) => Date.parse(first.date) - Date.parse(second.date));
 

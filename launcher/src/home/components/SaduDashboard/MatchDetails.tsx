@@ -89,7 +89,8 @@ export const MatchDetails = ({
         })}
         <div class={styles.kickoffDetail}>
           <span data-live={live ? "true" : undefined}>{t(live ? "sadu.live" : statusLabel)}</span>
-          <strong dir="ltr">{score}</strong>
+          {/* A score reads left to right; a time keeps the direction of its own words. */}
+          <strong dir={live || ended ? "ltr" : "auto"}>{score}</strong>
           {live && status?.displayClock && <small>{status.displayClock}</small>}
         </div>
       </div>

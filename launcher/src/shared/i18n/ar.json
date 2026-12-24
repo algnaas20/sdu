@@ -451,5 +451,10 @@
   "sadu.remoteRemapHint": "زر Prime Video يفتح Emby، وزر Disney+ يفتح YouTube.",
   "sadu.healthCpu": "المعالج {{cpu}}٪",
   "sadu.healthMemory": "الذاكرة المتاحة {{available}} من {{total}} ميجا",
-  "sadu.healthApps": "برامج في الخلفية: {{apps}}"
+  "sadu.healthApps": "برامج في الخلفية: {{apps}}",
+  "sadu.noFixture": "لا توجد مباراة قريبة",
+  "sadu.matchesOffline": "تعذّر تحديث المباريات، نعيد المحاولة",
+  "sadu.matchesLoading": "نجيب المباريات…",
+  "sadu.halfTime": "استراحة بين الشوطين",
+  "sadu.lastUpdate": "آخر تحديث {{time}}"
 }

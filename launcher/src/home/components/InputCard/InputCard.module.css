@@ -240,9 +240,10 @@
   min-width: var(--app-card-size);
   height: 98px;
   padding: 0 18px;
-  border: 1px solid #edcdaf80;
+  border: 1px solid var(--sadu-glass-border);
   border-radius: 24px;
-  background: linear-gradient(145deg, #747d9a, #232b49 70%);
+  background: var(--sadu-glass);
+  box-shadow: var(--sadu-glass-highlight);
   justify-content: center;
   align-items: center;
   flex-direction: row;
@@ -262,17 +263,20 @@
 
 .card[data-shortcut="true"] [data-input-part="label"] {
   position: static;
-  font-size: 22px;
+  font:
+    500 24px "Sadu Plex",
+    sans-serif;
   color: #fff1da;
 }
 
 .card[data-input-card][data-on-home="true"] {
-  border-color: #dfba93;
+  border-color: var(--sadu-glass-border);
 }
 
 /* Sadu: source cards are warm glass with a readable status chip (connected, standby, not connected). */
 [data-sadu="true"] .card[data-input-card]:not([data-shortcut="true"]) {
-  --input-icon-badge: #f4ecdc14;
+  --input-icon-badge: transparent;
+  --font-ui: "Sadu Plex", sans-serif;
   --input-icon-text: var(--sadu-gold);
   --input-text: var(--sadu-cream);
   --input-subtitle-text: var(--sadu-muted);
@@ -291,7 +295,7 @@
     right: 16px;
     padding: 4px 12px;
     border-radius: 16px;
-    font-size: 17px;
+    font-size: 20px;
     letter-spacing: 0;
   }
 
@@ -311,7 +315,7 @@
 
   &[data-focused="true"] {
     border-color: var(--sadu-focus);
-    background: linear-gradient(150deg, #f4ecdc29, #f4ecdc0a 45%), #6e403dc4;
+    background: linear-gradient(150deg, #ffffff61, #ffffff29);
   }
 }
 

@@ -1,4 +1,5 @@
 import type { InstalledApp } from "../../contracts/launcher";
+import { ANDROID_ICON_ORIGIN } from "../../platform/android/androidIconOrigin";
 
 import { appCatalog } from "./appCatalog";
 
@@ -19,7 +20,12 @@ export const packageIcon = (app: Pick<InstalledApp, "icon">) =>
 
 export const artworkSources = (app: InstalledApp, { tv }: ArtworkEnvironment): readonly string[] => {
   if (!tv) {
-    return [];
+    // The PC preview has no icon cache: only what its sample apps carry themselves.
+    return app.icon?.startsWith("data:image/") ? [app.icon] : [];
+  }
+  if (app.icon?.startsWith(ANDROID_ICON_ORIGIN)) {
+    // The SDU shell serves the app's banner, or its icon; there is no Samsung cache to try first.
+    return [app.icon];
   }
   const cachedStoreId = (app.icon || "").match(ICON_CACHE_PATH)?.[1];
   const storeId = app.storeId || cachedStoreId || (STORE_ID.test(app.id) ? app.id : appCatalog.artworkStoreId(app));
