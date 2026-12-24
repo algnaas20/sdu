@@ -22,6 +22,13 @@ const player = (entry: PitchPlayer, onOpen: () => void, place?: { left: string; 
   </Stop>
 );
 
+/**
+ * Both teams stand on the same five rows, whatever their formation, so that left and right run straight across the
+ * pitch: one player in the middle, two between, three with the wings, four without the middle.
+ */
+const ROWS: Readonly<Record<number, readonly number[]>> = { 1: [2], 2: [1, 3], 3: [0, 2, 4], 4: [0, 1, 3, 4] };
+const rowOf = (index: number, count: number) => ROWS[count]?.[index] ?? (index * 4) / Math.max(1, count - 1);
+
 /** Both teams on one pitch, the home team on the reading side, facing each other. */
 export const Lineups = ({
   home,
@@ -44,7 +51,7 @@ export const Lineups = ({
     return lineup.lines.map((line, depth) => {
       const deep = 5 + (depth / Math.max(1, lineup.lines.length - 1)) * 39;
       return line.map((entry, index) => {
-        const across = ((index + 0.5) / line.length) * 100;
+        const across = rowOf(index, line.length) * 20 + 10;
         // A team attacking to the left has its own left side at the bottom.
         return player(entry, () => onPlayer(entry, side), {
           left: (onRight ? 100 - deep : deep) + "%",
@@ -55,7 +62,7 @@ export const Lineups = ({
   };
   return (
     <>
-      <div class={styles.pitch} dir="ltr">
+      <div class={styles.pitch} dir="ltr" data-list>
         <i />
         <u />
         {half(home, "home")}
@@ -63,7 +70,7 @@ export const Lineups = ({
         <strong data-corner={homeOnRight ? "right" : "left"}>{home.formation}</strong>
         <strong data-corner={homeOnRight ? "left" : "right"}>{away.formation}</strong>
       </div>
-      <div class={styles.bench}>
+      <div class={styles.bench} data-list>
         {[home, away].map((lineup, index) => (
           <div key={index}>
             <small>{lineup.substitutes.length > 0 && t("sadu.cameOn")}</small>

@@ -29,7 +29,7 @@ import type { Opened, TeamRef } from "./opened";
 import { PlayerCard } from "./PlayerCard";
 import { Scorers } from "./Scorers";
 import { Stop } from "./Stop";
-import { type Arrow, focusStop, nextBox, stopsIn } from "./stops";
+import { type Arrow, focusStop, inListBeside, nextBox, OPPOSITE, stopsIn } from "./stops";
 import { TeamCard } from "./TeamCard";
 import { leagueOf, useCup, useLeague, useReport, useResults, useScorers } from "./useMatchCenter";
 
@@ -78,6 +78,8 @@ export const MatchCenter = ({
   const details = useRef<HTMLDivElement>(null);
   /** What was pressed to open the details: the remote stands on it again when they close. */
   const pressed = useRef<HTMLElement | null>(null);
+  /** The last step taken, for the way back. */
+  const trail = useRef<{ back: Arrow; from: HTMLElement; to: HTMLElement }>();
   const results = useResults(team.id)?.value ?? [];
   const games = [...results.filter((past) => !upcoming.some((game) => game.id === past.id)), ...upcoming];
   const found = games.findIndex((game) => game.id === chosenId);
@@ -212,10 +214,17 @@ export const MatchCenter = ({
       from.getBoundingClientRect(),
       stops.map((stop) => stop.getBoundingClientRect()),
       key as Arrow,
+      (index) => inListBeside(from, stops[index], key as Arrow),
     );
-    if (next !== undefined) {
-      // The row of tabs is entered at the page that is open, not at the tab that happens to be nearest.
-      focusStop(stops[next].dataset.matchTab ? (selectedTab() ?? stops[next]) : stops[next]);
+    // Turning round leads back to where he came from, also where the two lists do not line up.
+    const last = trail.current;
+    const before = last?.to === from && last.back === key && stopsIn(root).includes(last.from) ? last.from : undefined;
+    const found = next === undefined ? undefined : stops[next];
+    // The row of tabs is entered at the page that is open, not at the tab that happens to be nearest.
+    const to = before ?? (found?.dataset.matchTab ? (selectedTab() ?? found) : found);
+    if (to) {
+      trail.current = { from, to, back: OPPOSITE[key as Arrow] };
+      focusStop(to);
     }
     return true;
   });

@@ -30,13 +30,37 @@ test("sideways goes to the list at the same height, not up to a nearer tab", () 
   expect(nextBox(left, [...tabs, right], "ArrowRight")).toBe(4);
 });
 
-test("players on a pitch are reached one line after another", () => {
-  const spot = (x: number, y: number) => box(x - 22, y - 22, 44, 44);
-  const keeper = spot(100, 240);
-  const defence = [60, 180, 300, 420].map((y) => spot(300, y));
-  const middle = [80, 240, 400].map((y) => spot(500, y));
-  const all = [keeper, ...defence, ...middle];
-  expect([2, 3]).toContain(nextBox(keeper, all, "ArrowRight"));
-  expect(nextBox(defence[0], all, "ArrowDown")).toBe(2);
-  expect(nextBox(defence[0], all, "ArrowRight")).toBe(5);
+test("the pitch is five rows: left runs along one, down along a line of players", () => {
+  const spot = (x: number, row: number) => box(x - 75, row * 95 + 12, 150, 70);
+  // Back four, two in front of them, three, one; then the other side's front three.
+  const dahal = spot(1478, 0);
+  const all = [
+    spot(1478, 1),
+    spot(1478, 3),
+    spot(1478, 4),
+    spot(1335, 1),
+    spot(1335, 3),
+    spot(1192, 0),
+    spot(1192, 2),
+    spot(1192, 4),
+    spot(1048, 2),
+    spot(872, 0),
+    spot(872, 2),
+    spot(872, 4),
+  ];
+  expect(nextBox(dahal, all, "ArrowLeft")).toBe(5);
+  expect(nextBox(all[5], all, "ArrowLeft")).toBe(9);
+  expect(nextBox(all[5], all, "ArrowDown")).toBe(6);
+  expect(nextBox(dahal, all, "ArrowDown")).toBe(0);
+  expect(nextBox(all[0], all, "ArrowLeft")).toBe(3);
+  // The end of a row is the end.
+  expect(nextBox(all[9], all, "ArrowLeft")).toBeUndefined();
+  expect(nextBox(dahal, all, "ArrowRight")).toBeUndefined();
+});
+
+test("a short list beside a long table is entered where it is closest, but only when it is another list", () => {
+  const rows = Array.from({ length: 18 }, (_, row) => box(600, row * 30, 900, 30));
+  const games = [box(100, 0, 400, 76), box(100, 85, 400, 76)];
+  expect(nextBox(rows[15], games, "ArrowLeft", () => true)).toBe(1);
+  expect(nextBox(rows[15], games, "ArrowLeft")).toBeUndefined();
 });

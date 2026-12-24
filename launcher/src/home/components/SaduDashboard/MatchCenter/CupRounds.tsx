@@ -60,7 +60,7 @@ export const CupRounds = ({
     return (
       <>
         {turner || <h3 class={styles.roundTitle}>{title}</h3>}
-        <div class={styles.earlier}>
+        <div class={styles.earlier} data-list>
           {earlier.ties.map((tie) => (
             <Tie key={tie.id} tie={tie} teamIds={teamIds} onOpen={onMatch} />
           ))}
