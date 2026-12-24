@@ -131,17 +131,17 @@
   transform-origin: right center;
 }
 
-/* The way to the next prayer, figure by figure: earrings, comb, diamond, coffee pot. They are all cut into the glass;
+/* The way to the next prayer, triangle by triangle: they are all cut into the glass;
    the ones whose time has passed are lit, from the reading side. */
 .weave,
 .weave i {
-  background: var(--sadu-cut-shajarah) center / auto 37px repeat-x;
+  background: var(--sadu-cut) center / auto 24px round no-repeat;
 }
 
 .weave {
   position: relative;
   display: block;
-  height: 37px;
+  height: 24px;
   margin-top: 18px;
   background: none;
 
@@ -152,7 +152,7 @@
     right: 0;
     bottom: 0;
     left: 0;
-    background: var(--sadu-cut-shajarah) center / auto 37px repeat-x;
+    background: var(--sadu-cut) center / auto 24px round no-repeat;
     opacity: 0.3;
   }
 }
@@ -170,13 +170,12 @@ html[dir="ltr"] .weave i {
   clip-path: inset(0 var(--weave-left) 0 0);
 }
 
-/* The band of the kit's Shajarah, cut into the glass: along the top of the matches, under the title of a sheet. It has
-   the line to itself and runs out before the corners. */
+/* One motif everywhere, the kit's uwairjan, and only where something ends: between the two games, under a title. */
 .cutBand {
   display: block;
   flex: none;
-  height: 37px;
-  background: var(--sadu-cut-shajarah) center / auto 37px repeat-x;
+  height: 24px;
+  background: var(--sadu-cut) center / auto 24px round no-repeat;
   opacity: 0.85;
   -webkit-mask-image: linear-gradient(90deg, transparent, #000 56px, #000 calc(100% - 56px), transparent);
 }
@@ -301,10 +300,6 @@ html[data-performance-mode="true"] .scoreboard .match {
   box-sizing: border-box;
   height: 128px;
   justify-content: center;
-}
-
-.match + .match {
-  border-top-color: #ffffff2b;
 }
 
 .kickoff {

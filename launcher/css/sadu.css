@@ -4,7 +4,7 @@
    coloured tiles (no CSS masks), so the TV draws each band once and never repaints it. */
 :root {
   /* Motifs of the shared Sadu kit cut into glass (references/wallpapers/etch_sadu.py), at twice their size here. */
-  --sadu-cut-shajarah: url("../assets/turaif/sadu-shajarah.webp");
+  --sadu-cut: url("../assets/turaif/sadu-uwairjan.webp");
   --sadu-cream: #fff1dc;
   --sadu-cream-2: #e9ceb5;
   --sadu-muted: #d9c2a8;

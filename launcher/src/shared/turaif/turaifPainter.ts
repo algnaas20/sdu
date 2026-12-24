@@ -7,17 +7,19 @@ export const TURAIF_HEIGHT = 1080;
 const LAND_TOP = 500;
 const SOFT_WIDTH = 480;
 const SOFT_HEIGHT = 270;
+const CLEAR_WIDTH = 960;
+const CLEAR_HEIGHT = 540;
 const TAU = Math.PI * 2;
 
-/** How dark the glass is tinted at each hour: cream text must stay readable over a bright sky. */
+/** How deep the brown of the glass is at each hour: cream text must stay readable over a bright sky. */
 const GLASS_TINT: Record<TuraifScene, number> = {
-  night: 0.44,
-  dawn: 0.46,
-  sunrise: 0.56,
-  noon: 0.6,
-  asr: 0.6,
-  sunset: 0.5,
-  dusk: 0.46,
+  night: 0.3,
+  dawn: 0.5,
+  sunrise: 0.86,
+  noon: 0.92,
+  asr: 0.92,
+  sunset: 0.74,
+  dusk: 0.5,
 };
 
 const makeCanvas = (width: number, height: number) => {
@@ -199,6 +201,17 @@ export const paintTuraif = (
   layer("land", LAND_TOP);
 };
 
+/** The picture as brown glass shows it: every shape still there, its colours drawn toward amber. */
+export const clearCopy = (picture: HTMLCanvasElement, clear = makeCanvas(CLEAR_WIDTH, CLEAR_HEIGHT)) => {
+  const context = clear.getContext("2d");
+  if (context) {
+    context.filter = "blur(1px) sepia(0.58) saturate(1.12) brightness(1.04)";
+    context.drawImage(picture, -4, -2, CLEAR_WIDTH + 8, CLEAR_HEIGHT + 4);
+    context.filter = "none";
+  }
+  return clear;
+};
+
 /** A small soft copy of the picture: the body of every glass card is cut from it, so no card needs a live blur. */
 export const softCopy = (picture: HTMLCanvasElement, soft = makeCanvas(SOFT_WIDTH, SOFT_HEIGHT)) => {
   const context = soft.getContext("2d");
@@ -242,7 +255,7 @@ const roundedPath = (
   context.closePath();
 };
 
-const BEVEL = 22;
+const BEVEL = 26;
 /** Panels this large are painted at half size: their picture is soft anyway, and opening one must not stall. */
 const LARGE_AREA = 500 * 1000;
 
@@ -259,7 +272,7 @@ export const paintGlass = (
   canvas: HTMLCanvasElement,
   box: PaneBox,
   picture: HTMLCanvasElement,
-  soft: HTMLCanvasElement,
+  body: HTMLCanvasElement,
   moment: TuraifMoment,
   { depth = 0 }: GlassLook = {},
 ) => {
@@ -270,58 +283,51 @@ export const paintGlass = (
   const { x, y, width, height } = box;
   const large = width * height > LARGE_AREA;
   const size = large ? 0.5 : 1;
-  const rings = large ? 4 : 8;
+  const rings = large ? 6 : 10;
   const pixels = { width: Math.round(width * size), height: Math.round(height * size) };
   if (canvas.width !== pixels.width || canvas.height !== pixels.height) {
     canvas.width = pixels.width;
     canvas.height = pixels.height;
   }
-  const scale = SOFT_WIDTH / TURAIF_WIDTH;
+  const scale = body.width / TURAIF_WIDTH;
   context.setTransform(size, 0, 0, size, 0, 0);
   context.clearRect(0, 0, width, height);
   context.save();
   roundedPath(context, 0, box);
   context.clip();
-  context.drawImage(soft, x * scale, y * scale, width * scale, height * scale, 0, 0, width, height);
-  // The rounded edge is a lens: every ring outward shows the picture from further away.
+  context.drawImage(body, x * scale, y * scale, width * scale, height * scale, 0, 0, width, height);
+  // Coloured glass takes light away, it does not lay paint over what is behind it: hence multiply.
+  const tint = Math.min(
+    1,
+    GLASS_TINT[moment.from] + (GLASS_TINT[moment.to] - GLASS_TINT[moment.from]) * moment.mix + depth,
+  );
+  context.globalCompositeOperation = "multiply";
+  context.fillStyle = `rgba(160,113,82,${tint})`;
+  context.fillRect(0, 0, width, height);
+  // At night there is little light to take: the glass glows faintly by itself.
+  context.globalCompositeOperation = "lighter";
+  context.fillStyle = `rgba(96,54,30,${0.42 - tint * 0.24})`;
+  context.fillRect(0, 0, width, height);
+  context.globalCompositeOperation = "source-over";
+  // The rounded edge is a lens: every ring outward shows the plain picture from further away.
   for (let step = rings - 1; step >= 0; step--) {
     const outer = (BEVEL * step) / rings;
-    const bend = 74 * Math.pow(1 - step / rings, 2.2);
+    const edge = 1 - step / rings;
+    const bend = 64 * Math.pow(edge, 2);
     context.save();
     context.beginPath();
     roundedPath(context, outer, box, false);
     roundedPath(context, outer + BEVEL / rings + 0.6, box, false);
     context.clip("evenodd");
-    context.drawImage(
-      soft,
-      (x - bend) * scale,
-      (y - bend) * scale,
-      (width + bend * 2) * scale,
-      (height + bend * 2) * scale,
-      0,
-      0,
-      width,
-      height,
-    );
-    if (!large) {
-      context.globalAlpha = 0.35;
-      context.drawImage(picture, x - bend, y - bend, width + bend * 2, height + bend * 2, 0, 0, width, height);
-    }
+    context.globalAlpha = 0.72 * Math.pow(edge, 1.7);
+    context.drawImage(picture, x - bend, y - bend, width + bend * 2, height + bend * 2, 0, 0, width, height);
     context.restore();
   }
-
-  const tint = Math.min(
-    0.86,
-    GLASS_TINT[moment.from] + (GLASS_TINT[moment.to] - GLASS_TINT[moment.from]) * moment.mix + depth,
-  );
-  // Light brown, the colour of the wool and the mud walls, whatever the sky behind it.
-  context.fillStyle = `rgba(82,49,33,${tint})`;
-  context.fillRect(0, 0, width, height);
 
   // Light on the face from the upper left, and the light that gathers again in the far lower edge.
   const reach = Math.min(520, Math.max(width, height));
   const sheen = context.createRadialGradient(0, 0, 0, 0, 0, reach);
-  sheen.addColorStop(0, "rgba(255,236,212,0.24)");
+  sheen.addColorStop(0, "rgba(255,240,220,0.3)");
   sheen.addColorStop(0.45, "rgba(255,236,212,0.07)");
   sheen.addColorStop(1, "rgba(255,255,255,0)");
   context.fillStyle = sheen;
@@ -342,9 +348,9 @@ export const paintGlass = (
   for (const [line, alpha, inset] of [
     [30, 0.05, 0],
     [16, 0.08, 0],
-    [7, 0.12, 0],
+    [8, 0.2, 0],
     [3, 0.95, 0],
-    [1, 0.22, 7],
+    [1.5, 0.34, 8],
   ]) {
     // Lines on the edge itself lose their outer half to the clip.
     context.globalAlpha = alpha;
@@ -359,7 +365,7 @@ export const paintGlass = (
 export const deepCopy = (soft: HTMLCanvasElement, deep = makeCanvas(SOFT_WIDTH, SOFT_HEIGHT)) => {
   const context = deep.getContext("2d");
   if (context) {
-    context.filter = "blur(11px)";
+    context.filter = "blur(8px)";
     context.drawImage(soft, -24, -14, SOFT_WIDTH + 48, SOFT_HEIGHT + 28);
     context.filter = "none";
   }

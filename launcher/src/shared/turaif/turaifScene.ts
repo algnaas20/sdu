@@ -1,5 +1,6 @@
 /* eslint-disable no-param-reassign -- a canvas is sized and drawn in place */
 import {
+  clearCopy,
   deepCopy,
   type GlassLook,
   paintCalm,
@@ -63,6 +64,7 @@ export const createTuraifScene = () => {
   let retryAt = 0;
   let paneFrame = 0;
   let deep: HTMLCanvasElement | undefined;
+  let clear: HTMLCanvasElement | undefined;
   let calm: HTMLCanvasElement | null = null;
 
   const load = (scene: TuraifScene) => {
@@ -78,10 +80,10 @@ export const createTuraifScene = () => {
   };
 
   const paintPane = (pane: GlassPane) => {
-    if (picture && soft && shown) {
+    if (picture && clear && shown) {
       const look = pane.look();
       const source = picture;
-      const body = look.depth && deep ? deep : soft;
+      const body = look.depth && deep ? deep : clear;
       const moment = shown;
       present(pane.canvas, (canvas) => paintGlass(canvas, pane.measure(), source, body, moment, look));
       pane.canvas.parentElement?.setAttribute("data-painted", "true");
@@ -144,6 +146,7 @@ export const createTuraifScene = () => {
         present(target, (canvas) => paintTuraif(canvas, moment, { from, to, moon }, hijriDay));
         soft = softCopy(target, soft);
         deep = deepCopy(soft, deep);
+        clear = clearCopy(target, clear);
         if (calm) {
           const blurred = deep;
           present(calm, (canvas) => paintCalm(canvas, blurred));

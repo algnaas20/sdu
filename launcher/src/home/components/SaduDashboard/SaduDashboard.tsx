@@ -1,3 +1,4 @@
+import { Fragment } from "preact";
 import { createPortal, memo } from "preact/compat";
 import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
@@ -310,8 +311,7 @@ export const SaduDashboard = memo(
             )}
             <div class={styles.scoreboard} hidden={!preferences.saduShowMatches}>
               <GlassSurface />
-              <i class={styles.cutBand} aria-hidden="true" />
-              {(["sadu-hilal", "sadu-nassr"] as const).map((key) => {
+              {(["sadu-hilal", "sadu-nassr"] as const).map((key, row) => {
                 const match = rows[key];
                 const teams = match ? matchTeams(match) : [];
                 const status = match ? matchState(match) : undefined;
@@ -319,61 +319,63 @@ export const SaduDashboard = memo(
                 const ended = status?.type?.state === "post";
                 const league = match ? matchLeague(match) : "";
                 return (
-                  <HomeControl
-                    env={env}
-                    key={key}
-                    registered={preferences.saduShowMatches}
-                    controlKey={key}
-                    className={styles.match}
-                    title={title[key]}
-                  >
-                    <span class={styles.teamStrip}>
-                      {teams.map((team, index) => (
-                        <>
-                          {index === 1 && (
-                            <b class={styles.matchScore} data-match-live-score={live ? "" : undefined}>
-                              {live || ended ? (
-                                <>
-                                  <bdi>{displayScore(teams[0])}</bdi>
-                                  {" – "}
-                                  <bdi>{displayScore(teams[1])}</bdi>
-                                </>
-                              ) : (
-                                <span class={styles.versus}>{t("sadu.versus")}</span>
-                              )}
-                            </b>
-                          )}
-                          <span class={styles.teamSummary} key={team.team.displayName} data-match-team>
-                            <TeamBadge team={team} />
-                            <strong>{teamName(team.team.displayName, team.team.id)}</strong>
-                          </span>
-                        </>
-                      ))}
-                      {!teams.length && <span class={styles.matchesNote}>{matchesNote()}</span>}
-                    </span>
-                    <span class={styles.kickoff}>
-                      <span class={styles.matchLeague} data-match-league>
-                        {league || title[key]}
+                  <Fragment key={key}>
+                    {row > 0 && <i class={styles.cutBand} aria-hidden="true" />}
+                    <HomeControl
+                      env={env}
+                      registered={preferences.saduShowMatches}
+                      controlKey={key}
+                      className={styles.match}
+                      title={title[key]}
+                    >
+                      <span class={styles.teamStrip}>
+                        {teams.map((team, index) => (
+                          <>
+                            {index === 1 && (
+                              <b class={styles.matchScore} data-match-live-score={live ? "" : undefined}>
+                                {live || ended ? (
+                                  <>
+                                    <bdi>{displayScore(teams[0])}</bdi>
+                                    {" – "}
+                                    <bdi>{displayScore(teams[1])}</bdi>
+                                  </>
+                                ) : (
+                                  <span class={styles.versus}>{t("sadu.versus")}</span>
+                                )}
+                              </b>
+                            )}
+                            <span class={styles.teamSummary} key={team.team.displayName} data-match-team>
+                              <TeamBadge team={team} />
+                              <strong>{teamName(team.team.displayName, team.team.id)}</strong>
+                            </span>
+                          </>
+                        ))}
+                        {!teams.length && <span class={styles.matchesNote}>{matchesNote()}</span>}
                       </span>
-                      {ended && <span>{t("sadu.elapsed")}</span>}
-                      {match && !live && !ended && (
-                        <MatchKickoff date={match.date} now={now} active={visible && pageVisible && !idle && !card} />
-                      )}
-                      {live && (
-                        <b class={styles.matchTimer} data-match-clock>
-                          <span
-                            class={styles.liveDot}
-                            data-live-indicator
-                            data-pulse={visible && pageVisible && !idle && !card ? "true" : undefined}
-                            aria-hidden="true"
-                          />
-                          {status?.displayClock && status.type?.name !== "STATUS_HALFTIME"
-                            ? t("sadu.matchMinute", { minute: status.displayClock })
-                            : t(status?.type?.name === "STATUS_HALFTIME" ? "sadu.halfTime" : "sadu.live")}
-                        </b>
-                      )}
-                    </span>
-                  </HomeControl>
+                      <span class={styles.kickoff}>
+                        <span class={styles.matchLeague} data-match-league>
+                          {league || title[key]}
+                        </span>
+                        {ended && <span>{t("sadu.elapsed")}</span>}
+                        {match && !live && !ended && (
+                          <MatchKickoff date={match.date} now={now} active={visible && pageVisible && !idle && !card} />
+                        )}
+                        {live && (
+                          <b class={styles.matchTimer} data-match-clock>
+                            <span
+                              class={styles.liveDot}
+                              data-live-indicator
+                              data-pulse={visible && pageVisible && !idle && !card ? "true" : undefined}
+                              aria-hidden="true"
+                            />
+                            {status?.displayClock && status.type?.name !== "STATUS_HALFTIME"
+                              ? t("sadu.matchMinute", { minute: status.displayClock })
+                              : t(status?.type?.name === "STATUS_HALFTIME" ? "sadu.halfTime" : "sadu.live")}
+                          </b>
+                        )}
+                      </span>
+                    </HomeControl>
+                  </Fragment>
                 );
               })}
             </div>

@@ -137,18 +137,7 @@
   box-shadow: 0 18px 44px #06050f66;
 }
 
-.cutBand {
-  display: block;
-  flex: none;
-  height: 37px;
-  margin: 4px 0 14px;
-  background: var(--sadu-cut-shajarah) center / auto 37px repeat-x;
-  opacity: 0.85;
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 48px, #000 calc(100% - 48px), transparent);
-}
-
 [data-sadu="true"] .focus {
-  top: 67px;
   border-color: var(--sadu-focus);
   background: #ffffff26;
 }

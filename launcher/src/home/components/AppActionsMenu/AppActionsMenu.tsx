@@ -50,7 +50,6 @@ export const AppActionsMenu = ({ env }: { env: HomeEnvironment }) => {
         aria-activedescendant={choices[selected] ? MENU_ITEM_ID_PREFIX + choices[selected].action : undefined}
       >
         <GlassSurface depth={0.16} place={position.left + position.top} />
-        <i class={styles.cutBand} aria-hidden="true" />
         <div
           class={styles.focus}
           data-app-actions-focus
