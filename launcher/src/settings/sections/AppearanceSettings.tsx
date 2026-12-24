@@ -19,6 +19,13 @@ const HIJRI_SHIFTS = [
   { value: "1", labelKey: "sadu.hijriPlus" },
 ] as const;
 
+const TEAM_COUNTS = [
+  { value: "1", labelKey: "sadu.teamsOne" },
+  { value: "2", labelKey: "sadu.teamsTwo" },
+  { value: "3", labelKey: "sadu.teamsThree" },
+  { value: "4", labelKey: "sadu.teamsFour" },
+] as const;
+
 export const AppearanceSettings = ({ settings, actions, active }: SettingsSectionProps & { active: boolean }) => {
   const { t } = useTranslation();
   const environment = useSettingsEnvironment();
@@ -83,8 +90,22 @@ export const AppearanceSettings = ({ settings, actions, active }: SettingsSectio
           onChange={actions.setSaduShowMatches}
         />
       </SettingsField>
-      <SaduTeamField slot={0} settings={settings} actions={actions} active={active} />
-      <SaduTeamField slot={1} settings={settings} actions={actions} active={active} />
+      <SettingsField
+        title={t("sadu.teamCount")}
+        description={t("sadu.teamCountHint")}
+        hidden={!settings.saduShowMatches}
+      >
+        <ChoiceGroup
+          id="sadu-team-count"
+          label={t("sadu.teamCount")}
+          value={String(settings.saduTeams.length)}
+          options={TEAM_COUNTS}
+          onSelect={(count) => actions.setSaduTeamCount(Number(count))}
+        />
+      </SettingsField>
+      {settings.saduTeams.map((_, slot) => (
+        <SaduTeamField key={slot} slot={slot} settings={settings} actions={actions} active={active} />
+      ))}
     </>
   );
 };

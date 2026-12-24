@@ -1,7 +1,12 @@
 import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
-import { setClockHours, setSaduLanguage, useDashboardData } from "./home/components/SaduDashboard/dashboardData";
+import {
+  mergedMatches,
+  setClockHours,
+  setSaduLanguage,
+  useDashboardData,
+} from "./home/components/SaduDashboard/dashboardData";
 import { SaduIdleCard } from "./home/components/SaduDashboard/SaduIdle/SaduIdleCard";
 import { readSaduIdleChoices, type SaduIdleChoices } from "./platform/tizen/saduIdleChoices";
 import { markSaduIdleWake } from "./platform/tizen/saduIdleWake";
@@ -18,7 +23,6 @@ const Idle = () => {
   document.documentElement.lang = language;
   document.documentElement.dir = language === "ar" ? "rtl" : "ltr";
   const data = useDashboardData(visible, true, {
-    includeNassr: false,
     teams: choices?.teams,
     city: choices?.city,
   });
@@ -60,12 +64,6 @@ const Idle = () => {
       window.removeEventListener("pointerup", exit, true);
     };
   }, []);
-  return (
-    <SaduIdleCard
-      now={now}
-      weather={data.weather?.current}
-      matches={data.hilal}
-    />
-  );
+  return <SaduIdleCard now={now} weather={data.weather?.current} matches={mergedMatches(data.fixtures ?? [])} />;
 };
 render(<Idle />, document.body);

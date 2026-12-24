@@ -2,7 +2,7 @@ import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import {
-  bothTeams,
+  mergedMatches,
   setClockHours,
   setHijriShift,
   setSaduLanguage,
@@ -43,7 +43,6 @@ const MINUTE_MS = 60000;
 const Idle = () => {
   const [now, setNow] = useState(Date.now());
   const data = useDashboardData(true, settings.showWeather, {
-    includeNassr: true,
     teams: settings.saduTeams,
     city: settings.saduCity,
     matchesEnabled: settings.saduShowMatches,
@@ -63,7 +62,7 @@ const Idle = () => {
       showTime={settings.showTime}
       showDate={settings.showDate}
       weather={data.weather?.current}
-      matches={settings.saduShowMatches ? bothTeams(data.hilal ?? [], data.nassr ?? []) : undefined}
+      matches={settings.saduShowMatches ? mergedMatches(data.fixtures ?? []) : undefined}
     />
   );
 };

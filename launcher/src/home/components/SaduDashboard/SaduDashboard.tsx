@@ -20,14 +20,15 @@ import type { HomeEnvironment } from "../../types";
 import { HomeControl } from "../HomeControl/HomeControl";
 
 import {
-  bothTeams,
   displayScore,
   formatFullDate,
   formatHijri,
   formatTime,
+  type Match,
   matchLeague,
   matchState,
   matchTeams,
+  mergedMatches,
   saduCityName,
   setClockHours,
   setHijriShift,
@@ -36,7 +37,7 @@ import {
   useDashboardData,
 } from "./dashboardData";
 import { DetailSheet } from "./DetailSheet";
-import { MatchDetails } from "./MatchDetails";
+import { MatchCenter } from "./MatchCenter/MatchCenter";
 import { MatchKickoff } from "./MatchKickoff";
 import { teamName } from "./names";
 import { PrayerDetails } from "./PrayerDetails";
@@ -45,6 +46,7 @@ import styles from "./SaduDashboard.module.css";
 import { SaduIdleCard } from "./SaduIdle/SaduIdleCard";
 import { useSaduIdle } from "./SaduIdle/useSaduIdle";
 import { TeamBadge } from "./TeamBadge";
+import { TEAM_KEYS, teamSlot } from "./teamKeys";
 import { type WeatherAlert, weatherAlert } from "./weatherAlert";
 import { WeatherDetails } from "./WeatherDetails";
 import { describeWeather, WeatherIcon } from "./WeatherIcon";
@@ -61,7 +63,7 @@ const describeAlert = (alert: WeatherAlert, t: ReturnType<typeof useTranslation>
   return t(alert.kind === "storm" ? "sadu.alertStorm" : "sadu.alertRain", { time: formatTime(alert.at) });
 };
 
-export const dashboardKeys = ["sadu-prayer", "sadu-weather", "sadu-hilal", "sadu-nassr"] as const;
+export const dashboardKeys = ["sadu-prayer", "sadu-weather", ...TEAM_KEYS] as const;
 type Card = (typeof dashboardKeys)[number];
 
 export const SaduDashboard = memo(
@@ -93,7 +95,7 @@ export const SaduDashboard = memo(
       minutes: preferences.saduIdleMinutes,
       mediaPlaying: () => isMediaPlaying(inputPlayback),
     });
-    const [matchIndex, setMatchIndex] = useState(0);
+    const matchKeys = useRef<(key: string) => void>(null);
     // The card whose details are on screen; it outlives `card` while the sheet shrinks back.
     const [shown, setShown] = useState<Card>();
     const [pageVisible, setPageVisible] = useState(!document.hidden);
@@ -103,12 +105,15 @@ export const SaduDashboard = memo(
       city: preferences.saduCity,
       matchesEnabled: preferences.saduShowMatches,
     });
-    // Internal keys stay "sadu-hilal" / "sadu-nassr"; they are the owner's two team slots.
-    const title: Record<Card, string> = {
-      "sadu-prayer": t("sadu.prayerTimes"),
-      "sadu-weather": t("sadu.weatherOf", { city: saduCityName() }),
-      "sadu-hilal": language === "ar" ? preferences.saduTeams[0].ar : preferences.saduTeams[0].en,
-      "sadu-nassr": language === "ar" ? preferences.saduTeams[1].ar : preferences.saduTeams[1].en,
+    const teamTitle = (slot: number) => {
+      const team = preferences.saduTeams[slot];
+      return (language === "ar" ? team?.ar : team?.en) ?? "";
+    };
+    const titleOf = (key: Card) => {
+      if (key === "sadu-prayer") {
+        return t("sadu.prayerTimes");
+      }
+      return key === "sadu-weather" ? t("sadu.weatherOf", { city: saduCityName() }) : teamTitle(teamSlot(key));
     };
     useEffect(() => {
       const update = () => setPageVisible(!document.hidden);
@@ -116,32 +121,21 @@ export const SaduDashboard = memo(
       return () => document.removeEventListener("visibilitychange", update);
     }, []);
     const close = useRef<HTMLButtonElement>(null);
-    const hilal = upcomingMatches(data.hilal, now);
-    const nassr = upcomingMatches(data.nassr, now);
-    // When the two teams play each other, the second row shows its team's following game instead of a copy.
-    const secondRow = Math.max(
-      0,
-      nassr.findIndex((match) => match.id !== hilal[0]?.id),
+    const fixtures = preferences.saduTeams.map((_, slot) => upcomingMatches(data.fixtures?.[slot], now));
+    // When two of the teams meet, the second one's row shows its following game instead of a copy.
+    const rows = fixtures.reduce<(Match | undefined)[]>(
+      (taken, games) => [...taken, games.find((game) => !taken.some((other) => other?.id === game.id))],
+      [],
     );
+    const idleMatches = mergedMatches(fixtures);
     if (card && card !== shown) {
       setShown(card);
-      setMatchIndex(card === "sadu-nassr" ? secondRow : 0);
     }
-    const rows = { "sadu-hilal": hilal[0], "sadu-nassr": nassr[secondRow] };
-    const idleMatches = bothTeams(hilal, nassr);
     const currentWeather = data.weather?.current;
     const weatherCode = currentWeather?.weather_code;
     const weatherState = describeWeather(weatherCode);
-    const matches = (card ?? shown) === "sadu-hilal" ? hilal : nassr;
-
-    const subtitle: Record<Card, string> = {
-      "sadu-prayer": saduCityName() + " · " + formatHijri(now),
-      "sadu-weather": formatFullDate(now),
-      "sadu-hilal": t("sadu.matchesOf", { team: title["sadu-hilal"] }),
-      "sadu-nassr": t("sadu.matchesOf", { team: title["sadu-nassr"] }),
-    };
     const matchesNote = () => {
-      if (data.hilal) {
+      if (data.fixtures) {
         return t("sadu.noFixture");
       }
       return t(data.matchesFailed ? "sadu.matchesOffline" : "sadu.matchesLoading");
@@ -232,20 +226,17 @@ export const SaduDashboard = memo(
         event.preventDefault();
         if (idle) {
           wake();
-        } else if (event.key === "Escape" || event.keyCode === 10009 || event.key === "Enter") {
+        } else if (event.key === "Escape" || event.keyCode === 10009) {
           onClose();
-        } else if (card === "sadu-hilal" || card === "sadu-nassr") {
-          if (event.key === "ArrowDown" || event.key === "ArrowLeft") {
-            setMatchIndex((index) => Math.min(index + 1, Math.max(0, matches.length - 1)));
-          }
-          if (event.key === "ArrowUp" || event.key === "ArrowRight") {
-            setMatchIndex((index) => Math.max(0, index - 1));
-          }
+        } else if (teamSlot(card) >= 0) {
+          matchKeys.current?.(event.key);
+        } else if (event.key === "Enter") {
+          onClose();
         }
       };
       window.addEventListener("keydown", handle, true);
       return () => window.removeEventListener("keydown", handle, true);
-    }, [card, idle, matches.length, onClose, wake, endIdle]);
+    }, [card, idle, onClose, wake, endIdle]);
 
     return (
       <>
@@ -257,7 +248,7 @@ export const SaduDashboard = memo(
                 registered={visible}
                 controlKey="sadu-prayer"
                 className={styles.card + " " + styles.prayer}
-                title={title["sadu-prayer"]}
+                title={titleOf("sadu-prayer")}
               >
                 <PrayerSummary active={visible && pageVisible && !idle && !card} />
               </HomeControl>
@@ -270,7 +261,7 @@ export const SaduDashboard = memo(
                 registered={visible}
                 controlKey="sadu-weather"
                 className={styles.card + " " + styles.weather}
-                title={title["sadu-weather"]}
+                title={titleOf("sadu-weather")}
               >
                 <GlassSurface />
                 <div>
@@ -299,10 +290,14 @@ export const SaduDashboard = memo(
                 </div>
               </HomeControl>
             )}
-            <div class={styles.scoreboard} hidden={!preferences.saduShowMatches}>
+            <div
+              class={styles.scoreboard}
+              data-tight={rows.length > 2 ? "true" : undefined}
+              hidden={!preferences.saduShowMatches}
+            >
               <GlassSurface />
-              {(["sadu-hilal", "sadu-nassr"] as const).map((key, row) => {
-                const match = rows[key];
+              {rows.map((match, row) => {
+                const key = TEAM_KEYS[row];
                 const teams = match ? matchTeams(match) : [];
                 const status = match ? matchState(match) : undefined;
                 const live = status?.type?.state === "in";
@@ -316,7 +311,7 @@ export const SaduDashboard = memo(
                       registered={preferences.saduShowMatches}
                       controlKey={key}
                       className={styles.match}
-                      title={title[key]}
+                      title={teamTitle(row)}
                     >
                       <span class={styles.teamStrip}>
                         {teams.map((team, index) => (
@@ -344,7 +339,7 @@ export const SaduDashboard = memo(
                       </span>
                       <span class={styles.kickoff}>
                         <span class={styles.matchLeague} data-match-league>
-                          {league || title[key]}
+                          {league || teamTitle(row)}
                         </span>
                         {ended && <span>{t("sadu.elapsed")}</span>}
                         {match && !live && !ended && (
@@ -370,29 +365,35 @@ export const SaduDashboard = memo(
           open={Boolean(card)}
           kind={shown}
           origin={shown ? env.nodes.get(shown) : undefined}
-          label={shown ? title[shown] : ""}
+          label={shown ? titleOf(shown) : ""}
           onClosed={() => setShown(undefined)}
         >
-          {shown && (
+          {shown && teamSlot(shown) < 0 && (
             <div class={styles.heading}>
               <div>
-                <h2>{title[shown]}</h2>
-                <span class={styles.subtitle}>{subtitle[shown]}</span>
+                <h2>{titleOf(shown)}</h2>
+                <span class={styles.subtitle}>
+                  {shown === "sadu-prayer" ? saduCityName() + " · " + formatHijri(now) : formatFullDate(now)}
+                </span>
               </div>
               <button ref={close} class={styles.back} onClick={onClose}>
                 {t("sadu.back")}
               </button>
             </div>
           )}
-          {shown && <i class={styles.cutBand} aria-hidden="true" />}
+          {shown && teamSlot(shown) < 0 && <i class={styles.cutBand} aria-hidden="true" />}
           {shown === "sadu-prayer" && <PrayerDetails now={now} active={Boolean(card) && pageVisible} />}
           {shown === "sadu-weather" &&
             (data.weather ? <WeatherDetails weather={data.weather} now={now} /> : <p>{t("sadu.weatherPending")}</p>)}
-          {(shown === "sadu-hilal" || shown === "sadu-nassr") && (
-            <MatchDetails
-              fixtures={matches}
-              chosen={Math.min(matchIndex, Math.max(0, matches.length - 1))}
-              onChoose={setMatchIndex}
+          {teamSlot(shown) >= 0 && (
+            <MatchCenter
+              // Another team is another sheet: its own game, its own tab.
+              key={shown}
+              keys={matchKeys}
+              team={preferences.saduTeams[teamSlot(shown)]}
+              upcoming={fixtures[teamSlot(shown)] ?? []}
+              first={rows[teamSlot(shown)]?.id}
+              onClose={onClose}
             />
           )}
         </DetailSheet>

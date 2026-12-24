@@ -24,6 +24,8 @@ describe("a game that has started", () => {
       "ksa.1/scoreboard?dates=20261227",
     ]);
     expect(scoreboards([match("a", -2, "post")], now)).toEqual([]);
+    const gulf = { ...match("g", -1), league: { name: "Arabian Gulf Cup", slug: "global.gulf_cup" } };
+    expect(scoreboards([gulf], now)).toEqual(["global.gulf_cup/scoreboard?dates=20261227"]);
   });
 
   test("takes score and state from the scoreboard and keeps its league", () => {
@@ -42,8 +44,8 @@ test("looks every 20 seconds during a game, and wakes for the next kick-off", ()
 describe("saved matches", () => {
   beforeEach(() => localStorage.clear());
   test("come back only for the same two teams", () => {
-    saveMatches({ key: "929,817", at: now, hilal: [match("a", 5)], nassr: [] });
-    expect(readMatches("929,817")?.hilal[0].id).toBe("a");
+    saveMatches({ key: "929,817", at: now, fixtures: [[match("a", 5)], []] });
+    expect(readMatches("929,817")?.fixtures[0][0].id).toBe("a");
     expect(readMatches("929,2276")).toBeUndefined();
   });
 });

@@ -48,6 +48,13 @@ const teams: Record<string, string> = {
   alwahda: "الوحدة",
   alnasr: "النصر",
   alhilal: "الهلال",
+  aladalah: "العدالة",
+  alanwar: "الأنوار",
+  albukayriyah: "البكيرية",
+  altai: "الطائي",
+  alula: "العلا",
+  alzulfi: "الزلفي",
+  jeddah: "جدة",
 };
 
 const venues: Record<string, string> = {

@@ -171,6 +171,7 @@ export interface Weather {
 export interface Team {
   homeAway?: "home" | "away";
   score?: number | string | { displayValue?: string; value?: number };
+  shootoutScore?: number;
   team: { color?: string; displayName: string; id?: string; logo?: string };
   uniform?: { alternateColor?: string; color?: string };
 }
@@ -194,19 +195,13 @@ export interface Match {
   status?: MatchStatus;
 }
 
-interface MatchReport {
-  gameInfo?: { officials?: { displayName: string }[]; venue?: { fullName: string } };
-  header?: { competitions?: Competition[] };
-  rosters?: { team: { id?: string }; uniform?: Team["uniform"] }[];
-}
-
 interface DashboardData {
   /** Dust in the air now, micrograms per cubic metre. */
   dust?: number;
-  hilal?: Match[];
+  /** The fixtures of each chosen team, in the owner's order. */
+  fixtures?: Match[][];
   /** The first load failed and nothing is saved: the card says so instead of "no matches". */
   matchesFailed?: boolean;
-  nassr?: Match[];
   weather?: Weather;
   weatherAt?: number;
 }
@@ -227,13 +222,14 @@ const airUrl = () =>
   "&longitude=" +
   place.longitude +
   "&current=dust";
-const loadDust = async () => (await request<{ current?: { dust?: number } }>(airUrl())).current?.dust;
-const espn = "https://site.api.espn.com/apis/site/v2/sports/soccer/";
-const schedule = (id: number) => espn + "all/teams/" + id + "/schedule?fixture=true";
+const loadDust = async () => (await loadJson<{ current?: { dust?: number } }>(airUrl())).current?.dust;
+export const ESPN = "https://site.api.espn.com/apis/site/v2/sports/soccer/";
+const schedule = (id: string) => ESPN + "all/teams/" + id + "/schedule?fixture=true";
 const REQUEST_TIMEOUT_MS = 10 * 1000;
 const RETRY_MS = 60 * 1000;
 const WEATHER_MS = 20 * 60 * 1000;
-const request = async <T>(url: string, fresh = false): Promise<T> => {
+/** Any JSON over the network, with a time limit. */
+export const loadJson = async <T>(url: string, fresh = false): Promise<T> => {
   // A connection that hangs must not keep the cards waiting for good.
   // eslint-disable-next-line compat/compat -- older engines go without the timeout
   const abort = typeof AbortController === "function" ? new AbortController() : undefined;
@@ -249,30 +245,26 @@ const request = async <T>(url: string, fresh = false): Promise<T> => {
   }
 };
 
-const loadEvents = async (url: string) => (await request<{ events?: Match[] }>(url, true)).events ?? [];
+const loadEvents = async (url: string) => (await loadJson<{ events?: Match[] }>(url, true)).events ?? [];
 
 export const useDashboardData = (
   visible: boolean,
   weatherEnabled: boolean,
   options: {
     city?: Readonly<WeatherLocation> | null;
-    includeNassr?: boolean;
     matchesEnabled?: boolean;
     teams?: readonly SaduTeam[];
   } = {},
 ) => {
-  const includeNassr = options.includeNassr !== false;
   const matchesEnabled = options.matchesEnabled !== false;
-  const first = options.teams?.[0]?.id ?? 929;
-  const second = options.teams?.[1]?.id ?? 817;
+  const teamsKey = (options.teams?.length ? options.teams.map((team) => team.id) : [929, 817]).join(",");
   setSaduCity(options.city ?? null);
   const placeKey = place.latitude + "," + place.longitude;
-  const teamsKey = first + "," + (includeNassr ? second : "");
   // The last good answers survive a restart, so Home never opens on empty cards.
   const [data, setData] = useState<DashboardData>(() => {
     const matches = readMatches(teamsKey);
     const weather = readWeather<Weather>(placeKey, Date.now());
-    return { hilal: matches?.hilal, nassr: matches?.nassr, weather: weather?.weather, weatherAt: weather?.at };
+    return { fixtures: matches?.fixtures, weather: weather?.weather, weatherAt: weather?.at };
   });
   const savedMatches = useRef<SavedMatches>();
   const savedPlace = useRef(placeKey);
@@ -301,7 +293,7 @@ export const useDashboardData = (
       }
       busy = true;
       try {
-        const weather = await request<Weather>(weatherUrl());
+        const weather = await loadJson<Weather>(weatherUrl());
         if (active) {
           const at = Date.now();
           saveWeather({ place: placeKey, at, weather });
@@ -341,8 +333,8 @@ export const useDashboardData = (
     if (savedMatches.current?.key !== teamsKey) {
       // Another team was chosen: never show the previous team's fixtures while the new ones load.
       const stored = readMatches(teamsKey);
-      savedMatches.current = stored ?? { key: teamsKey, at: 0, hilal: [], nassr: [] };
-      setData((current) => ({ ...current, hilal: stored?.hilal, nassr: stored?.nassr, matchesFailed: false }));
+      savedMatches.current = stored ?? { key: teamsKey, at: 0, fixtures: teamsKey.split(",").map(() => []) };
+      setData((current) => ({ ...current, fixtures: stored?.fixtures, matchesFailed: false }));
     }
     const refresh = async () => {
       window.clearTimeout(timer);
@@ -351,41 +343,36 @@ export const useDashboardData = (
         return;
       }
       busy = true;
-      let { at, hilal, nassr } = saved;
+      let { at, fixtures } = saved;
       let failed = false;
       const age = Date.now() - at;
       if (age < 0 || age > SCHEDULE_AGE_MS) {
         try {
-          const [home, away] = await Promise.all([
-            loadEvents(schedule(first)),
-            includeNassr ? loadEvents(schedule(second)) : Promise.resolve<Match[]>([]),
-          ]);
+          const next = await Promise.all(teamsKey.split(",").map((id) => loadEvents(schedule(id))));
           at = Date.now();
-          hilal = keepStarted(hilal, home, at);
-          nassr = keepStarted(nassr, away, at);
+          fixtures = next.map((events, slot) => keepStarted(fixtures[slot] ?? [], events, at));
         } catch {
           failed = true;
         }
       }
       const boards = await Promise.all(
-        scoreboards([...hilal, ...nassr], Date.now()).map((path) => loadEvents(espn + path).catch(() => [])),
+        scoreboards(mergedMatches(fixtures), Date.now()).map((path) => loadEvents(ESPN + path).catch(() => [])),
       );
       busy = false;
       if (!active) {
         return;
       }
       for (const board of boards) {
-        hilal = withScores(hilal, board);
-        nassr = withScores(nassr, board);
+        fixtures = fixtures.map((events) => withScores(events, board));
       }
-      savedMatches.current = { key: teamsKey, at, hilal, nassr };
+      savedMatches.current = { key: teamsKey, at, fixtures };
       if (at) {
         saveMatches(savedMatches.current);
-        setData((current) => ({ ...current, hilal, nassr, matchesFailed: false }));
+        setData((current) => ({ ...current, fixtures, matchesFailed: false }));
       } else {
         setData((current) => ({ ...current, matchesFailed: true }));
       }
-      const wait = nextLook([...hilal, ...nassr], Date.now());
+      const wait = nextLook(mergedMatches(fixtures), Date.now());
       timer = window.setTimeout(refresh, failed ? Math.min(wait, RETRY_MS) : wait);
     };
     const now = () => void refresh();
@@ -396,7 +383,7 @@ export const useDashboardData = (
       window.clearTimeout(timer);
       window.removeEventListener("online", now);
     };
-  }, [visible, matchesEnabled, includeNassr, first, second, teamsKey]);
+  }, [visible, matchesEnabled, teamsKey]);
   return data;
 };
 
@@ -424,11 +411,11 @@ export const upcomingMatches = (events: Match[] | undefined, now: number) =>
     })
     .sort((first, second) => Date.parse(first.date) - Date.parse(second.date));
 
-/** The fixtures of both teams in order, a game between the two only once. */
-export const bothTeams = (first: readonly Match[], second: readonly Match[]) =>
-  [...first, ...second.filter((game) => !first.some((other) => other.id === game.id))].sort(
-    (one, other) => Date.parse(one.date) - Date.parse(other.date),
-  );
+/** The fixtures of all teams in order, a game between two of them only once. */
+export const mergedMatches = (fixtures: readonly (readonly Match[])[]) =>
+  fixtures
+    .reduce<Match[]>((all, games) => all.concat(games.filter((game) => !all.some((other) => other.id === game.id))), [])
+    .sort((one, other) => Date.parse(one.date) - Date.parse(other.date));
 
 export const matchTeams = (match: Match) => {
   const competitors = match.competitions[0]?.competitors ?? [];
@@ -453,7 +440,8 @@ export const teamLogo = (entry: Team) => {
   if (entry.team.logo?.startsWith("https://")) {
     return entry.team.logo;
   }
-  if (entry.team.id && /^\d+$/.test(entry.team.id)) {
+  // An empty logo means ESPN has none: its usual address would be a broken picture.
+  if (entry.team.logo !== "" && entry.team.id && /^\d+$/.test(entry.team.id)) {
     return "https://a.espncdn.com/i/teamlogos/soccer/500/" + entry.team.id + ".png";
   }
   return undefined;
@@ -490,41 +478,24 @@ export const matchLeague = (match: Match) => {
     "UEFA Super Cup": "كأس السوبر الأوروبي",
     "FIFA Intercontinental Cup": "كأس القارات للأندية",
     "Club Friendly": "مباراة ودية",
+    "International Friendly": "مباراة ودية دولية",
+    "FIFA World Cup": "كأس العالم",
+    "FIFA Club World Cup": "كأس العالم للأندية",
+    "FIFA World Cup Qualifying - AFC": "تصفيات كأس العالم · آسيا",
+    "FIFA World Cup Qualifying - UEFA": "تصفيات كأس العالم · أوروبا",
+    "FIFA World Cup Qualifying - CAF": "تصفيات كأس العالم · أفريقيا",
+    "FIFA World Cup Qualifying - CONMEBOL": "تصفيات كأس العالم · أمريكا الجنوبية",
+    "FIFA World Cup Qualifying - Concacaf": "تصفيات كأس العالم · الكونكاكاف",
+    "AFC Asian Cup": "كأس آسيا",
+    "Arabian Gulf Cup": "كأس الخليج العربي",
+    "Africa Cup of Nations": "كأس أمم أفريقيا",
+    "UEFA European Championship": "كأس أمم أوروبا",
+    "UEFA Nations League": "دوري الأمم الأوروبية",
+    "Copa América": "كوبا أمريكا",
+    "Concacaf Gold Cup": "الكأس الذهبية",
   };
   // ESPN names leagues in English already.
   return byLanguage(translated[name] ?? name, name);
-};
-
-export const useMatchReport = (match: Match | undefined) => {
-  const [cachedSummary, setReport] = useState<{ id: string; data: MatchReport }>();
-  const id = match?.id;
-  const league = match?.league?.slug ?? match?.league?.abbreviation;
-  const live = match ? matchState(match)?.type?.state === "in" : false;
-  useEffect(() => {
-    if (!id || !/^\d+$/.test(id) || !league || !/^[a-z0-9.]+$/.test(league)) {
-      return;
-    }
-    let active = true;
-    const update = () => {
-      if (document.hidden) {
-        return;
-      }
-      void request<MatchReport>(espn + league + "/summary?event=" + id, true)
-        .then((data) => {
-          if (active) {
-            setReport({ id, data });
-          }
-        })
-        .catch(() => {});
-    };
-    update();
-    const timer = window.setInterval(update, live ? 15000 : 60000);
-    return () => {
-      active = false;
-      window.clearInterval(timer);
-    };
-  }, [id, league, live]);
-  return cachedSummary?.id === id ? cachedSummary?.data : undefined;
 };
 
 export const nextHours = (weather: Weather, now: number) =>

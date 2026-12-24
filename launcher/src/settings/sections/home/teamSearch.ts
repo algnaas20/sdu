@@ -13,9 +13,15 @@ const matches = (query: string, ...names: string[]) => {
 const startsFirst = (query: string, name: string) => (normalizeSearch(name).startsWith(normalizeSearch(query)) ? 0 : 1);
 
 /** Countries suggested while the owner types (Arabic or English), best match first. */
+const national = (country: CatalogCountry) => country.id.startsWith("nt-");
+// A country typed by name also offers the group its national team is in.
 export const findCountries = (query: string): CatalogCountry[] =>
   teamCatalog
-    .filter((country) => matches(query, country.ar, country.en))
+    .filter(
+      (country) =>
+        matches(query, country.ar, country.en) ||
+        (national(country) && country.teams.some((team) => startsFirst(query, team.ar) === 0)),
+    )
     .sort((first, second) => startsFirst(query, first.ar) - startsFirst(query, second.ar));
 
 /** The country list a team belongs to (first one when it is in two lists). */

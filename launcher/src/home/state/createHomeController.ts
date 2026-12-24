@@ -5,6 +5,7 @@ import type { MessageKey } from "../../shared/i18n/catalogues";
 import { createInputScope } from "../../shared/input/createInputScope";
 import { focusControl } from "../../shared/navigation/focusControl";
 import { createStore } from "../../shared/state/createStore";
+import { TEAM_KEYS } from "../components/SaduDashboard/teamKeys";
 import { ADD_APPS_KEY } from "../homeControls";
 import {
   dockInputs,
@@ -23,7 +24,7 @@ import { revealHorizontalItem } from "./horizontalScroll";
 const HEADER_KEYS = ["gear", "samsung-home-shortcut"] as const;
 // The update label sits between the gear and the Samsung button and joins the row only while it can be pressed.
 const UPDATE_KEY = "sdu-update";
-const PRAYER_LEFT_SOURCES = new Set(["sadu-hilal", "sadu-nassr", "samsung-home-shortcut"]);
+const PRAYER_LEFT_SOURCES = new Set<string>([...TEAM_KEYS, "samsung-home-shortcut"]);
 // Reserve 16px for the focus outline beyond the 112px top and 80px bottom fades.
 const TOP_SCROLL_CLEARANCE = 128;
 const BOTTOM_SCROLL_CLEARANCE = 96;
@@ -171,7 +172,7 @@ export const createHomeController = (
     const preferences = settings.getSnapshot();
     return [
       ...(preferences.showWeather ? ["sadu-weather"] : []),
-      ...(preferences.saduShowMatches ? ["sadu-hilal", "sadu-nassr"] : []),
+      ...(preferences.saduShowMatches ? TEAM_KEYS.slice(0, preferences.saduTeams.length) : []),
     ];
   };
   let prayerReturn = "sadu-weather";
@@ -248,7 +249,7 @@ export const createHomeController = (
     // The owner can hide the prayer and the matches cards; hidden cards are not in any row.
     const saduRows = [
       [...(preferences.saduShowPrayer ? ["sadu-prayer"] : []), ...(preferences.showWeather ? ["sadu-weather"] : [])],
-      ...(preferences.saduShowMatches ? [["sadu-hilal"], ["sadu-nassr"]] : []),
+      ...(preferences.saduShowMatches ? TEAM_KEYS.slice(0, preferences.saduTeams.length).map((key) => [key]) : []),
     ].filter((row) => row.length > 0);
     if (document.documentElement.dir === "rtl") {
       saduRows.forEach((row) => row.reverse());

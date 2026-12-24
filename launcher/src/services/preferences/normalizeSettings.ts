@@ -58,9 +58,15 @@ const team = (value: unknown): SaduTeam | null => {
     : null;
 };
 // Exactly two slots; a damaged slot falls back to its default team.
+/** Home follows one to four teams, clubs or national teams. */
+export const SADU_TEAMS_MAX = 4;
 export const normalizeSaduTeams = (value: unknown, fallback: readonly SaduTeam[]): SaduTeam[] => {
   const list = Array.isArray(value) ? value : [];
-  return fallback.map((slot, index) => team(list[index]) ?? { ...slot });
+  const chosen = list
+    .slice(0, SADU_TEAMS_MAX)
+    .map((entry, index) => team(entry) ?? (fallback[index] && { ...fallback[index] }))
+    .filter((entry) => entry !== undefined);
+  return list.some((entry) => team(entry)) ? chosen : fallback.map((slot) => ({ ...slot }));
 };
 
 // Validate current-schema values before publishing a snapshot or writing storage.

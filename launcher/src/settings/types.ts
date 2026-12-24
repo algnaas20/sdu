@@ -83,7 +83,9 @@ export interface SettingsActions {
   setSaduShowMatches(visible: boolean): void;
   setSaduShowPrayer(visible: boolean): void;
   setSaduSourcePin(port: string, pinned: boolean): void;
-  setSaduTeam(slot: 0 | 1, team: SaduTeam): void;
+  setSaduTeam(slot: number, team: SaduTeam): void;
+  /** How many teams Home shows: more adds suggestions to change, fewer drops the last ones. */
+  setSaduTeamCount(count: number): void;
   setTempUnit(unit: TemperatureUnit): void;
   setTimeFormat(format: TimeFormat | "none"): void;
   setTimeVisible(visible: boolean): void;

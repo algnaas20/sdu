@@ -15,6 +15,7 @@ import { countryOf, findCountries, findTeams } from "./teamSearch";
 import { usePickerEditor } from "./usePickerEditor";
 
 const QUERY_MAX_LENGTH = 40;
+const TITLES = ["sadu.team1", "sadu.team2", "sadu.team3", "sadu.team4"] as const;
 
 export const SaduTeamField = ({
   slot,
@@ -22,7 +23,7 @@ export const SaduTeamField = ({
   actions,
   active,
 }: {
-  slot: 0 | 1;
+  slot: number;
   settings: SettingsSnapshot;
   actions: SettingsActions;
   active: boolean;
@@ -50,7 +51,7 @@ export const SaduTeamField = ({
     setCountryQuery("");
     editor.close();
   };
-  const title = t(slot === 0 ? "sadu.team1" : "sadu.team2");
+  const title = t(TITLES[slot] ?? "sadu.team1");
   return (
     <InputScopeContext.Provider value={editor.inputScope}>
       <SettingsField

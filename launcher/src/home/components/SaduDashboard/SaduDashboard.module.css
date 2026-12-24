@@ -702,13 +702,6 @@ html[data-performance-mode="true"] .wallpaper {
   object-fit: contain;
 }
 
-.detail[data-kind="sadu-hilal"],
-.detail[data-kind="sadu-nassr"],
-.detail[data-kind="sadu-weather"] {
-  width: 1130px;
-  padding: 40px 48px;
-}
-
 .weather .weatherRange {
   margin-top: 6px;
   color: #ecdac4;
@@ -797,134 +790,37 @@ html[data-performance-mode="true"] .wallpaper {
   font-size: 21px;
 }
 
-.fixtureDetail {
-  display: grid;
-  grid-template-columns: 1fr minmax(220px, 0.9fr) 1fr;
-  align-items: center;
-  margin: 24px 0 12px;
-  padding: 25px 15px;
-  border: 1px solid #ffffff3d;
-  border-radius: 27px;
-  background: radial-gradient(ellipse at center, #f2d6ae1c, #ffffff0f 70%);
+/* Three or four teams: closer rows with a hairline between them, so the card ends above the names of the dock. */
+.scoreboard[data-tight="true"] {
+  padding: 16px 19px 12px;
+
+  .match {
+    height: 100px;
+    padding: 6px 12px;
+  }
+
+  .teamStrip {
+    margin-top: 0;
+  }
+
+  .kickoff {
+    margin-top: 3px;
+  }
+
+  .cutBand {
+    height: 1px;
+    margin: 4px 14px;
+    background: #ffe6c833;
+    -webkit-mask-image: none;
+  }
 }
 
-.teamDetail {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  color: #f8e5cd;
-  text-align: center;
-}
-
-.teamDetail:nth-child(2) {
-  grid-column: 3;
-  grid-row: 1;
-}
-
-.teamDetail strong {
-  margin: 12px 0 2px;
-  font:
-    600 30px "Sadu Kufi",
-    sans-serif;
-}
-
-.teamDetail > span,
-.teamColors {
-  color: #d5c0aa;
-  font-size: 22px;
-}
-
-.teamColors,
-.matchInfo,
-.matchInfo span {
-  display: flex;
-  align-items: center;
-}
-
-.teamColors {
-  margin-top: 8px;
-}
-
-.teamColors svg,
-.teamColors i,
-.matchInfo svg {
-  width: 24px;
-  height: 24px;
-  margin-left: 8px;
-}
-
-.teamColors i {
-  border: 1px solid #e6d4c2aa;
-  border-radius: 7px;
-  margin-right: 8px;
-}
-
-.matchInfo {
-  flex-wrap: wrap;
-  color: #e9ceb5;
-  font-size: 25px;
-}
-
-.matchInfo span {
-  margin: 10px 0 4px 34px;
-}
-
-.kickoffDetail {
-  grid-column: 2;
-  grid-row: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  color: #e9ceb5;
-}
-
-.kickoffDetail strong {
-  margin-top: 10px;
-  color: #fff0d6;
-  font-size: 50px;
-}
-
-.kickoffDetail [data-live="true"] {
-  color: #ffc0a7;
-}
-
-.fixturePicker {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-column-gap: 12px;
-  margin-top: 19px;
-}
-
-.fixturePicker button {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  padding: 12px 16px;
-  border-radius: 20px;
-  background: #d3b5a01a;
-  text-align: right;
-  font-size: 23px;
-}
-
-.fixturePicker button[aria-pressed="true"] {
-  border-color: #f6ddcb;
-  background: #ffffff3d;
-}
-
-.fixturePicker button b {
-  max-width: 100%;
-  overflow: hidden;
-  margin-top: 6px;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.fixtureActions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-top: 22px;
+/* The match sheet lays itself out (MatchCenter.module.css). */
+.detail[data-kind^="sadu-hilal"],
+.detail[data-kind^="sadu-nassr"],
+.detail[data-kind^="sadu-team"] {
+  width: 1560px;
+  padding: 34px 44px 30px;
 }
 
 .weatherHero {
@@ -1050,6 +946,7 @@ html[data-performance-mode="true"] .wallpaper {
 
 .detail[data-kind="sadu-weather"] {
   width: 1420px;
+  padding: 40px 48px;
 }
 
 .forecastColumns {
@@ -1121,8 +1018,7 @@ html[data-performance-mode="true"] .wallpaper {
    steps run Fajr -> Isha and the home team comes first. The dashboard's two columns keep their places. */
 html[dir="ltr"] .card,
 html[dir="ltr"] .match,
-html[dir="ltr"] .matchScore,
-html[dir="ltr"] .fixturePicker button {
+html[dir="ltr"] .matchScore {
   direction: ltr;
   text-align: left;
 }

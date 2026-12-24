@@ -1,7 +1,15 @@
 import type { SettingsStore, SettingsValues } from "../../contracts/preferences";
 import { SADU_HOME_LIMIT, saduAppOrder } from "../../home/saduApps";
 import { DEFAULT_SETTINGS } from "../../services/preferences/defaults";
+import { SADU_TEAMS_MAX } from "../../services/preferences/normalizeSettings";
 import type { SettingsActions, SettingsServices } from "../types";
+
+const SUGGESTED_TEAMS = [
+  { id: 929, ar: "الهلال", en: "Al Hilal" },
+  { id: 817, ar: "النصر", en: "Al Nassr" },
+  { id: 655, ar: "السعودية", en: "Saudi Arabia" },
+  { id: 2276, ar: "الاتحاد", en: "Al Ittihad" },
+];
 
 export const createSettingsActions = (
   settings: SettingsStore,
@@ -24,6 +32,11 @@ export const createSettingsActions = (
       const next = settings.getSnapshot().saduTeams.slice();
       next[slot] = team;
       commit({ saduTeams: next });
+    },
+    setSaduTeamCount(count) {
+      const chosen = settings.getSnapshot().saduTeams;
+      const more = SUGGESTED_TEAMS.filter((team) => !chosen.some((entry) => entry.id === team.id));
+      commit({ saduTeams: [...chosen, ...more].slice(0, Math.max(1, Math.min(SADU_TEAMS_MAX, count))) });
     },
     setSaduIdleEnabled: (saduIdleEnabled) => commit({ saduIdleEnabled }),
     setSaduIdleMinutes: (saduIdleMinutes) => commit({ saduIdleMinutes }),

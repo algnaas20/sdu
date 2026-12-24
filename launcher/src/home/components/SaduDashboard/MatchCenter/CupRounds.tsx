@@ -1,0 +1,79 @@
+import { useTranslation } from "../../../../shared/i18n/useTranslation";
+import { teamName } from "../names";
+
+import styles from "./MatchCenter.module.css";
+import type { cupRoad, CupRound } from "./matchReport";
+import { Tie } from "./Tie";
+
+const ROUND_NAMES: readonly (readonly [RegExp, Parameters<ReturnType<typeof useTranslation>["t"]>[0]])[] = [
+  [/-64$/, "sadu.round64"],
+  [/-32$/, "sadu.round32"],
+  [/-16$/, "sadu.round16"],
+  [/^quarter/, "sadu.roundQuarter"],
+  [/^semi/, "sadu.roundSemi"],
+  [/^final/, "sadu.roundFinal"],
+  [/play-?off/, "sadu.roundPlayoff"],
+];
+
+const NOTES = { failed: "sadu.centerFailed", loading: "sadu.centerLoading", ready: "sadu.roundsNotDrawn" } as const;
+
+/** The road to the final, or one earlier round by itself. Whoever went out is dimmed; the rest are still in. */
+export const CupRounds = ({
+  earlier,
+  road,
+  teamIds,
+  state,
+}: {
+  earlier?: CupRound;
+  road: ReturnType<typeof cupRoad>["road"];
+  state: "failed" | "loading" | "ready";
+  teamIds: readonly string[];
+}) => {
+  const { t } = useTranslation();
+  const roundName = (name: string) => {
+    const known = ROUND_NAMES.find(([pattern]) => pattern.test(name));
+    return known ? t(known[1]) : name;
+  };
+  if (state !== "ready" || (!earlier && !road.length)) {
+    return <p class={styles.note}>{t(NOTES[state])}</p>;
+  }
+  if (earlier) {
+    return (
+      <>
+        <h3 class={styles.roundTitle}>{roundName(earlier.name)}</h3>
+        <div class={styles.earlier}>
+          {earlier.ties.map((tie) => (
+            <Tie key={tie.id} tie={tie} teamIds={teamIds} />
+          ))}
+        </div>
+      </>
+    );
+  }
+  const last = road[road.length - 1].ties[0];
+  const champion = last?.winner === undefined ? undefined : last.sides[last.winner];
+  return (
+    <div class={styles.road}>
+      {road.map((round) => (
+        <section key={round.name}>
+          <h3>{roundName(round.name)}</h3>
+          <div>
+            {round.ties.map((tie) => (
+              <Tie key={tie.id} tie={tie} teamIds={teamIds} />
+            ))}
+            {Array.from({ length: round.open }, (_, index) => (
+              <div key={index} class={styles.open}>
+                {t("sadu.notDrawn")}
+              </div>
+            ))}
+            {champion && round.name === "final" && (
+              <p class={styles.champion}>
+                <small>{t("sadu.champion")}</small>
+                {teamName(champion.name, champion.id)}
+              </p>
+            )}
+          </div>
+        </section>
+      ))}
+    </div>
+  );
+};

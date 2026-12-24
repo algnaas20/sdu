@@ -37,7 +37,7 @@ const boardDay = new Intl.DateTimeFormat("en-CA", {
 export const scoreboards = (events: readonly Match[], now: number): string[] => {
   const paths = events
     .filter((match) => hasStarted(match, now) && stateOf(match) !== "post")
-    .filter((match) => /^[a-z0-9.]+$/.test(match.league?.slug ?? ""))
+    .filter((match) => /^[a-z0-9._-]+$/.test(match.league?.slug ?? ""))
     .map(
       (match) => match.league?.slug + "/scoreboard?dates=" + boardDay.format(Date.parse(match.date)).replace(/\D/g, ""),
     );
@@ -78,9 +78,9 @@ const write = (name: string, value: unknown) => {
 
 export interface SavedMatches {
   readonly at: number;
-  readonly hilal: Match[];
+  /** The fixtures of each team, in the order the owner chose. */
+  readonly fixtures: Match[][];
   readonly key: string;
-  readonly nassr: Match[];
 }
 
 const MATCHES = "sdu.matches.v1";
@@ -103,10 +103,9 @@ const slim = (events: readonly Match[]) =>
 
 export const readMatches = (key: string) => {
   const saved = read<SavedMatches>(MATCHES);
-  return saved?.key === key && Array.isArray(saved.hilal) && Array.isArray(saved.nassr) ? saved : undefined;
+  return saved?.key === key && Array.isArray(saved.fixtures) && saved.fixtures.every(Array.isArray) ? saved : undefined;
 };
-export const saveMatches = (saved: SavedMatches) =>
-  write(MATCHES, { ...saved, hilal: slim(saved.hilal), nassr: slim(saved.nassr) });
+export const saveMatches = (saved: SavedMatches) => write(MATCHES, { ...saved, fixtures: saved.fixtures.map(slim) });
 
 export interface SavedWeather<T> {
   readonly at: number;
