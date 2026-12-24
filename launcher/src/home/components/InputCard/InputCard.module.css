@@ -240,10 +240,12 @@
   min-width: var(--app-card-size);
   height: 98px;
   padding: 0 18px;
-  border: 1px solid var(--sadu-glass-border);
+  border: 0;
   border-radius: 24px;
-  background: var(--sadu-glass);
-  box-shadow: var(--sadu-glass-highlight);
+  background:
+    var(--glass-light-dock) center / 100% 100% no-repeat,
+    #6b412c66;
+  box-shadow: none;
   justify-content: center;
   align-items: center;
   flex-direction: row;
@@ -284,10 +286,12 @@
   --input-status-border: #e9d6bf47;
   --input-status-surface: #0e0908a6;
 
-  border: 2px solid var(--sadu-glass-border);
+  border: 0;
   border-radius: 24px;
-  background: var(--sadu-glass);
-  box-shadow: var(--sadu-glass-highlight);
+  background:
+    var(--glass-light-input) center / 100% 100% no-repeat,
+    #6b412c66;
+  box-shadow: none;
 
   .status {
     display: inline-flex;
@@ -314,8 +318,9 @@
   }
 
   &[data-focused="true"] {
-    border-color: var(--sadu-focus);
-    background: linear-gradient(150deg, #ffffff61, #ffffff29);
+    background:
+      var(--glass-light-input) center / 100% 100% no-repeat,
+      #c08a6452;
   }
 }
 

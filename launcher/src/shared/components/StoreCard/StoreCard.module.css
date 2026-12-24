@@ -107,10 +107,11 @@
 
 /* Sadu home: the "add apps" tile is glass with a clear face like its neighbours. */
 [data-sadu="true"] .large {
-  border: 1px solid var(--sadu-glass-border);
+  border: 0;
   border-radius: 24px;
-  background: var(--sadu-glass);
-  box-shadow: var(--sadu-glass-highlight);
+  background:
+    var(--glass-light-store) center / 100% 100% no-repeat,
+    #6b412c66;
   color: var(--sadu-cream);
 
   --font-ui: "Sadu Plex", sans-serif;

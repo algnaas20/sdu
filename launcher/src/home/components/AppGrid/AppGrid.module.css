@@ -200,10 +200,9 @@
   width: 100%;
   overflow: hidden;
   margin: 0;
-  border: 1px solid var(--sadu-glass-border);
+  border: 0;
   border-radius: 24px;
-  background: var(--sadu-glass);
-  box-shadow: var(--sadu-glass-highlight);
+  background: #6b412c66;
 }
 
 .libraryTile > [data-app-artwork-kind],
@@ -241,11 +240,13 @@
   bottom: 0;
   left: 0;
   border-radius: inherit;
-  background: linear-gradient(168deg, #ffffff47, #ffffff17 28%, #fff0 50%, #fff0 82%, #ffffff17);
-  box-shadow:
-    inset 0 2px 1px #ffffff9e,
-    inset 0 -1px 1px #ffffff52,
-    inset 0 0 0 1px #ffffff3d;
+  /* The light map of a tile (shared/turaif/glassLight.ts), ready as a picture. */
+  background: var(--glass-light-tile) center / 100% 100% no-repeat;
+}
+
+.dockTile > [data-app-artwork-kind]::after,
+.dockTile .localLogo::after {
+  background-image: var(--glass-light-dock);
 }
 
 /* A mark in dark clear glass; its app's colour only glows up from below. */

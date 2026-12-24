@@ -1,4 +1,5 @@
 /* eslint-disable no-param-reassign -- a canvas is drawn by setting its context */
+import { glassLight, rimWidth } from "./glassLight";
 import { moonAge, type TuraifMoment, type TuraifScene } from "./turaifTimeline";
 
 /** The page is laid out at this size on every TV (index.html). */
@@ -13,13 +14,13 @@ const TAU = Math.PI * 2;
 
 /** How deep the brown of the glass is at each hour: cream text must stay readable over a bright sky. */
 const GLASS_TINT: Record<TuraifScene, number> = {
-  night: 0.3,
-  dawn: 0.5,
+  night: 0.24,
+  dawn: 0.42,
   sunrise: 0.86,
-  noon: 0.92,
-  asr: 0.92,
+  noon: 0.95,
+  asr: 0.98,
   sunset: 0.74,
-  dusk: 0.5,
+  dusk: 0.42,
 };
 
 const makeCanvas = (width: number, height: number) => {
@@ -205,7 +206,7 @@ export const paintTuraif = (
 export const clearCopy = (picture: HTMLCanvasElement, clear = makeCanvas(CLEAR_WIDTH, CLEAR_HEIGHT)) => {
   const context = clear.getContext("2d");
   if (context) {
-    context.filter = "blur(1px) sepia(0.58) saturate(1.12) brightness(1.04)";
+    context.filter = "blur(1px) sepia(0.56) saturate(1.2) brightness(1.06)";
     context.drawImage(picture, -4, -2, CLEAR_WIDTH + 8, CLEAR_HEIGHT + 4);
     context.filter = "none";
   }
@@ -255,7 +256,6 @@ const roundedPath = (
   context.closePath();
 };
 
-const BEVEL = 26;
 /** Panels this large are painted at half size: their picture is soft anyway, and opening one must not stall. */
 const LARGE_AREA = 500 * 1000;
 
@@ -264,14 +264,32 @@ export interface GlassLook {
   readonly depth?: number;
 }
 
+const lights = new Map<string, HTMLCanvasElement>();
+const LIGHTS_KEPT = 14;
+
+/** The light map of a size, computed once. */
+const lightOf = (box: PaneBox, scale: number) => {
+  const key = [box.width, box.height, box.radius, scale].join(":");
+  const known = lights.get(key);
+  if (known) {
+    return known;
+  }
+  const canvas = makeCanvas(Math.round(box.width * scale), Math.round(box.height * scale));
+  canvas.getContext("2d")?.putImageData(new ImageData(glassLight(box, scale), canvas.width, canvas.height), 0, 0);
+  if (lights.size >= LIGHTS_KEPT) {
+    lights.delete([...lights.keys()][0]);
+  }
+  lights.set(key, canvas);
+  return canvas;
+};
+
 /**
- * Clear glass over the wallpaper: the picture runs through it, bends in the rounded edge as in a drop of water, and
- * the rim takes the light. It is drawn once per moment into the card's own canvas and costs nothing while it moves.
+ * Liquid glass over the wallpaper, in the order light meets it: the picture bends in the rounded rim, the brown of the
+ * glass takes some of it away, then the lamps are mirrored in its surface. There are no drawn outlines.
  */
 export const paintGlass = (
   canvas: HTMLCanvasElement,
   box: PaneBox,
-  picture: HTMLCanvasElement,
   body: HTMLCanvasElement,
   moment: TuraifMoment,
   { depth = 0 }: GlassLook = {},
@@ -283,7 +301,6 @@ export const paintGlass = (
   const { x, y, width, height } = box;
   const large = width * height > LARGE_AREA;
   const size = large ? 0.5 : 1;
-  const rings = large ? 6 : 10;
   const pixels = { width: Math.round(width * size), height: Math.round(height * size) };
   if (canvas.width !== pixels.width || canvas.height !== pixels.height) {
     canvas.width = pixels.width;
@@ -296,68 +313,47 @@ export const paintGlass = (
   roundedPath(context, 0, box);
   context.clip();
   context.drawImage(body, x * scale, y * scale, width * scale, height * scale, 0, 0, width, height);
-  // Coloured glass takes light away, it does not lay paint over what is behind it: hence multiply.
+  // Rings thin enough to flow into each other: the nearer the edge, the further out the glass looks.
+  const rim = rimWidth(box);
+  const ring = large ? 4 : 2;
+  for (let inset = rim - ring; inset >= 0; inset -= ring) {
+    const bend = 70 * Math.pow(1 - inset / rim, 2.4);
+    context.save();
+    context.beginPath();
+    roundedPath(context, inset, box, false);
+    roundedPath(context, inset + ring + 0.7, box, false);
+    context.clip("evenodd");
+    context.drawImage(
+      body,
+      (x - bend) * scale,
+      (y - bend) * scale,
+      (width + bend * 2) * scale,
+      (height + bend * 2) * scale,
+      0,
+      0,
+      width,
+      height,
+    );
+    context.restore();
+  }
   const tint = Math.min(
     1,
     GLASS_TINT[moment.from] + (GLASS_TINT[moment.to] - GLASS_TINT[moment.from]) * moment.mix + depth,
   );
   context.globalCompositeOperation = "multiply";
-  context.fillStyle = `rgba(160,113,82,${tint})`;
+  context.fillStyle = `rgba(176,122,90,${tint})`;
   context.fillRect(0, 0, width, height);
-  // At night there is little light to take: the glass glows faintly by itself.
+  // The sky brightens toward the horizon; the glass deepens with it, so the lower lines read as well as the upper.
+  const horizon = context.createLinearGradient(0, 300 - y, 0, 680 - y);
+  horizon.addColorStop(0, "rgba(112,76,56,0)");
+  horizon.addColorStop(1, `rgba(112,76,56,${0.74 * tint})`);
+  context.fillStyle = horizon;
+  context.fillRect(0, 0, width, height);
   context.globalCompositeOperation = "lighter";
-  context.fillStyle = `rgba(96,54,30,${0.42 - tint * 0.24})`;
+  context.fillStyle = `rgba(92,54,32,${0.34 - tint * 0.2})`;
   context.fillRect(0, 0, width, height);
   context.globalCompositeOperation = "source-over";
-  // The rounded edge is a lens: every ring outward shows the plain picture from further away.
-  for (let step = rings - 1; step >= 0; step--) {
-    const outer = (BEVEL * step) / rings;
-    const edge = 1 - step / rings;
-    const bend = 64 * Math.pow(edge, 2);
-    context.save();
-    context.beginPath();
-    roundedPath(context, outer, box, false);
-    roundedPath(context, outer + BEVEL / rings + 0.6, box, false);
-    context.clip("evenodd");
-    context.globalAlpha = 0.72 * Math.pow(edge, 1.7);
-    context.drawImage(picture, x - bend, y - bend, width + bend * 2, height + bend * 2, 0, 0, width, height);
-    context.restore();
-  }
-
-  // Light on the face from the upper left, and the light that gathers again in the far lower edge.
-  const reach = Math.min(520, Math.max(width, height));
-  const sheen = context.createRadialGradient(0, 0, 0, 0, 0, reach);
-  sheen.addColorStop(0, "rgba(255,240,220,0.3)");
-  sheen.addColorStop(0.45, "rgba(255,236,212,0.07)");
-  sheen.addColorStop(1, "rgba(255,255,255,0)");
-  context.fillStyle = sheen;
-  context.fillRect(0, 0, width, height);
-  const gather = context.createRadialGradient(width, height, 0, width, height, reach * 0.7);
-  gather.addColorStop(0, "rgba(255,240,216,0.17)");
-  gather.addColorStop(1, "rgba(255,240,216,0)");
-  context.fillStyle = gather;
-  context.fillRect(0, 0, width, height);
-
-  const rim = context.createLinearGradient(0, 0, width, height);
-  rim.addColorStop(0, "rgba(255,246,232,0.96)");
-  rim.addColorStop(0.2, "rgba(255,234,206,0.44)");
-  rim.addColorStop(0.5, "rgba(255,226,192,0.18)");
-  rim.addColorStop(0.8, "rgba(255,250,240,0.4)");
-  rim.addColorStop(1, "rgba(255,252,244,0.9)");
-  context.strokeStyle = rim;
-  for (const [line, alpha, inset] of [
-    [30, 0.05, 0],
-    [16, 0.08, 0],
-    [8, 0.2, 0],
-    [3, 0.95, 0],
-    [1.5, 0.34, 8],
-  ]) {
-    // Lines on the edge itself lose their outer half to the clip.
-    context.globalAlpha = alpha;
-    context.lineWidth = line;
-    roundedPath(context, inset, box);
-    context.stroke();
-  }
+  context.drawImage(lightOf(box, size), 0, 0, width, height);
   context.restore();
 };
 
