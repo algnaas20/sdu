@@ -80,6 +80,7 @@ public final class MainActivity extends Activity {
     private static final String[] IPHONE_CAST = {"com.realtek.airplay2"};
     private final ExecutorService adbWorker = Executors.newSingleThreadExecutor();
     private LocalAdb adb;
+    private Screensaver screensaver;
     private volatile String castBusy = "";
     private volatile String castError = "";
 
@@ -90,6 +91,7 @@ public final class MainActivity extends Activity {
         super.onCreate(state);
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
         adb = new LocalAdb(this);
+        screensaver = new Screensaver(this, adb);
         forgetFinishedUpdate();
         setUpAfterUpdate();
         createWebView();
@@ -806,6 +808,23 @@ public final class MainActivity extends Activity {
                 // Turn it on below.
             }
             setCastingNow(kind, true, true);
+        }
+
+        /** True while the TV's screen saver is SDU's idle screen, so the page does not run its own. */
+        @JavascriptInterface
+        public boolean screensaver() {
+            return screensaver.active();
+        }
+
+        @JavascriptInterface
+        public void setScreensaver(boolean on, int minutes) {
+            adbWorker.execute(() -> {
+                try {
+                    screensaver.choose(on, minutes);
+                } catch (Exception error) {
+                    Log.w("SDU", "Screen saver: " + error);
+                }
+            });
         }
 
         @JavascriptInterface

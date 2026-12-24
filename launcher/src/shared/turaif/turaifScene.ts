@@ -84,7 +84,7 @@ export const createTuraifScene = () => {
   const paintPane = (pane: GlassPane) => {
     if (picture && clear && shown) {
       const look = pane.look();
-      const body = look.depth && deep ? deep : clear;
+      const body = look.depth && soft ? soft : clear;
       const moment = shown;
       present(pane.canvas, (canvas) => paintGlass(canvas, pane.measure(), body, moment, look));
       pane.canvas.parentElement?.setAttribute("data-painted", "true");

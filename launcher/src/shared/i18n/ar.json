@@ -456,5 +456,19 @@
   "sadu.matchesOffline": "تعذّر تحديث المباريات، نعيد المحاولة",
   "sadu.matchesLoading": "نجيب المباريات…",
   "sadu.halfTime": "استراحة بين الشوطين",
-  "sadu.lastUpdate": "آخر تحديث {{time}}"
+  "sadu.lastUpdate": "آخر تحديث {{time}}",
+  "sadu.toIftar": "باقي على الإفطار",
+  "sadu.toImsak": "باقي على الإمساك",
+  "sadu.alertDust": "غبار، قفّل الشبابيك",
+  "sadu.alertDustHeavy": "غبار كثيف، قفّل الشبابيك",
+  "sadu.alertRain": "مطر متوقع {{time}}",
+  "sadu.alertStorm": "عواصف رعدية {{time}}",
+  "sadu.alertHeat": "حر شديد، العظمى {{high}}°",
+  "sadu.hijriShift": "التاريخ الهجري",
+  "sadu.hijriShiftHint": "إذا اختلفت الرؤية عندكم عن تقويم أم القرى. يتبعه رمضان وشكل القمر.",
+  "sadu.hijriMinus": "ناقص يوم",
+  "sadu.hijriSame": "أم القرى",
+  "sadu.hijriPlus": "زايد يوم",
+  "sadu.iftar": "الإفطار",
+  "sadu.imsak": "الإمساك"
 }

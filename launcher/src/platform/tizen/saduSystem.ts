@@ -111,6 +111,8 @@ export const configureSaduIdle = (enabled: boolean, minutes: number): void => {
     idleSeconds +
     "\n' > /opt/usr/share/sadu-home/idle-config.tmp\n" +
     "mv /opt/usr/share/sadu-home/idle-config.tmp /opt/usr/share/sadu-home/idle-config\n" +
+    // This Home answers the watcher's idle requests (saduIdleHost.ts).
+    "touch /opt/usr/share/sadu-home/idle-in-home\n" +
     nativeProtectionCommand(value) +
     "\n" +
     "enlightenment_info -scrsaver timeout " +

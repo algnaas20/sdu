@@ -39,6 +39,8 @@ export interface TvSystem {
   readonly brandArabic: string;
   /** Phone and iPhone casting switches, where SDU can turn them on and off. */
   readonly casting?: TvCasting;
+  /** Hands the owner's idle choice to the TV's own screen saver, where SDU is one (Android). */
+  readonly configureIdle?: (enabled: boolean, minutes: number) => void;
   /** Closes the given background apps; resolves to how many closed. Missing where the TV does not allow it. */
   freeMemory?(apps: readonly string[]): Promise<number>;
   readHealth?(): Promise<TvHealth | undefined>;
@@ -46,6 +48,8 @@ export interface TvSystem {
   readonly samsungFeatures: boolean;
   /** App store name, e.g. "Samsung", "Google Play". */
   readonly store: string;
+  /** True when the TV's own screen saver is SDU's idle screen (Android), so Home need not keep the time itself. */
+  readonly systemIdle?: () => boolean;
   /** This TV type's own releases and installer; Samsung's when missing. */
   readonly updates?: { installer: SduUpdateInstaller; release: SduReleaseSource; version: string };
 }

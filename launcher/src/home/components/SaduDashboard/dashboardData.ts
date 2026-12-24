@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import type { SaduTeam, WeatherLocation } from "../../../contracts/preferences";
 
+import { nextFasting } from "./fasting";
 import {
   keepStarted,
   nextLook,
@@ -30,6 +31,9 @@ const clockFormat = (hour12: boolean, zone: string) =>
     // hour12 overrides hourCycle, so 24-hour mode sets only h23: midnight stays 00 (hour12: false may print 24).
     ...(hour12 ? { hour12 } : { hourCycle: "h23" }),
   });
+/** The owner's correction of the Hijri date (settings.saduHijriShift): -1, 0 or 1 day. */
+let hijriShift = 0;
+const DAY_MS = 24 * 3600 * 1000;
 const build = () => ({
   time: clockFormat(hours === "12", place.timezone),
   date: new Intl.DateTimeFormat(byLanguage("ar-SA-u-ca-gregory-nu-latn", "en-GB-u-ca-gregory-nu-latn"), {
@@ -42,7 +46,7 @@ const build = () => ({
     byLanguage("ar-SA-u-ca-islamic-umalqura-nu-latn", "en-GB-u-ca-islamic-umalqura-nu-latn"),
     {
       day: "numeric",
-      month: "long",
+      month: byLanguage<"long" | "numeric">("long", "numeric"),
       year: "numeric",
       timeZone: place.timezone,
     },
@@ -60,9 +64,15 @@ const build = () => ({
   }),
   weekday: new Intl.DateTimeFormat(byLanguage("ar-SA", "en-GB"), { weekday: "long", timeZone: place.timezone }),
   hijriDay: new Intl.DateTimeFormat("en-u-ca-islamic-umalqura-nu-latn", { day: "numeric", timeZone: place.timezone }),
-  prayer: createPrayer(place, PRAYER_NAMES[saduLanguage()]),
+  prayer: createPrayer(place, PRAYER_NAMES[saduLanguage()], hijriShift),
 });
 let formats = build();
+export const setHijriShift = (next: number) => {
+  if (next !== hijriShift) {
+    hijriShift = next;
+    formats = build();
+  }
+};
 // The owner's 12/24 h choice (settings.timeFormat) applies to every Sadu time: clock, prayers and kickoffs.
 export const setClockHours = (next: "12" | "24") => {
   if (next !== hours) {
@@ -114,9 +124,21 @@ export const formatTime = (time: number | string) => (valid(time) ? formats.time
 export const formatTimeParts = (time: number | string) =>
   typeof formats.time.formatToParts === "function" ? formats.time.formatToParts(new Date(time)) : [];
 export const formatDate = (time: number | string) => formats.date.format(new Date(time));
-export const formatHijri = (time: number | string) => formats.hijri.format(new Date(time));
+// Android's WebView has no English names for the Hijri months and prints "July 1448 BC": English uses its own.
+const HIJRI_MONTHS =
+  "Muharram,Safar,Rabi I,Rabi II,Jumada I,Jumada II,Rajab,Shaban,Ramadan,Shawwal,Dhul Qadah,Dhul Hijjah".split(",");
+export const formatHijri = (time: number | string) => {
+  const date = new Date(new Date(time).getTime() + hijriShift * DAY_MS);
+  if (saduLanguage() === "ar") {
+    return formats.hijri.format(date);
+  }
+  const parts = formats.hijri.formatToParts(date);
+  const part = (type: string) => parseInt(parts.find((entry) => entry.type === type)?.value ?? "", 10);
+  return `${part("day")} ${HIJRI_MONTHS[part("month") - 1] ?? ""} ${part("year")} AH`;
+};
 /** The day of the Hijri month as a number, for the shape of the moon. */
-export const hijriDay = (time: number) => parseInt(formats.hijriDay.format(new Date(time)), 10) || 15;
+export const hijriDay = (time: number) =>
+  parseInt(formats.hijriDay.format(new Date(time + hijriShift * DAY_MS)), 10) || 15;
 export const formatFullDate = (time: number | string) => formats.fullDate.format(new Date(time));
 export const formatShortDate = (time: number | string) => formats.shortDate.format(new Date(time));
 export const formatWeekday = (time: number | string) => formats.weekday.format(new Date(time));
@@ -179,6 +201,8 @@ interface MatchReport {
 }
 
 interface DashboardData {
+  /** Dust in the air now, micrograms per cubic metre. */
+  dust?: number;
   hilal?: Match[];
   /** The first load failed and nothing is saved: the card says so instead of "no matches". */
   matchesFailed?: boolean;
@@ -197,6 +221,13 @@ const weatherUrl = () =>
   "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&timezone=" +
   encodeURIComponent(place.timezone) +
   "&forecast_days=7";
+const airUrl = () =>
+  "https://air-quality-api.open-meteo.com/v1/air-quality?latitude=" +
+  place.latitude +
+  "&longitude=" +
+  place.longitude +
+  "&current=dust";
+const loadDust = async () => (await request<{ current?: { dust?: number } }>(airUrl())).current?.dust;
 const espn = "https://site.api.espn.com/apis/site/v2/sports/soccer/";
 const schedule = (id: number) => espn + "all/teams/" + id + "/schedule?fixture=true";
 const REQUEST_TIMEOUT_MS = 10 * 1000;
@@ -255,7 +286,7 @@ export const useDashboardData = (
     let busy = false;
     if (savedPlace.current !== placeKey) {
       savedPlace.current = placeKey;
-      setData((current) => ({ ...current, weather: undefined, weatherAt: undefined }));
+      setData((current) => ({ ...current, weather: undefined, weatherAt: undefined, dust: undefined }));
     }
     const refresh = async () => {
       window.clearTimeout(timer);
@@ -275,6 +306,10 @@ export const useDashboardData = (
           const at = Date.now();
           saveWeather({ place: placeKey, at, weather });
           setData((current) => ({ ...current, weather, weatherAt: at }));
+          // A second, tiny answer; without it the card only lacks its dust line.
+          void loadDust()
+            .then((dust) => active && setData((current) => ({ ...current, dust })))
+            .catch(() => {});
           timer = window.setTimeout(refresh, WEATHER_MS);
         }
       } catch {
@@ -367,6 +402,10 @@ export const useDashboardData = (
 
 export const getPrayers = (now: number) => formats.prayer.day(...formats.prayer.today(now));
 
+/** Imsak or iftar while it is Ramadan in the chosen city. */
+export const fastingNow = (now: number) =>
+  nextFasting(now, getPrayers(now), getPrayers(now + DAY_MS), formats.prayer.ramadan);
+
 export const nextPrayer = (now: number) => formats.prayer.next(now);
 
 export const previousPrayer = (now: number) => formats.prayer.previous(now);
@@ -384,6 +423,12 @@ export const upcomingMatches = (events: Match[] | undefined, now: number) =>
       return state === "in" || Date.parse(event.date) >= now - (state === "post" ? RESULT_MS : 2 * 3600000);
     })
     .sort((first, second) => Date.parse(first.date) - Date.parse(second.date));
+
+/** The fixtures of both teams in order, a game between the two only once. */
+export const bothTeams = (first: readonly Match[], second: readonly Match[]) =>
+  [...first, ...second.filter((game) => !first.some((other) => other.id === game.id))].sort(
+    (one, other) => Date.parse(one.date) - Date.parse(other.date),
+  );
 
 export const matchTeams = (match: Match) => {
   const competitors = match.competitions[0]?.competitors ?? [];

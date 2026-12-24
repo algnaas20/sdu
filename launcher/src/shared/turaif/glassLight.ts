@@ -9,7 +9,8 @@ export interface GlassShape {
 }
 
 const LIGHT = [255, 245, 230] as const;
-const SHADE = [40, 20, 11] as const;
+/** Thick glass is where its colour gathers: clear in the middle, amber brown toward the rim. */
+const SHADE = [74, 34, 15] as const;
 const KEY = [-0.57, -0.7, 0.43] as const;
 const FILL = [0.6, 0.68, 0.42] as const;
 
@@ -70,22 +71,22 @@ export const glassLight = (shape: GlassShape, scale = 1): Uint8ClampedArray<Arra
         const key = mirrorX * KEY[0] + mirrorY * KEY[1] + mirrorZ * KEY[2];
         const fill = mirrorX * FILL[0] + mirrorY * FILL[1] + mirrorZ * FILL[2];
         // Lamps mirrored in the curve: long soft crescents that thin out along the sides.
-        const crescent = ease(0.52, 0.99, key) * 0.8 + ease(0.7, 1, fill) * 0.5;
+        const crescent = ease(0.5, 0.98, key) * 0.92 + ease(0.86, 1, key) * 0.45 + ease(0.66, 1, fill) * 0.7;
         // The room mirrored in the face: a pale sheet of light with a curved lower border.
         const border = halfHeight * (0.12 - 0.42 * (x / halfWidth) - 0.16 * (x / halfWidth) * (x / halfWidth));
         const sheet =
-          ease(0, 0.62, (border - y) / (halfHeight * 1.5)) *
-          (0.1 + 0.16 * clamp((border - y) / (halfHeight * 1.3))) *
+          ease(0, 0.3, (border - y) / (halfHeight * 1.5)) *
+          (0.1 + 0.27 * clamp((border - y) / (halfHeight * 1.3))) *
           (1 - fall * fall);
         // Light that went through gathers again just inside the far rim.
         const far = Math.max(0, awayX * 0.62 + awayY * 0.78);
         const near = (inside - rim * 0.62) / (rim * 0.42);
-        const gathered = 0.26 * far * Math.exp(-near * near);
+        const gathered = 0.5 * far * Math.exp(-near * near);
         const light = clamp(
-          (crescent + edge * (0.34 + 0.3 * Math.max(0, -awayY)) + sheet + gathered) * clamp(inside + 0.6),
+          (crescent + edge * (0.4 + 0.34 * Math.max(0, -awayY)) + sheet + gathered) * clamp(inside + 0.6),
         );
-        // Thick, tilted glass swallows light where no lamp is mirrored.
-        const shade = clamp((1 - facing) * 0.2 * (1 - crescent)) * clamp(inside + 0.6);
+        const body = Math.exp(-inside / (rim * 1.5));
+        const shade = clamp((body * 0.5 + (1 - facing) * 0.2) * (1 - Math.min(1, crescent))) * clamp(inside + 0.6);
         const alpha = light + shade * (1 - light);
         const at = (row * columns + column) * 4;
         if (alpha > 0) {

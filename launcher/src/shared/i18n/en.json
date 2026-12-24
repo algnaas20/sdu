@@ -456,5 +456,19 @@
   "sadu.matchesOffline": "Matches did not load, trying again",
   "sadu.matchesLoading": "Loading matches…",
   "sadu.halfTime": "Half time",
-  "sadu.lastUpdate": "Last update {{time}}"
+  "sadu.lastUpdate": "Last update {{time}}",
+  "sadu.toIftar": "Until iftar",
+  "sadu.toImsak": "Until imsak",
+  "sadu.alertDust": "Dust in the air",
+  "sadu.alertDustHeavy": "Dust storm outside",
+  "sadu.alertRain": "Rain expected {{time}}",
+  "sadu.alertStorm": "Thunderstorms {{time}}",
+  "sadu.alertHeat": "Extreme heat, high {{high}}°",
+  "sadu.hijriShift": "Hijri date",
+  "sadu.hijriShiftHint": "When your sighting differs from the Umm al-Qura calendar. Ramadan and the moon follow it.",
+  "sadu.hijriMinus": "One day less",
+  "sadu.hijriSame": "Umm al-Qura",
+  "sadu.hijriPlus": "One day more",
+  "sadu.iftar": "Iftar",
+  "sadu.imsak": "Imsak"
 }

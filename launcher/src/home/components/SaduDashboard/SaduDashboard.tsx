@@ -15,10 +15,12 @@ import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { isMediaPlaying } from "../../../shared/mediaPlaying";
 import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
+import { tvSystem } from "../../../shared/tvSystem";
 import type { HomeEnvironment } from "../../types";
 import { HomeControl } from "../HomeControl/HomeControl";
 
 import {
+  bothTeams,
   displayScore,
   formatFullDate,
   formatHijri,
@@ -28,6 +30,7 @@ import {
   matchTeams,
   saduCityName,
   setClockHours,
+  setHijriShift,
   setSaduLanguage,
   upcomingMatches,
   useDashboardData,
@@ -39,13 +42,24 @@ import { teamName } from "./names";
 import { PrayerDetails } from "./PrayerDetails";
 import { PrayerSummary } from "./PrayerSummary";
 import styles from "./SaduDashboard.module.css";
-import { SaduIdleCard } from "./SaduIdleCard";
+import { SaduIdleCard } from "./SaduIdle/SaduIdleCard";
+import { useSaduIdle } from "./SaduIdle/useSaduIdle";
 import { TeamBadge } from "./TeamBadge";
+import { type WeatherAlert, weatherAlert } from "./weatherAlert";
 import { WeatherDetails } from "./WeatherDetails";
 import { describeWeather, WeatherIcon } from "./WeatherIcon";
 
-const MINUTE_MS = 60 * 1000;
-const STALE_WEATHER_MS = 90 * MINUTE_MS;
+const STALE_WEATHER_MS = 90 * 60 * 1000;
+
+const describeAlert = (alert: WeatherAlert, t: ReturnType<typeof useTranslation>["t"]) => {
+  if (alert.kind === "dust") {
+    return t(alert.heavy ? "sadu.alertDustHeavy" : "sadu.alertDust");
+  }
+  if (alert.kind === "heat") {
+    return t("sadu.alertHeat", { high: alert.high });
+  }
+  return t(alert.kind === "storm" ? "sadu.alertStorm" : "sadu.alertRain", { time: formatTime(alert.at) });
+};
 
 export const dashboardKeys = ["sadu-prayer", "sadu-weather", "sadu-hilal", "sadu-nassr"] as const;
 type Card = (typeof dashboardKeys)[number];
@@ -65,19 +79,29 @@ export const SaduDashboard = memo(
     const { t, language } = useTranslation();
     // Set before any card renders: dates, prayer, team and weather words follow the launcher language.
     setSaduLanguage(language === "ar" ? "ar" : "en");
+    const hijriShift = useStoreSelector(env.settings, (settings) => settings.saduHijriShift);
+    setHijriShift(hijriShift);
     const now = useStore(env.status.time);
     const preferences = useStore(env.settings);
     const inputPlayback = useStoreSelector(env.runtime.inputs, (snapshot) => snapshot.playback);
-    const [idle, setIdle] = useState(false);
+    const {
+      idle,
+      wake,
+      end: endIdle,
+    } = useSaduIdle({
+      enabled: preferences.saduIdleEnabled,
+      minutes: preferences.saduIdleMinutes,
+      mediaPlaying: () => isMediaPlaying(inputPlayback),
+    });
     const [matchIndex, setMatchIndex] = useState(0);
     // The card whose details are on screen; it outlives `card` while the sheet shrinks back.
     const [shown, setShown] = useState<Card>();
     const [pageVisible, setPageVisible] = useState(!document.hidden);
     // Scrolling to the library does not leave Home: retain its data refresh lifecycle.
-    const data = useDashboardData(pageVisible, preferences.showWeather || idle, {
+    const data = useDashboardData(pageVisible, preferences.showWeather, {
       teams: preferences.saduTeams,
       city: preferences.saduCity,
-      matchesEnabled: preferences.saduShowMatches || idle,
+      matchesEnabled: preferences.saduShowMatches,
     });
     // Internal keys stay "sadu-hilal" / "sadu-nassr"; they are the owner's two team slots.
     const title: Record<Card, string> = {
@@ -104,6 +128,7 @@ export const SaduDashboard = memo(
       setMatchIndex(card === "sadu-nassr" ? secondRow : 0);
     }
     const rows = { "sadu-hilal": hilal[0], "sadu-nassr": nassr[secondRow] };
+    const idleMatches = bothTeams(hilal, nassr);
     const currentWeather = data.weather?.current;
     const weatherCode = currentWeather?.weather_code;
     const weatherState = describeWeather(weatherCode);
@@ -121,6 +146,8 @@ export const SaduDashboard = memo(
       }
       return t(data.matchesFailed ? "sadu.matchesOffline" : "sadu.matchesLoading");
     };
+    const alert = weatherAlert(data.weather, data.dust, now);
+    const alertText = alert && describeAlert(alert, t);
     const weatherStale = Boolean(data.weatherAt && now - data.weatherAt > STALE_WEATHER_MS);
 
     useEffect(() => startSamsungHomeCleanup(), []);
@@ -149,7 +176,7 @@ export const SaduDashboard = memo(
     }, [sleepAt]);
     setClockHours(preferences.timeFormat);
     useEffect(() => {
-      configureSaduIdle(preferences.saduIdleEnabled, preferences.saduIdleMinutes);
+      (tvSystem().configureIdle ?? configureSaduIdle)(preferences.saduIdleEnabled, preferences.saduIdleMinutes);
     }, [preferences.saduIdleEnabled, preferences.saduIdleMinutes]);
     useEffect(() => {
       shareSaduIdleChoices({
@@ -165,48 +192,6 @@ export const SaduDashboard = memo(
         close.current?.focus();
       }
     }, [card]);
-
-    useEffect(() => {
-      if (!preferences.saduIdleEnabled) {
-        setIdle(false);
-        return;
-      }
-      setIdle(false);
-      let timer = 0;
-      const mediaPlaying = () => isMediaPlaying(inputPlayback);
-      const reset = () => {
-        window.clearTimeout(timer);
-        if (document.hidden || mediaPlaying()) {
-          setIdle(false);
-          return;
-        }
-        timer = window.setTimeout(() => {
-          if (mediaPlaying()) {
-            reset();
-          } else {
-            setIdle(true);
-          }
-        }, preferences.saduIdleMinutes * MINUTE_MS);
-      };
-      reset();
-      window.addEventListener("keydown", reset, true);
-      window.addEventListener("pointerdown", reset, true);
-      document.addEventListener("visibilitychange", reset);
-      document.addEventListener("play", reset, true);
-      document.addEventListener("pause", reset, true);
-      document.addEventListener("ended", reset, true);
-      const unsubscribeFireplace = window.Fireplace?.subscribe?.(reset);
-      return () => {
-        window.clearTimeout(timer);
-        window.removeEventListener("keydown", reset, true);
-        window.removeEventListener("pointerdown", reset, true);
-        document.removeEventListener("visibilitychange", reset);
-        document.removeEventListener("play", reset, true);
-        document.removeEventListener("pause", reset, true);
-        document.removeEventListener("ended", reset, true);
-        unsubscribeFireplace?.();
-      };
-    }, [preferences.saduIdleEnabled, preferences.saduIdleMinutes, inputPlayback]);
 
     useEffect(() => {
       let previousPlayback = env.runtime.inputs.getSnapshot().playback;
@@ -237,7 +222,7 @@ export const SaduDashboard = memo(
       }
       const handle = (event: KeyboardEvent) => {
         if (event.key === "Home") {
-          setIdle(false);
+          endIdle();
           if (card) {
             onClose();
           }
@@ -246,7 +231,7 @@ export const SaduDashboard = memo(
         event.stopImmediatePropagation();
         event.preventDefault();
         if (idle) {
-          setIdle(false);
+          wake();
         } else if (event.key === "Escape" || event.keyCode === 10009 || event.key === "Enter") {
           onClose();
         } else if (card === "sadu-hilal" || card === "sadu-nassr") {
@@ -260,7 +245,7 @@ export const SaduDashboard = memo(
       };
       window.addEventListener("keydown", handle, true);
       return () => window.removeEventListener("keydown", handle, true);
-    }, [card, idle, matches.length, onClose]);
+    }, [card, idle, matches.length, onClose, wake, endIdle]);
 
     return (
       <>
@@ -296,7 +281,12 @@ export const SaduDashboard = memo(
                       {t("sadu.lastUpdate", { time: formatTime(data.weatherAt) })}
                     </small>
                   )}
-                  {!weatherStale && data.weather?.daily && (
+                  {!weatherStale && alertText && (
+                    <small class={styles.weatherAlert} data-weather-alert={alert?.kind}>
+                      {alertText}
+                    </small>
+                  )}
+                  {!weatherStale && !alertText && data.weather?.daily && (
                     <small class={styles.weatherRange} dir={language === "ar" ? "rtl" : "ltr"}>
                       {t("sadu.highs")} <bdi>{Math.round(data.weather.daily.temperature_2m_max[0])}°</bdi> ·{" "}
                       {t("sadu.lows")} <bdi>{Math.round(data.weather.daily.temperature_2m_min[0])}°</bdi>
@@ -362,12 +352,7 @@ export const SaduDashboard = memo(
                         )}
                         {live && (
                           <b class={styles.matchTimer} data-match-clock>
-                            <span
-                              class={styles.liveDot}
-                              data-live-indicator
-                              data-pulse={visible && pageVisible && !idle && !card ? "true" : undefined}
-                              aria-hidden="true"
-                            />
+                            <span class={styles.liveDot} data-live-indicator aria-hidden="true" />
                             {status?.displayClock && status.type?.name !== "STATUS_HALFTIME"
                               ? t("sadu.matchMinute", { minute: status.displayClock })
                               : t(status?.type?.name === "STATUS_HALFTIME" ? "sadu.halfTime" : "sadu.live")}
@@ -417,10 +402,9 @@ export const SaduDashboard = memo(
               now={now}
               showTime={preferences.showTime}
               showDate={preferences.showDate}
-              weather={currentWeather}
-              hilal={data.hilal}
-              teamLabel={language === "ar" ? preferences.saduTeams[0].ar : preferences.saduTeams[0].en}
-              onWake={() => setIdle(false)}
+              weather={preferences.showWeather ? currentWeather : undefined}
+              matches={preferences.saduShowMatches ? idleMatches : undefined}
+              onWake={wake}
             />,
             document.body,
           )}

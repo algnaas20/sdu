@@ -2,7 +2,7 @@ import { render } from "preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { setClockHours, setSaduLanguage, useDashboardData } from "./home/components/SaduDashboard/dashboardData";
-import { SaduIdleCard } from "./home/components/SaduDashboard/SaduIdleCard";
+import { SaduIdleCard } from "./home/components/SaduDashboard/SaduIdle/SaduIdleCard";
 import { readSaduIdleChoices, type SaduIdleChoices } from "./platform/tizen/saduIdleChoices";
 import { markSaduIdleWake } from "./platform/tizen/saduIdleWake";
 
@@ -64,8 +64,7 @@ const Idle = () => {
     <SaduIdleCard
       now={now}
       weather={data.weather?.current}
-      hilal={data.hilal}
-      teamLabel={choices?.teams[0][choices.language]}
+      matches={data.hilal}
     />
   );
 };

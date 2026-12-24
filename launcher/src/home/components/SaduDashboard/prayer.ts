@@ -65,7 +65,8 @@ export const zoneOffset = (zone: string, at: number) => {
   return local - (at - (at % 1000));
 };
 
-export const createPrayer = (place: PrayerPlace, names: readonly string[] = NAMES) => {
+/** `hijriShift` moves the Hijri calendar by whole days, for a country whose sighting differs from Umm al-Qura. */
+export const createPrayer = (place: PrayerPlace, names: readonly string[] = NAMES, hijriShift = 0) => {
   const LAT = place.latitude;
   const LNG = place.longitude;
   const method = prayerMethod(place.country);
@@ -76,7 +77,7 @@ export const createPrayer = (place: PrayerPlace, names: readonly string[] = NAME
         month: "numeric",
         timeZone: place.timezone,
       });
-      return (utcMs: number) => parseInt(format.format(new Date(utcMs)), 10) === 9;
+      return (utcMs: number) => parseInt(format.format(new Date(utcMs + hijriShift * 86400000)), 10) === 9;
     } catch (e) {
       return () => false;
     }
@@ -186,7 +187,7 @@ export const createPrayer = (place: PrayerPlace, names: readonly string[] = NAME
     return null;
   }
 
-  return { day, next, previous, today };
+  return { day, next, previous, ramadan, today };
 };
 
 export const RIYADH: PrayerPlace & { readonly name: string } = {

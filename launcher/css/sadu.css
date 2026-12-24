@@ -20,7 +20,7 @@
   --sadu-wool-black: #170d0a;
   --sadu-wool-white: #efe5d0;
   /* Clear glass for the many small tiles: light on the face and a bright rim, no picture of its own. */
-  --sadu-glass: linear-gradient(150deg, #ffe9d03d, #ffe9d014 38%, #ffe9d00a 62%, #ffe9d029), #6b412c73;
+  --sadu-glass: linear-gradient(150deg, #ffe9d03d, #ffe9d014 38%, #ffe9d00a 62%, #ffe9d029), #6b412c33;
   --sadu-glass-plate: #2a180f2e;
   --sadu-glass-border: #ffe6c859;
   --sadu-glass-highlight: inset 0 1px 1px #ffffff8c, inset 0 -1px 1px #ffffff38, inset 0 14px 18px -14px #ffffff5c;

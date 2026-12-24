@@ -14,13 +14,13 @@ const TAU = Math.PI * 2;
 
 /** How deep the brown of the glass is at each hour: cream text must stay readable over a bright sky. */
 const GLASS_TINT: Record<TuraifScene, number> = {
-  night: 0.24,
-  dawn: 0.42,
-  sunrise: 0.86,
-  noon: 0.95,
-  asr: 0.98,
-  sunset: 0.74,
-  dusk: 0.42,
+  night: 0.12,
+  dawn: 0.26,
+  sunrise: 0.84,
+  noon: 0.82,
+  asr: 0.84,
+  sunset: 0.54,
+  dusk: 0.28,
 };
 
 const makeCanvas = (width: number, height: number) => {
@@ -150,6 +150,20 @@ const drawMoon = (
   context.restore();
 };
 
+/** Tonight's moon alone, for the idle screen. */
+export const paintMoonFace = (canvas: HTMLCanvasElement, texture: CanvasImageSource, hijriDay: number) => {
+  const context = canvas.getContext("2d");
+  if (!context) {
+    return;
+  }
+  const { width } = canvas;
+  context.clearRect(0, 0, width, width);
+  context.globalAlpha = 0.14;
+  context.drawImage(texture, 0, 0, width, width);
+  context.globalAlpha = 1;
+  context.drawImage(moonDisc(texture, moonAge(hijriDay), width), 0, 0);
+};
+
 export interface TuraifArt {
   readonly land: CanvasImageSource;
   readonly sky: CanvasImageSource;
@@ -206,7 +220,7 @@ export const paintTuraif = (
 export const clearCopy = (picture: HTMLCanvasElement, clear = makeCanvas(CLEAR_WIDTH, CLEAR_HEIGHT)) => {
   const context = clear.getContext("2d");
   if (context) {
-    context.filter = "blur(1px) sepia(0.56) saturate(1.2) brightness(1.06)";
+    context.filter = "blur(0.8px) sepia(0.62) saturate(1.5) brightness(1.1)";
     context.drawImage(picture, -4, -2, CLEAR_WIDTH + 8, CLEAR_HEIGHT + 4);
     context.filter = "none";
   }
@@ -221,7 +235,7 @@ export const softCopy = (picture: HTMLCanvasElement, soft = makeCanvas(SOFT_WIDT
   }
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = "high";
-  context.filter = "blur(3px) sepia(0.5) saturate(1.15)";
+  context.filter = "blur(1.6px) sepia(0.36) saturate(1.25)";
   // Drawn a little larger than the canvas, so the blur does not pull in empty edges.
   context.drawImage(picture, -8, -5, SOFT_WIDTH + 16, SOFT_HEIGHT + 10);
   context.filter = "none";
@@ -346,16 +360,16 @@ export const paintGlass = (
     GLASS_TINT[moment.from] + (GLASS_TINT[moment.to] - GLASS_TINT[moment.from]) * moment.mix + depth,
   );
   context.globalCompositeOperation = "multiply";
-  context.fillStyle = `rgba(176,122,90,${tint})`;
+  context.fillStyle = `rgba(168,108,74,${tint})`;
   context.fillRect(0, 0, width, height);
   // The sky brightens toward the horizon; the glass deepens with it, so the lower lines read as well as the upper.
   const horizon = context.createLinearGradient(0, 300 - y, 0, 680 - y);
   horizon.addColorStop(0, "rgba(112,76,56,0)");
-  horizon.addColorStop(1, `rgba(112,76,56,${0.74 * tint})`);
+  horizon.addColorStop(1, `rgba(112,76,56,${0.54 * tint})`);
   context.fillStyle = horizon;
   context.fillRect(0, 0, width, height);
   context.globalCompositeOperation = "lighter";
-  context.fillStyle = `rgba(92,54,32,${0.34 - tint * 0.2})`;
+  context.fillStyle = `rgba(92,54,32,${0.36 - tint * 0.27})`;
   context.fillRect(0, 0, width, height);
   context.globalCompositeOperation = "source-over";
   context.drawImage(lightOf(box, size), 0, 0, width, height);

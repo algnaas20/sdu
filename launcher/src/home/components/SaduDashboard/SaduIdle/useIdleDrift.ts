@@ -1,8 +1,12 @@
 import { type RefObject } from "preact";
 import { useEffect } from "preact/hooks";
 
-/** The card never rests (owner: «السكون تتحرك دايم»): it drifts slowly, at this speed, from place to place. */
-export const IDLE_SPEED_PX_PER_S = 14;
+/**
+ * The card never rests (owner: «السكون تتحرك دايم»), one pixel at a time. It used to glide as a compositor animation:
+ * 60 pictures a second all night, measured on his S90C at one and a half processor cores for the drawing alone.
+ * A step of one pixel five times a second looks the same from the sofa and needs a twelfth of the pictures.
+ */
+export const IDLE_SPEED_PX_PER_S = 5;
 /** Each new place is at least this far from the last, so no pixel keeps the same light for long. */
 export const IDLE_MIN_STEP = 260;
 const EDGE = 36;
@@ -35,46 +39,39 @@ export const pickIdlePlace = (
   return best;
 };
 
-/** Length of one drift from `from` to `to` at the idle speed (at least one second). */
-export const idleDriftMs = (from: Point, to: Point) =>
-  Math.max(1000, Math.round((Math.hypot(to.x - from.x, to.y - from.y) / IDLE_SPEED_PX_PER_S) * 1000));
+/** One pixel further from `at` toward `to`; the end itself once it is closer than that. */
+export const idleStep = (at: Point, to: Point): Point => {
+  const distance = Math.hypot(to.x - at.x, to.y - at.y);
+  return distance < 1.001 ? to : { x: at.x + (to.x - at.x) / distance, y: at.y + (to.y - at.y) / distance };
+};
 
-/**
- * OLED care: the idle card drifts without stopping to one random place after another, for as long as it is
- * shown. Only the card's own layer moves (WAAPI transform); nothing repaints.
- */
+/** OLED care: the card wanders from one random place to the next for as long as it is shown. */
 export const useIdleDrift = (card: RefObject<HTMLElement>) => {
   useEffect(() => {
     const element = card.current;
-    if (!element || typeof element.animate !== "function") {
+    if (!element) {
       return;
     }
     const room = (): Point => ({
       x: Math.max(0, (window.innerWidth - element.offsetWidth) / 2 - EDGE),
       y: Math.max(0, (window.innerHeight - element.offsetHeight) / 2 - EDGE),
     });
-    const place = (point: Point) => `translate(${point.x}px, ${point.y}px)`;
     let at = pickIdlePlace({ x: 0, y: 0 }, room(), Math.random, 0);
-    let motion: Animation | undefined;
-    let stopped = false;
-    const drift = () => {
-      if (stopped) {
+    let to = pickIdlePlace(at, room());
+    const place = () => {
+      element.style.transform = `translate3d(${Math.round(at.x)}px,${Math.round(at.y)}px,0)`;
+    };
+    place();
+    const timer = window.setInterval(() => {
+      if (document.hidden) {
         return;
       }
-      const next = pickIdlePlace(at, room());
-      motion?.cancel();
-      motion = element.animate([{ transform: place(at) }, { transform: place(next) }], {
-        duration: idleDriftMs(at, next),
-        easing: "linear",
-        fill: "forwards",
-      });
-      at = next;
-      motion.onfinish = drift;
-    };
-    drift();
-    return () => {
-      stopped = true;
-      motion?.cancel();
-    };
+      at = idleStep(at, to);
+      if (at.x === to.x && at.y === to.y) {
+        to = pickIdlePlace(at, room());
+      }
+      place();
+    }, 1000 / IDLE_SPEED_PX_PER_S);
+    return () => window.clearInterval(timer);
   }, [card]);
 };

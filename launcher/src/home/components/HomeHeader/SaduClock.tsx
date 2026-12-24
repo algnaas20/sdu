@@ -9,6 +9,7 @@ import {
   formatTime,
   formatTimeParts,
   setClockHours,
+  setHijriShift,
   setSaduCity,
   setSaduLanguage,
 } from "../SaduDashboard/dashboardData";
@@ -26,10 +27,12 @@ export const SaduClock = memo(({ env }: { env: HomeEnvironment }) => {
   const showDate = useStoreSelector(env.settings, (settings) => settings.showDate);
   const timeFormat = useStoreSelector(env.settings, (settings) => settings.timeFormat);
   const city = useStoreSelector(env.settings, (settings) => settings.saduCity);
+  const hijriShift = useStoreSelector(env.settings, (settings) => settings.saduHijriShift);
   // The header renders before the dashboard: set the shared formats first (each is a no-op when unchanged).
   setSaduLanguage(language === "ar" ? "ar" : "en");
   setClockHours(timeFormat);
   setSaduCity(city);
+  setHijriShift(hijriShift);
   const parts = formatTimeParts(now);
   const period = parts.find((part) => part.type === "dayPeriod")?.value;
   const time = parts.length

@@ -51,5 +51,17 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <!-- The idle screen over every app, as the TV's own screen saver (LocalAdb chooses it when the owner allows). -->
+        <service
+            android:name=".SaduDream"
+            android:exported="true"
+            android:label="SDU"
+            android:permission="android.permission.BIND_DREAM_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.dreams.DreamService" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </service>
     </application>
 </manifest>

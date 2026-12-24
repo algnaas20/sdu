@@ -1,0 +1,217 @@
+/* Black everywhere but one dim card: the panel is OLED and it stays on through the night in a dark bedroom. */
+.idle {
+  position: fixed;
+  z-index: 10000;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  background: #000;
+  color: #ecd9bd;
+  font:
+    30px "Sadu Plex",
+    sans-serif;
+}
+
+/* useIdleDrift moves it a pixel at a time; its own layer keeps that to one small picture. */
+.card {
+  position: relative;
+  box-sizing: border-box;
+  width: 820px;
+  padding: 36px 46px 38px;
+  border-radius: 48px;
+  background: radial-gradient(ellipse 90% 120% at 18% 0%, #4a2b1c, #24140d 70%);
+  opacity: 0.56;
+  will-change: transform;
+}
+
+.light {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.62;
+  pointer-events: none;
+}
+
+.top {
+  display: flex;
+  align-items: center;
+}
+
+.clock {
+  display: flex;
+  align-items: baseline;
+  font-size: 116px;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.05;
+  white-space: nowrap;
+
+  small {
+    margin: 0 12px;
+    color: #c9a583;
+    font-size: 30px;
+  }
+}
+
+.dates {
+  display: grid;
+  grid-gap: 4px;
+  margin: 0 14px;
+  color: #c9ad8f;
+  font-size: 25px;
+  white-space: nowrap;
+}
+
+.moon {
+  width: 92px;
+  height: 92px;
+  opacity: 0.8;
+
+  [dir="rtl"] & {
+    margin-right: auto;
+  }
+
+  [dir="ltr"] & {
+    margin-left: auto;
+  }
+}
+
+.weave {
+  position: relative;
+  display: block;
+  height: 24px;
+  margin: 22px 0 18px;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: var(--sadu-cut) center / auto 24px round no-repeat;
+    opacity: 0.22;
+  }
+
+  i {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: var(--sadu-cut) center / auto 24px round no-repeat;
+    clip-path: inset(0 0 0 var(--weave-left));
+  }
+}
+
+[dir="ltr"] .weave i {
+  clip-path: inset(0 var(--weave-left) 0 0);
+}
+
+.row,
+.prayer,
+.weather,
+.fasting,
+.match {
+  display: flex;
+  align-items: baseline;
+}
+
+.row {
+  justify-content: space-between;
+}
+
+.prayer b {
+  font:
+    600 38px "Sadu Kufi",
+    sans-serif;
+}
+
+.prayer small {
+  margin: 0 14px 0 0;
+  color: #e6b27d;
+  font-size: 25px;
+}
+
+[dir="ltr"] .prayer small {
+  margin: 0 0 0 14px;
+}
+
+.prayer bdi,
+.fasting bdi {
+  margin: 0 18px;
+  color: #c9ad8f;
+}
+
+.prayer em,
+.fasting em {
+  color: #e6b27d;
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
+.weather {
+  svg {
+    align-self: center;
+    width: 40px;
+    height: 40px;
+    margin: 0 12px;
+    color: #d8b083;
+  }
+
+  bdi {
+    font-size: 38px;
+  }
+
+  small {
+    margin: 0 12px;
+    color: #c9ad8f;
+    font-size: 25px;
+  }
+}
+
+.fasting {
+  margin-top: 14px;
+}
+
+.match {
+  align-items: center;
+  margin-top: 20px;
+  padding-top: 18px;
+  border-top: 1px solid #e6c9a326;
+}
+
+.team {
+  font-weight: 500;
+}
+
+.gap {
+  margin: 0 16px;
+  color: #c9ad8f;
+  font-style: normal;
+}
+
+.score {
+  margin: 0 20px;
+  color: #ffd9a0;
+  font-size: 36px;
+  font-variant-numeric: tabular-nums;
+}
+
+.when {
+  color: #c9ad8f;
+  font-size: 25px;
+
+  [dir="rtl"] & {
+    margin-right: auto;
+  }
+
+  [dir="ltr"] & {
+    margin-left: auto;
+  }
+}

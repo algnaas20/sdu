@@ -25,6 +25,11 @@ public static class SaduMotionIdle {
  static double idleSince=0;
  // Sadu idle over an HDMI source (PC, console) only when the owner turns it on; otherwise Samsung protects the panel.
  static bool idleHdmi=false;
+ // Home as the idle screen over other apps, and the last key pressed (the Home key means Home, not the last app).
+ static readonly SaduIdleHost home=new(Root,"/tmp",command=>Shell(command),Thread.Sleep,()=>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
+ static int lastKey=0;
+ // Evdev codes are the TV's XKB codes minus 8 (tizen_key_layout: XF86Home 63, XF86HomePage 172).
+ static bool IsHomeKey(int code)=>code==55||code==164;
  // Last time each app was seen on screen (seconds of this process); an app never seen counts from first sight.
  static readonly Dictionary<string,double> lastSeen=new();
  static int closeHours=12;
@@ -85,7 +90,7 @@ public static class SaduMotionIdle {
  static bool ConsumeWake(){bool requested=false;try{foreach(string path in Directory.GetFiles("/home/owner/apps_rw/SaduIdle01/data","wake-request",SearchOption.AllDirectories)){requested=true;File.Delete(path);}}catch{}return requested;}
  static string Shell(string command)=>SaduShell.Run(command);
  static HashSet<string> Processes(){var names=new HashSet<string>();foreach(string dir in Directory.EnumerateDirectories("/proc")){if(char.IsDigit(Path.GetFileName(dir)[0])){try{names.Add(File.ReadAllText(dir+"/comm").Trim());}catch{}}}return names;}
- static void ReadKeys(){foreach(int fd in Inputs.Values){int count;while((count=read(fd,EventBuffer,EventBuffer.Length))>0){for(int offset=0;offset+16<=count;offset+=16)if(BitConverter.ToUInt16(EventBuffer,offset+8)==1 && BitConverter.ToInt32(EventBuffer,offset+12)!=0){activity=Clock.Elapsed.TotalSeconds;if(remapEnabled&&BitConverter.ToInt32(EventBuffer,offset+12)==1)RemapKey(BitConverter.ToUInt16(EventBuffer,offset+10));}}}}
+ static void ReadKeys(){foreach(int fd in Inputs.Values){int count;while((count=read(fd,EventBuffer,EventBuffer.Length))>0){for(int offset=0;offset+16<=count;offset+=16)if(BitConverter.ToUInt16(EventBuffer,offset+8)==1 && BitConverter.ToInt32(EventBuffer,offset+12)!=0){activity=Clock.Elapsed.TotalSeconds;lastKey=BitConverter.ToUInt16(EventBuffer,offset+10);if(remapEnabled&&BitConverter.ToInt32(EventBuffer,offset+12)==1)RemapKey(BitConverter.ToUInt16(EventBuffer,offset+10));}}}}
  // Remote app keys the owner moved in Sadu's settings (off by default): Prime Video opens Emby, Disney+ opens YouTube.
  // Evdev codes are the TV's XKB codes minus 8 (tizen_key_layout: XF86Amazon 221, XF86Disney 626). Samsung still
  // handles the key itself, so for 8 s whatever it opened for that key (the app, or the store when it is not
@@ -138,7 +143,15 @@ public static class SaduMotionIdle {
     if(tick%20==0)try{File.WriteAllText(Beat,((long)now).ToString());}catch{}
     // The idle window hides at once on a wake key but its process takes ~3 s to end;
     // waiting for the process showed Home for those seconds, so the wake request alone returns the app.
-    if(active){
+    if(active&&home.Active){
+     string end=home.Poll();
+     // Media keys do not reach the page: a key seen 1 s ago that it did not take ends the idle screen all the same.
+     if(end==""&&activity>idleSince&&now-activity>=1.0){end=IsHomeKey(lastKey)?"left":"wake";home.End();if(end=="left")Shell("app_launcher -s DclHome001.Home >/dev/null 2>&1");}
+     if(end!=""){
+      if(end=="wake"&&Regex.IsMatch(previous,@"^[A-Za-z0-9_.-]+$"))Shell("app_launcher -s "+previous+" >/dev/null 2>&1");
+      previous="";motion=activity=now;baseline=null;active=false;
+     }
+    }else if(active){
      bool woke=ConsumeWake();
      // Media keys never reach the idle screen, so it writes no wake request: a key seen here 1 s ago wakes it.
      bool keyed=!woke&&activity>idleSince&&now-activity>=1.0;
@@ -148,7 +161,9 @@ public static class SaduMotionIdle {
       previous=idlePid="";motion=activity=now;baseline=null;active=false;
      }
     }
-    if(tick%8==0){
+    // Home alone on screen with no key for two minutes: nothing can change the picture settings, so look every 10 s.
+    bool resting=lastForeground=="DclHome001.Home"&&now-activity>120;
+    if(tick%(resting?40:8)==0){
      try {
       bool profilesEnabled=File.Exists(Root+"app-profiles-enabled");
       string profileApp="";
@@ -172,7 +187,7 @@ public static class SaduMotionIdle {
      try{
      var running=Processes();
      if(running.Contains("hbbtv_app") && Shell("vconftool get db/menu/system/data-service").Contains("value = 19 "))Shell("app_launcher -k org.tizen.hbbtv >/dev/null 2>&1");
-     if(active){if(!enabled)Shell("app_launcher -k "+Idle);}
+     if(active){if(!enabled&&!home.Active)Shell("app_launcher -k "+Idle);}
      else if(!enabled){motion=activity=now;baseline=null;}
      else {
       bool native=running.Contains("DN_ver-launcher")||running.Contains("DN_spotlight-ss");
@@ -209,8 +224,14 @@ public static class SaduMotionIdle {
        }
        else {
         if(native)Shell("app_launcher -k com.samsung.tv.glscreensaver-launcher >/dev/null 2>&1; app_launcher -k com.samsung.tv.spotlight-ss >/dev/null 2>&1");
-        ConsumeWake();previous=app;Shell("app_launcher -s "+Idle+" >/dev/null 2>&1");Thread.Sleep(500);
-        idlePid=IdlePid();active=IdleRunning();idleSince=Clock.Elapsed.TotalSeconds;
+        ConsumeWake();previous=app;bool asked=home.Available;active=home.Show();
+        if(!active){
+         Shell("app_launcher -s "+Idle+" >/dev/null 2>&1");Thread.Sleep(500);
+         idlePid=IdlePid();active=IdleRunning();
+         // Neither came up after Home was brought to the front: the app the owner left goes back on screen.
+         if(asked&&!active)Shell("app_launcher -s "+app+" >/dev/null 2>&1");
+        }
+        idleSince=Clock.Elapsed.TotalSeconds;
         if(active){Shell("vconftool set -t int db/menu/system/auto_protection_time 0 -f >/dev/null 2>&1");Console.WriteLine("idle");}
         else{motion=now;previous="";File.Delete("/tmp/sadu-motion-ready");ownsVisual=false;Shell("vconftool set -t int db/menu/system/auto_protection_time 1 -f >/dev/null 2>&1");}
        }

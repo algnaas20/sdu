@@ -2,6 +2,7 @@ import { useTranslation } from "../../shared/i18n/useTranslation";
 import { ChoiceGroup } from "../components/ChoiceGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
 import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
+import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../types";
 
 import { SaduCityField } from "./home/SaduCityField";
@@ -12,8 +13,15 @@ const HOURS = [
   { value: "24", labelKey: "sadu.clock24" },
 ] as const;
 
+const HIJRI_SHIFTS = [
+  { value: "-1", labelKey: "sadu.hijriMinus" },
+  { value: "0", labelKey: "sadu.hijriSame" },
+  { value: "1", labelKey: "sadu.hijriPlus" },
+] as const;
+
 export const AppearanceSettings = ({ settings, actions, active }: SettingsSectionProps & { active: boolean }) => {
   const { t } = useTranslation();
+  const environment = useSettingsEnvironment();
   return (
     <>
       <SettingsField title={t("sadu.homeTime")}>
@@ -39,6 +47,15 @@ export const AppearanceSettings = ({ settings, actions, active }: SettingsSectio
           label={t("sadu.homeDates")}
           checked={settings.showDate}
           onChange={actions.setDateVisible}
+        />
+      </SettingsField>
+      <SettingsField title={t("sadu.hijriShift")} description={t("sadu.hijriShiftHint")}>
+        <ChoiceGroup
+          id="sadu-hijri-shift"
+          label={t("sadu.hijriShift")}
+          value={String(settings.saduHijriShift)}
+          options={HIJRI_SHIFTS}
+          onSelect={(days) => environment.settings.update({ saduHijriShift: Number(days) })}
         />
       </SettingsField>
       <SettingsField title={t("sadu.homeWeather")}>

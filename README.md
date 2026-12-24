@@ -82,11 +82,11 @@ rest of SDU works normally.
 
   ```powershell
   csc -nostdlib -noconfig -target:exe -optimize+ -langversion:10 -out:sdu/watcher/bin/SaduMotionIdle.dll `
-      -r:<each reference .dll> sdu/watcher/SaduMotionIdle.cs sdu/watcher/SaduAppProfiles.cs sdu/watcher/SaduNativePicture.cs sdu/watcher/SaduShell.cs
+      -r:<each reference .dll> sdu/watcher/SaduMotionIdle.cs sdu/watcher/SaduAppProfiles.cs sdu/watcher/SaduNativePicture.cs sdu/watcher/SaduShell.cs sdu/watcher/SaduIdleHost.cs
   ```
 
-  The tests (`sdu/watcher/tests/ProfileChecks.cs`, compiled the same way together with
-  `SaduAppProfiles.cs`, `SaduNativePicture.cs` and `SaduShell.cs`) run on a PC with any .NET 6+ runtime
+  The tests (`sdu/watcher/tests/ProfileChecks.cs` and `IdleHostChecks.cs`, compiled the same way together with
+  `SaduAppProfiles.cs`, `SaduNativePicture.cs`, `SaduShell.cs` and `SaduIdleHost.cs`) run on a PC with any .NET 6+ runtime
   (`DOTNET_ROLL_FORWARD=Major`). `SaduMotionIdle.csproj` is provided but the tested path is the
   `csc` command above.
 - First install (once, through the root shell): create `/opt/usr/share/sadu-home/motion/`, copy

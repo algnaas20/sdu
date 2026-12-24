@@ -153,6 +153,7 @@ export const normalizeSettings = (
         : defaults.saduBackgroundCloseHours,
     saduIdleOverHdmi: boolean(data.saduIdleOverHdmi, defaults.saduIdleOverHdmi),
     saduRemoteRemap: boolean(data.saduRemoteRemap, defaults.saduRemoteRemap),
+    saduHijriShift: data.saduHijriShift === 1 || data.saduHijriShift === -1 ? data.saduHijriShift : 0,
     saduSleep: normalizeSleep(data.saduSleep),
     saduDockCustomized: boolean(data.saduDockCustomized, false),
     saduSourcePins: dictionary<boolean>(data.saduSourcePins, "boolean"),

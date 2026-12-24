@@ -46,3 +46,13 @@ export const WEATHER_WORDS = {
   snow: { ar: "ثلوج", en: "Snow" },
   rain: { ar: "أمطار", en: "Rain" },
 };
+
+/** Words the idle screen shares with Home; it has no translation catalogue of its own. */
+export const startsIn = (minutes: number) => byLanguage(`تبدأ بعد ${minutes} د`, `Starts in ${minutes} min`);
+export const IDLE_WORDS = {
+  ended: { ar: "انتهت", en: "Full time" },
+  halfTime: { ar: "بين الشوطين", en: "Half time" },
+  live: { ar: "مباشر", en: "Live" },
+  toIftar: { ar: "الإفطار", en: "Iftar" },
+  toImsak: { ar: "الإمساك", en: "Imsak" },
+} as const;

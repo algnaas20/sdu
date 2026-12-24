@@ -29,8 +29,12 @@ export interface SduAndroidBridge extends AndroidUpdateBridge {
   openStore(): void;
   /** Opens the TV maker's own home screen, or the TV settings when it has none. */
   openTvHome(): void;
+  /** True while SDU's idle screen (SaduDream) is the TV's screen saver, over every app. */
+  screensaver(): boolean;
   /** Turns phone or iPhone casting on or off through the TV's ADB service; returns at once. */
   setCasting(kind: string, on: boolean): void;
+  /** Makes the idle screen the TV's screen saver after these minutes, or gives the TV its own back. */
+  setScreensaver(on: boolean, minutes: number): void;
 }
 
 declare global {
@@ -174,6 +178,8 @@ export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
     brandArabic: brandArabicName(brand),
     store: "Google Play",
     samsungFeatures: false,
+    configureIdle: (enabled, minutes) => bridge.setScreensaver(enabled, minutes),
+    systemIdle: () => bridge.screensaver(),
     readHealth: () => Promise.resolve(readAndroidHealth(bridge)),
     updates: createAndroidUpdates(bridge),
     casting: {

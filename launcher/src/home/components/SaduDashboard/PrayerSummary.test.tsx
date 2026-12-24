@@ -7,6 +7,7 @@ import { PrayerSummary } from "./PrayerSummary";
 
 const base = Date.UTC(2026, 11, 13);
 vi.mock("./dashboardData", () => ({
+  fastingNow: () => undefined,
   formatTime: () => "5:05",
   getPrayers: () => [
     { name: "Fajr", at: Date.UTC(2026, 11, 13, 0, 0, 2), prayer: true },

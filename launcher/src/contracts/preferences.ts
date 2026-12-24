@@ -55,6 +55,8 @@ export interface SettingsValues {
   /** Prayer, weather and clock city of the Sadu home; null keeps Riyadh. */
   saduCity: WeatherLocation | null;
   saduDockCustomized: boolean;
+  /** Days added to the Hijri date (-1, 0, 1), for a sighting that differs from Umm al-Qura. */
+  saduHijriShift: number;
   saduIdleEnabled: boolean;
   saduIdleMinutes: number;
   /** Sadu idle also over an HDMI source (PC, console); off leaves those inputs to Samsung's own protection. */

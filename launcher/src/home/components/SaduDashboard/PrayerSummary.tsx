@@ -3,16 +3,17 @@ import { useRef } from "preact/hooks";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 
-import { formatTime, getPrayers, nextPrayer, previousPrayer } from "./dashboardData";
+import { fastingNow, formatTime, getPrayers, nextPrayer, previousPrayer } from "./dashboardData";
 import { stateOf } from "./PrayerDetails";
 import styles from "./SaduDashboard.module.css";
 import { remainingText, useSecondTime } from "./useSecondTime";
 
 export const PrayerSummary = ({ active }: { active: boolean }) => {
-  const { language } = useTranslation();
+  const { t, language } = useTranslation();
   const now = useSecondTime(active);
   const cached = useRef<{
     day: ReturnType<typeof getPrayers>;
+    fasting: ReturnType<typeof fastingNow>;
     next: ReturnType<typeof nextPrayer>;
     previous: ReturnType<typeof previousPrayer>;
     sampled: number;
@@ -32,12 +33,15 @@ export const PrayerSummary = ({ active }: { active: boolean }) => {
       language,
       next,
       previous: previousPrayer(now),
+      fasting: fastingNow(now),
       // The steps follow the day of the next prayer (tomorrow after Isha), as in the details sheet.
       day: getPrayers(next ? next.at : now).filter((entry) => entry.prayer),
     };
   }
   cached.current.sampled = now;
-  const { next, previous, day } = cached.current;
+  const { next, previous, day, fasting } = cached.current;
+  // Iftar is Maghrib and imsak is Fajr: once that prayer is the next one, its own countdown says it.
+  const waiting = fasting?.at === next?.at;
   const span = next && previous ? next.at - previous.at : 0;
   const progress = span > 0 && previous ? Math.min(1, Math.max(0, (now - previous.at) / span)) : 0;
   // Half-percent steps: the figures light up a few times an hour, not with every second of the countdown.
@@ -46,7 +50,12 @@ export const PrayerSummary = ({ active }: { active: boolean }) => {
     <>
       <GlassSurface />
       <span class={styles.nextPrayer}>
-        <b>{next ? next.name : "—"}</b>
+        <b>
+          {next ? next.name : "—"}
+          {fasting && waiting && (
+            <small data-fasting={fasting.kind}>{t(fasting.kind === "iftar" ? "sadu.iftar" : "sadu.imsak")}</small>
+          )}
+        </b>
         <span>{next ? formatTime(next.at) : ""}</span>
       </span>
       {next && (
@@ -57,6 +66,12 @@ export const PrayerSummary = ({ active }: { active: boolean }) => {
       <span class={styles.weave} data-prayer-weave aria-hidden="true">
         <i style={{ "--weave-left": 100 - woven + "%" }} />
       </span>
+      {fasting && !waiting && (
+        <span class={styles.fasting} data-fasting={fasting.kind}>
+          <span>{t(fasting.kind === "iftar" ? "sadu.toIftar" : "sadu.toImsak")}</span>
+          <bdi dir="ltr">{remainingText(fasting.at, now).slice(0, 5)}</bdi>
+        </span>
+      )}
       <span class={styles.prayerSteps} aria-hidden="true">
         {day.map((entry) => (
           <span key={entry.name} data-state={stateOf(entry.at, now, next?.at)}>

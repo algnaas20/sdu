@@ -5,7 +5,7 @@ import { TURAIF_HEIGHT, TURAIF_WIDTH } from "../../../shared/turaif/turaifPainte
 import { turaifScene } from "../../../shared/turaif/turaifScene";
 import { turaifMoment } from "../../../shared/turaif/turaifTimeline";
 import type { HomeEnvironment } from "../../types";
-import { getPrayers, hijriDay, setSaduCity } from "../SaduDashboard/dashboardData";
+import { getPrayers, hijriDay, setHijriShift, setSaduCity } from "../SaduDashboard/dashboardData";
 
 import styles from "./TuraifBackdrop.module.css";
 
@@ -18,6 +18,7 @@ export const TuraifBackdrop = ({ env }: { env: HomeEnvironment }) => {
   const calm = useRef<HTMLCanvasElement>(null);
   const now = useStore(env.status.time);
   const city = useStoreSelector(env.settings, (settings) => settings.saduCity);
+  const hijriShift = useStoreSelector(env.settings, (settings) => settings.saduHijriShift);
   useEffect(() => (canvas.current ? turaifScene.attach(canvas.current, calm.current) : undefined), []);
   const pressedAt = useRef(0);
   useEffect(() => {
@@ -32,7 +33,8 @@ export const TuraifBackdrop = ({ env }: { env: HomeEnvironment }) => {
     // The clock store ticks once a minute; on a return to Home it may still hold the minute Home was left.
     const draw = () => {
       window.clearTimeout(timer);
-      if (document.hidden) {
+      // Under the idle screen nobody sees the sky: it is brought up to date when the screen wakes.
+      if (document.hidden || document.body.hasAttribute("data-sadu-idle-on")) {
         return;
       }
       const time = Date.now();
@@ -42,6 +44,7 @@ export const TuraifBackdrop = ({ env }: { env: HomeEnvironment }) => {
         return;
       }
       setSaduCity(city);
+      setHijriShift(hijriShift);
       const [fajr, sunrise, dhuhr, asr, maghrib, isha] = getPrayers(time).map((entry) => entry.at);
       void turaifScene.show(turaifMoment(time, { fajr, sunrise, dhuhr, asr, maghrib, isha }), hijriDay(time));
     };
@@ -52,11 +55,13 @@ export const TuraifBackdrop = ({ env }: { env: HomeEnvironment }) => {
       draw();
     };
     document.addEventListener("visibilitychange", returned);
+    document.addEventListener("sadu-idle-end", returned);
     return () => {
       window.clearTimeout(timer);
       document.removeEventListener("visibilitychange", returned);
+      document.removeEventListener("sadu-idle-end", returned);
     };
-  }, [now, city]);
+  }, [now, city, hijriShift]);
   return (
     <>
       <canvas ref={canvas} class={styles.picture} width={TURAIF_WIDTH} height={TURAIF_HEIGHT} data-turaif />
