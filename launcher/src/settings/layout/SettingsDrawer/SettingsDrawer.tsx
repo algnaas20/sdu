@@ -1,10 +1,11 @@
 import { X } from "lucide-preact";
 import type { ComponentChildren } from "preact";
-import { useRef } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 
 import { useStore } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { Icon } from "../../../shared/icons/Icon/Icon";
+import { warmGlass } from "../../../shared/turaif/turaifPainter";
 import { SettingsControl } from "../../components/SettingsControl/SettingsControl";
 import { SettingsHeading } from "../../components/SettingsHeading/SettingsHeading";
 import { SettingsPanel } from "../../components/SettingsPanel/SettingsPanel";
@@ -17,6 +18,11 @@ import { SettingsHelp } from "../SettingsHelp/SettingsHelp";
 
 import styles from "./SettingsDrawer.module.css";
 import { useWidenFromSidebar } from "./useDropFromGear";
+
+/** The wide panel inside its border, as in SettingsDrawer.module.css. */
+const PANEL_WIDTH = 1518;
+const PANEL_RADIUS = 44;
+const WARM_AFTER_MS = 1500;
 
 // Categories and remote behaviour are shared by both appearance themes.
 export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, ComponentChildren> }) => {
@@ -35,6 +41,16 @@ export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, Compo
   const expanded = state.expanded ? "true" : "false";
   const visited = useRef(new Set<VisibleCategory>());
   useWidenFromSidebar(root, state.expanded);
+  useEffect(() => {
+    // While nobody is waiting: the light on the wide panel, computed once and kept.
+    const timer = window.setTimeout(() => {
+      const frame = root.current?.querySelector<HTMLElement>('[data-settings-drawer="frame"]');
+      if (frame?.offsetHeight) {
+        warmGlass({ width: PANEL_WIDTH, height: frame.clientHeight, radius: PANEL_RADIUS });
+      }
+    }, WARM_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [root]);
   if (state.expanded && active) {
     visited.current.add(active.id);
   }

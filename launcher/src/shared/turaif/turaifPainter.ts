@@ -265,7 +265,7 @@ export interface GlassLook {
 }
 
 const lights = new Map<string, HTMLCanvasElement>();
-const LIGHTS_KEPT = 14;
+const LIGHTS_KEPT = 20;
 
 /** The light map of a size, computed once. */
 const lightOf = (box: PaneBox, scale: number) => {
@@ -281,6 +281,11 @@ const lightOf = (box: PaneBox, scale: number) => {
   }
   lights.set(key, canvas);
   return canvas;
+};
+
+/** Computes the light of a panel before it is asked for, so its first opening does not wait for it. */
+export const warmGlass = (box: Pick<PaneBox, "height" | "radius" | "width">) => {
+  lightOf({ ...box, x: 0, y: 0 }, box.width * box.height > LARGE_AREA ? 0.5 : 1);
 };
 
 /**

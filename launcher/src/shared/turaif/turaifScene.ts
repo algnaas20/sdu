@@ -15,6 +15,8 @@ import { momentKey, type TuraifMoment, type TuraifScene } from "./turaifTimeline
 const FOLDER = "assets/turaif/";
 const RETRY_MS = 60 * 1000;
 
+const nextFrame = () => new Promise((resolve) => window.requestAnimationFrame(resolve));
+
 const loadImage = (file: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
@@ -143,14 +145,20 @@ export const createTuraifScene = () => {
           return;
         }
         present(target, (canvas) => paintTuraif(canvas, moment, { from, to, moon }, hijriDay));
+        const first = !shown;
+        if (!first) {
+          await nextFrame();
+        }
         soft = softCopy(target, soft);
+        if (!first) {
+          await nextFrame();
+        }
         deep = deepCopy(soft, deep);
         clear = clearCopy(target, clear);
         if (calm) {
           const blurred = deep;
           present(calm, (canvas) => paintCalm(canvas, blurred));
         }
-        const first = !shown;
         shown = moment;
         target.setAttribute("data-scene", moment.mix > 0.5 ? moment.to : moment.from);
         if (first) {
