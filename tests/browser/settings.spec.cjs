@@ -1,4 +1,3 @@
-const { openCategory } = require("./drawer_helpers.cjs");
 const { watcherStatus } = require("./watcher_helpers.cjs");
 const { test, expect } = require("./launcher_fixture.cjs");
 const errors = new WeakMap();
@@ -29,8 +28,6 @@ const openSettings = async (page, waitForApps = true) => {
   });
   await expect(page.locator("#editor")).toBeVisible();
   await expect(page.locator('[data-key="section:appearance"]')).toHaveAttribute("data-focused", "true");
-  await openCategory(page, "wallpaper");
-  await page.locator('[data-key="bg:black"]').click();
 };
 test("compiled Settings escape waits for /leave before launching native Samsung Home by remote", async ({ page }) => {
   await page.addInitScript(() => {

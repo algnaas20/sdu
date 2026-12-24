@@ -9,12 +9,11 @@ interface Layer {
 
 interface Props {
   onError(url: string): void;
-  onVisibilityChange(visible: boolean): void;
   pending?: boolean;
   src?: string;
 }
 
-export const CinemaBackdrop = ({ src, pending, onError, onVisibilityChange }: Props) => {
+export const CinemaBackdrop = ({ src, pending, onError }: Props) => {
   const [layers, setLayers] = useState<readonly Layer[]>([]);
   useLayoutEffect(() => {
     setLayers((layers) => {
@@ -33,12 +32,6 @@ export const CinemaBackdrop = ({ src, pending, onError, onVisibilityChange }: Pr
       ? (layers.find((layer) => layer.ready && layer.src === src) ?? layers.find((layer) => layer.ready))
       : undefined;
   const visible = Boolean(current);
-  useLayoutEffect(() => {
-    if (visible) {
-      onVisibilityChange(true);
-      return () => onVisibilityChange(false);
-    }
-  }, [visible, onVisibilityChange]);
   return (
     <>
       <div class={styles.blackBacking} data-cinema-backing data-visible={visible ? "true" : "false"} />

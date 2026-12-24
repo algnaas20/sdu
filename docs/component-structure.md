@@ -6,8 +6,6 @@ screens need the same behavior, rather than because they have a similar shape.
 
 | Component                                                            | Responsibility                                                                  | Data and commands                                                            |
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
-| `backgrounds/BackgroundSceneView`                                    | Render decorative gradients, waves and particle canvas                          | Background bridge provides scenes and speed. The app mounts and disposes it. |
-| `backgrounds/BackgroundLayer`                                        | Render the fixed wallpaper container and its visibility                         | Background snapshots; document background and shared text contrast hooks     |
 | `home/components/Home`                                               | Compose the screen and refresh focus when its inventory or layout changes       | Shared settings/inventory and Home controller                                |
 | `HomeHeader`                                                         | Shortcuts, page tabs and status placement                                       | Home navigation and shared status stores                                     |
 | `HeaderFocusIndicator`                                               | Measure a registered shortcut/tab and render its focus position                 | Explicit `shortcuts` or `tabs` group                                         |
@@ -36,7 +34,7 @@ screens need the same behavior, rather than because they have a similar shape.
 | `SettingsControl`                                                    | Register a Settings control and render focus/activation                         | Settings navigation context                                                  |
 | `SettingsField`                                                      | Align a setting label and help beside its controls and optional inline editor   | Presentation only; controls keep their navigation and actions                |
 | `SettingsToggle`                                                     | One labelled on/off switch with visible state and remote focus                  | Checked/disabled state and a change callback                                 |
-| `WallpaperSwatch`, `SettingsSlider`, `SettingsTextInput`             | Wallpaper choices, numeric sliders and location input                           | Explicit values, state and callbacks; no platform requests                   |
+| `SettingsTextInput`                                                  | Location and name input                                                         | Explicit values, state and callbacks; no platform requests                   |
 | `SettingsHint`                                                       | Shared Settings help and status copy                                            | Text, semantic attributes and optional spacing override                      |
 
 Styled components use a component-named directory, such as
@@ -47,14 +45,11 @@ components are migrated, and import their named file directly.
 `SettingsPanel` owns the shared drawer and picker surface: border, radius, shadow,
 background, text colour and font. Each consumer owns its position, size and spacing.
 `SettingsHeading` owns panel and section titles, optional kickers and descriptions.
-Panel titles share one size; section titles use the smaller variant. The colour and
-gradient dialogs use the same description style and link their instructions with
-`aria-describedby`. `SettingsSection` supplies section spacing and content.
+Panel titles share one size; section titles use the smaller variant. `SettingsSection` supplies section spacing and content.
 
 Settings uses `SettingsField` to align labels and descriptions beside controls.
 Choice and action groups use three equal columns; toggles contain only
-their On/Off state and switch. App and wallpaper collections retain their grids.
-The wallpaper speed slider has an inline layout; picker sliders keep their labels.
+their On/Off state and switch. App collections retain their grids.
 
 `shared/components/AppCard` owns the app/Fireplace frame, artwork lifetime and optional
 selection badge. Its Home variant keeps launchable apps at full brightness; Settings
@@ -132,21 +127,6 @@ and cancellation. The shared dispatcher and scope registry do not import feature
 unmount. Unhandled actions bubble to the parent; a modal stops them before the
 screen behind it. Native text entry keeps browser defaults and IME composition.
 The dispatcher releases activation subscriptions when the app unbinds input.
-
-The Settings colour picker is the first nested modal scope. It owns a separate
-navigation registry and entry focus for solid colours and gradients. Its sliders
-register focused child scopes and own Left/Right adjustment and held-key acceleration.
-Other directions and Back bubble to the picker. The Settings drawer retains its own
-selection and resumes focus when the modal leaves; it has no picker key rules or
-picker focus-key table. Pointer controls use the same actions as remote controls.
-
-`SettingsSlider` owns the shared slider markup, styles, pointer arrows and scoped input.
-All sliders adjust with Left/Right as soon as they receive focus; other keys bubble
-to their parent navigation. Colour controls enable held-key acceleration. Background
-speed uses fixed steps and applies each change immediately through the settings action.
-The consumers supply their labels, ranges, units, track colours and adjustment actions.
-Focus loss, hiding or input cancellation resets acceleration. The Settings drawer
-owns navigation between controls.
 
 `SettingsTextInput` owns the shared field markup, draft, focus and native input scope.
 Each field subscribes to its own focus/blur events. Typing, caret keys, Space repeats
@@ -256,7 +236,7 @@ appear only while that rule is enabled, and switching it off retains the excepti
 
 `inputs/InputPlaybackView.tsx` selects only the playback state through the shared
 external-store hook. Its layout effect synchronizes the external TV video surface
-with shell transparency and the background bridge; the service never changes DOM.
+with shell transparency; the service never changes DOM.
 Components own markup and focus. Playback commands run through service event handlers,
 and source polling does not rerender the playback view.
 
@@ -348,16 +328,15 @@ retain their rendered content while their scroller offset changes.
 ## Weather ownership
 
 `services/createWeatherService.ts` owns immutable weather snapshots, the saved forecast cache,
-location search and one 20-minute refresh timer. Home reads the service directly; weather photos
-subscribe to the same owner. Settings changes update visibility, location and temperature units
+location search and one 20-minute refresh timer. Settings changes update visibility, location and temperature units
 without manual UI callbacks. The service subscribes to the shared clock for cache expiry and
 system time changes; views add no timers or requests.
 
 `platform/tizen/createWeatherPlatform.ts` owns the cancellable XMLHttpRequest transport and its
 eight-second timeout. The service validates external data and ignores cancelled or superseded
 responses. Matching cache readings remain usable for two hours, including unit conversion while
-offline. The widget and photo wallpaper are separate consumers; automatic requests stop only when
-both are disabled. Explicit location searches remain available while they are disabled.
+offline. Boot does not start the service, because no SDU screen shows its readings; explicit
+location searches work without it.
 
 The entry point retains the service through development hot reload. Starting it twice keeps one
 refresh timer and one settings/clock subscription. Disposal cancels forecasts and searches,
@@ -443,7 +422,7 @@ Layout changes snap the content ring into place; moves between equally sized con
 the shared focus animation. Measurements are coalesced into a requested frame and stop
 when the layout is idle. Observers and pending frames are released on teardown.
 
-Only `src/index.ts` discovers the Home, Settings, wallpaper, Fireplace and toast mount hosts. Preact renders the
+Only `src/index.ts` discovers the Home, Settings, Fireplace and toast mount hosts. Preact renders the
 toast. Its mount owns the dismissal timer and exposes the existing toast commands. Components register their own
 nodes with refs. Home scroll and carousel offsets are state; Preact renders the
 transforms and scrolled class. Settings enters a category through registered controls
@@ -451,12 +430,8 @@ inside that pane, rather than a document/CSS query. Native focus, geometry reads
 Settings scroll-container movement remain explicit layout operations.
 
 Modules use local classes such as `digits`, `horizontal` and `temperature`.
-Background artwork, weather photos, Fireplace, toast and interface icons also use
-local module classes. `BackgroundLayer` renders the public `bg` container, its fixed
-canvas geometry and its `hidden` state inside the empty `background-root` mount.
-Suspension unmounts animated scenes so their renderers release native resources.
-The background controller publishes snapshots without accessing the DOM. Stage renders
-its generated halftone image and tile size through JSX styles.
+Fireplace, toast and interface icons also use local module classes. Behind the Sadu
+wallpaper there is only the flat `html` colour in `base.css`.
 
 Document properties remain outside the Preact mount roots: language/direction,
 performance mode, Settings/native visibility and root background transparency.
@@ -481,11 +456,9 @@ keys and values also remain compatible.
 | `settings/layout/SettingsHelp/SettingsHelp.module.css`                                           | Sidebar remote help                                                           |
 | `settings/layout/SettingsFocusIndicator/SettingsFocusIndicator.module.css`                       | Measured Settings focus plate and motion preference                           |
 | `settings/components/SettingsTextInput/SettingsTextInput.module.css`                             | Shared text-field layout and focus states                                     |
-| `settings/sections/**/*.module.css`                                                              | Section layouts, app options, wallpaper controls, weather search and About    |
+| `settings/sections/**/*.module.css`                                                              | Section layouts, app options, weather search and About                        |
 | `shared/components/AppFallback/AppFallback.module.css`                                           | Shared name geometry with explicit Home, favourite, source and badge variants |
 | `base.css`                                                                                       | Page sizing, fonts, hidden state and native/preview visibility                |
-| `backgrounds/*/*.module.css`                                                                     | Blob, wave, WebGL canvas and weather-photo presentation                       |
-| `backgrounds/BackgroundLayer/BackgroundLayer.module.css`                                         | Fixed wallpaper container geometry                                            |
 | `home/components/Home/Home.module.css`                                                           | Home viewport, fades, page reveals, section spacing and content clearance     |
 | `home/components/HomeHeader/HomeHeader.module.css`                                               | Header layout, shortcuts, tabs, clock position and expanded clock clearance   |
 | `home/components/HeaderFocusIndicator/HeaderFocusIndicator.module.css`                           | Measured shortcut/tab focus plates and shared motion durations                |
@@ -533,46 +506,7 @@ contracts rather than compare against the retired JavaScript renderer. See
 See [interface icons](icons.md) for named imports, accessibility, custom artwork and
 third-party notices.
 
-## Background boundary
-
-App composition mounts and disposes the background views. The background bridge
-publishes scene selection, speed and suspension. `BackgroundLayer` renders visibility
-and synchronizes document colour and contrast. Boot, Settings
-and embedded inputs keep their existing commands and preferences.
-
-The weather photo controller shares the weather code table with the status view.
-It owns the image request, the solar phase timer and visibility handling.
-`WeatherPhotoView` subscribes to the loaded photo, and the background mount
-switches between the photo and the selected wallpaper.
-
-Preact owns the scene markup. The canvas component starts the particle loop when
-it mounts and stops it on unmount. Scene changes replace the previous view, and
-weather photos suspend it.
-
-Starfield, Nebula, Snow, Fireflies and Rain use WebGL 1. Each scene submits
-its particles in one batch. Canvas 2D creates glow textures once at startup
-for the sprite effects. Rain draws its streaks directly in the shader.
-
-Solid backgrounds show the saved custom colour first, followed by nineteen presets.
-Gradients also start with a custom tile. The pencil sits beside each Custom label
-and marks the editable choice. Both editors keep drafts in Settings view state and
-preview through the background mount. The TypeScript preference service owns the
-custom colour and gradient defaults, validation and persistence. Editors read its
-current snapshot and save through its update API. The gradient editor shares the colour controls
-and adds two colour stops and a direction. OK selects a stop before editing its colour.
-Apply persists the choice; Cancel, Back, closing Settings and teardown restore the saved
-wallpaper or weather photo. Left/Right starts at one degree or one percent per press,
-then accelerates while held. Key release, focus changes and blur restore fine control.
-Up/Down moves between controls and Apply/Cancel. Bright backgrounds select contrasting
-floating Home text without changing the chosen background or tab theme.
-
-The wallpaper pane checks for WebGL when it opens. A failed setup or lost
-context hides the WebGL choices and leaves the saved wallpaper's static
-base in place. The preference is retained for the next launch. CSS wallpapers
-and weather photos remain available.
-
-Background tests use `data-background-wave`, `data-background-blob` and
-`data-weather-photo`. Icon direction is an explicit `mirrorInRtl` prop.
+Icon direction is an explicit `mirrorInRtl` prop.
 
 The Fireplace view renders the overlay and volume notice from a shared state
 snapshot. Its canvas ref starts the TypeScript animation when the overlay opens.

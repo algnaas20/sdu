@@ -12,7 +12,6 @@ export interface HomeLayoutSectionsProps {
 interface ProgrammeFeatureProps {
   readonly env: HomeEnvironment;
   readonly items: readonly ContinueItem[];
-  onBackdropVisibilityChange(visible: boolean): void;
 }
 
 export interface HomeLayoutView {

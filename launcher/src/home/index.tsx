@@ -21,7 +21,6 @@ export const mountHome = (
   status: StatusStores,
   translations: Translations,
   updates: LauncherUpdateNotice,
-  onBackdropVisibilityChange: (visible: boolean) => void,
 ) => {
   const document = mount.ownerDocument;
   const artworkEnvironment = { tv: !!runtime.tizen };
@@ -69,7 +68,7 @@ export const mountHome = (
     render(
       <TranslationContext.Provider value={translations}>
         <InputScopeContext.Provider value={environment.bridge.inputScope}>
-          <Home env={environment} onBackdropVisibilityChange={onBackdropVisibilityChange} />
+          <Home env={environment} />
         </InputScopeContext.Provider>
       </TranslationContext.Provider>,
       mount,

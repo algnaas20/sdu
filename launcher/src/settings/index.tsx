@@ -3,7 +3,7 @@ import { flushSync } from "preact/compat";
 
 import type { SettingsStore } from "../contracts/preferences";
 import type { LauncherUpdateNotice } from "../contracts/updates";
-import type { LauncherPlatform, LauncherRuntime } from "../platform/tizen/launcherRuntime";
+import type { LauncherRuntime } from "../platform/tizen/launcherRuntime";
 import type { Translations } from "../shared/i18n/createTranslations";
 import { TranslationContext } from "../shared/i18n/useTranslation";
 import { InputScopeContext } from "../shared/input/context";
@@ -21,7 +21,6 @@ import type { SettingsEnvironment, ViewState } from "./types";
 
 export const mountSettings = (
   runtime: LauncherRuntime,
-  platform: LauncherPlatform,
   settings: SettingsStore,
   mount: HTMLElement,
   translations: Translations,
@@ -32,11 +31,10 @@ export const mountSettings = (
     open: false,
     mounted: false,
     openedAt: 0,
-    colourPicker: null,
   });
   const inventory = createSettingsInventory(runtime);
-  const services = createSettingsServices(runtime, platform);
-  const actions = createSettingsActions(settings, services, view, flushSync);
+  const services = createSettingsServices(runtime);
+  const actions = createSettingsActions(settings, services, flushSync);
   const root = createRef<HTMLDivElement>();
   const drawer = createStore<import("./layout/categories").SettingsDrawerState>({
     category: "appearance",

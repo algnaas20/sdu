@@ -2,7 +2,7 @@ import type { HomeBridge, SettingsBridge } from "../contracts/launcher";
 import type { SettingsStore } from "../contracts/preferences";
 import type { StatusStores } from "../contracts/status";
 import type { LauncherUpdateNotice } from "../contracts/updates";
-import type { LauncherPlatform, LauncherRuntime } from "../platform/tizen/launcherRuntime";
+import type { LauncherRuntime } from "../platform/tizen/launcherRuntime";
 import type { LauncherUpdates } from "../services/createLauncherUpdates";
 import { catalogues } from "../shared/i18n/catalogues";
 import type { Translations } from "../shared/i18n/createTranslations";
@@ -25,7 +25,6 @@ export interface LauncherViews {
   ): MountedView<HomeBridge>;
   settings(
     runtime: LauncherRuntime,
-    platform: LauncherPlatform,
     settings: SettingsStore,
     mount: HTMLElement,
     translations: Translations,
@@ -36,7 +35,6 @@ export interface LauncherViews {
 // Both views share preferences and expose their controls after mounting.
 export const createLauncherApp = (
   runtime: LauncherRuntime,
-  platform: LauncherPlatform,
   hosts: { home: HTMLElement; settings: HTMLElement },
   views: LauncherViews,
   updates: LauncherUpdates,
@@ -114,7 +112,7 @@ export const createLauncherApp = (
     runtime.translate = translate;
     home = views.home(runtime, settings, hosts.home, status, translations, updates);
     runtime.homeScreen = home.bridge;
-    editor = views.settings(runtime, platform, settings, hosts.settings, translations, updates);
+    editor = views.settings(runtime, settings, hosts.settings, translations, updates);
     runtime.settingsUi = editor.bridge;
     document.addEventListener("visibilitychange", visibility);
     runtime.clock.setActive?.(!document.hidden);

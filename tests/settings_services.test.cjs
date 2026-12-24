@@ -5,17 +5,14 @@ const { createSettingsServices } = loadTypeScript("launcher/src/settings/service
 
 test("Settings clears Home focus through its controller without a DOM sweep", () => {
   let blurs = 0;
-  const services = createSettingsServices(
-    {
-      clock: {},
-      homeScreen: { blur: () => blurs++ },
-      clearFocus: () => assert.fail("Preact owns component focus classes"),
-    },
-    { backgrounds: { list: [] } },
-  );
+  const services = createSettingsServices({
+    clock: {},
+    homeScreen: { blur: () => blurs++ },
+    clearFocus: () => assert.fail("Preact owns component focus classes"),
+  });
   services.clearHomeFocus();
   assert.equal(blurs, 1);
-  const withoutHome = createSettingsServices({ clock: {} }, { backgrounds: { list: [] } });
+  const withoutHome = createSettingsServices({ clock: {} });
   assert.doesNotThrow(() => withoutHome.clearHomeFocus());
 });
 
@@ -28,7 +25,7 @@ test("Settings resolves the optional native Home command at activation and prese
         calls.push("legacy");
       },
     };
-    const services = createSettingsServices({ clock: {}, homewatch }, { backgrounds: { list: [] } });
+    const services = createSettingsServices({ clock: {}, homewatch });
     services.useSamsungHome();
     homewatch.openSamsungHome = function () {
       assert.equal(this, homewatch);

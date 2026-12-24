@@ -42,14 +42,11 @@ const harness = () => {
   });
   const calls = [];
   const services = {
-    backgrounds: [{ id: "black", category: "solid", preview: "#000" }],
     config: { SPEED: { MIN: 0.2, MAX: 2, STEP: 0.1 } },
   };
   for (const name of [
-    "applyBackground",
     "applyClock",
     "applyCardSize",
-    "applySpeed",
     "openStore",
     "useSamsungHome",
     "clearHomeFocus",
@@ -61,10 +58,9 @@ const harness = () => {
     open: false,
     mounted: false,
     openedAt: 0,
-    colourPicker: null,
   });
   const transaction = (action) => action();
-  const actions = createSettingsActions(settings, services, view, transaction);
+  const actions = createSettingsActions(settings, services, transaction);
   let now = 1000;
   const bridge = createSettingsBridge(view, services, transaction, () => now++);
   return {
@@ -133,7 +129,6 @@ test("unset Home preferences and a saved empty list have distinct snapshots", ()
 test("actions persist preferences and invoke only the relevant service", () => {
   const h = harness();
   const cases = [
-    ["setBackground", "aurora", "background", "applyBackground"],
     ["setWeatherVisible", false, "showWeather", null],
     ["setLocationVisible", false, "weatherShowLocation", null],
     ["setTempUnit", "F", "tempUnit", null],
@@ -167,10 +162,6 @@ test("actions persist preferences and invoke only the relevant service", () => {
   h.actions.toggleApp("one");
   h.actions.toggleApp("two");
   assert.deepEqual(h.settings.getSnapshot().home, []);
-  for (let i = 0; i < 30; i++) h.actions.setSpeed(-1);
-  assert.equal(h.settings.getSnapshot().speed, 0.2);
-  for (let i = 0; i < 30; i++) h.actions.setSpeed(1);
-  assert.equal(h.settings.getSnapshot().speed, 2);
 });
 
 test("key-router bridge delegates to current handlers and releases them on cleanup", () => {
@@ -184,7 +175,6 @@ test("key-router bridge delegates to current handlers and releases them on clean
     active: false,
     open: true,
     mounted: true,
-    colourPicker: null,
     openedAt: 1000,
   });
   h.bridge.open();
@@ -218,7 +208,6 @@ test("key-router bridge delegates to current handlers and releases them on clean
     active: false,
     open: false,
     mounted: true,
-    colourPicker: null,
     openedAt: 1000,
   });
   current();
@@ -228,18 +217,6 @@ test("key-router bridge delegates to current handlers and releases them on clean
   assert.equal(h.calls.filter(([name]) => name === "finishEditing").length, 1);
   h.bridge.open();
   assert.equal(h.view.getSnapshot().openedAt, 1001, "a new opening captures a fresh preview timestamp");
-});
-
-test("weather wallpaper action preserves background and speed and refreshes the shared consumers", () => {
-  const h = harness();
-  h.actions.setWeatherPhoto(true);
-  assert.equal(h.settings.getSnapshot().weatherPhoto, true);
-  assert.equal(h.settings.getSnapshot().background, "black");
-  assert.equal(h.settings.getSnapshot().speed, 1);
-  assert.deepEqual(h.calls, [["applyBackground"]]);
-  h.actions.setWeatherPhoto(false);
-  assert.equal(h.settings.getSnapshot().weatherPhoto, false);
-  assert.equal(h.saves, 2);
 });
 
 test("Continue Watching selection is persisted with immutable snapshots", () => {
@@ -257,71 +234,10 @@ test("Continue Watching selection is persisted with immutable snapshots", () => 
   assert.deepEqual(h.settings.getSnapshot().continueWatchingApps, []);
 });
 
-test("colour drafts do not save until Apply and cancellation retains the full saved background", () => {
-  const h = harness();
-  h.settings.update({ weatherPhoto: true });
-  const saved = h.saves;
-  h.actions.openColourPicker();
-  h.actions.adjustColour("lightness", 1);
-  h.actions.closeColourPicker(false);
-  assert.equal(h.saves, saved);
-  assert.equal(h.settings.getSnapshot().background, "black");
-  assert.equal(h.settings.getSnapshot().weatherPhoto, true);
-  h.actions.openColourPicker();
-  h.actions.adjustColour("lightness", 1);
-  h.actions.closeColourPicker(true);
-  assert.equal(h.settings.getSnapshot().background, "custom");
-  assert.equal(h.settings.getSnapshot().customColour, "#030303");
-  assert.equal(h.settings.getSnapshot().weatherPhoto, false);
-  assert.equal(h.saves, saved + 1);
-  h.actions.setBackground("black");
-  assert.equal(h.settings.getSnapshot().customColour, "#030303", "preset choices retain the custom colour");
-});
-
-test("opening the picker reads the current custom colour and discards an earlier cancelled draft", () => {
-  const h = harness();
-  h.settings.update({ background: "custom", customColour: "#336699" });
-  const saved = h.saves;
-  h.actions.openColourPicker();
-  const draft = h.view.getSnapshot().colourPicker;
-  const channels = draft.colour;
-  assert.equal(Math.round(channels.hue), 210);
-  assert.equal(Math.round(channels.strength), 50);
-  assert.equal(Math.round(channels.lightness), 40);
-  h.actions.adjustColour("hue", 1);
-  h.actions.closeColourPicker(false);
-  h.actions.openColourPicker();
-  assert.deepEqual(h.view.getSnapshot().colourPicker, draft);
-  assert.equal(h.saves, saved, "opening and cancelling never save a different colour");
-});
-
-test("gradient drafts edit each colour independently, save once, and reopen the saved gradient", () => {
+test("a stored gradient is copied and frozen, so later changes to the source cannot reach it", () => {
   const h = harness();
   const before = h.settings.getSnapshot();
-  h.actions.openGradientPicker();
-  h.actions.adjustColour("hue", 1);
-  h.actions.setGradientStop(1);
-  h.actions.adjustColour("lightness", 10);
-  h.actions.adjustGradientAngle(-100);
-  assert.equal(h.saves, 0);
-  assert.deepEqual(h.settings.getSnapshot().customGradient, before.customGradient);
-  const draft = h.view.getSnapshot().colourPicker;
-  assert.equal(draft.angle, 350);
-  assert.equal(Math.round(draft.colours[0].hue), 211);
-  assert.equal(Math.round(draft.colours[1].hue), 0);
-  h.actions.closeColourPicker(false);
-  assert.equal(h.saves, 0);
-  h.actions.openGradientPicker();
-  assert.equal(h.view.getSnapshot().colourPicker.angle, 90);
-  h.actions.adjustGradientAngle(1);
-  h.actions.closeColourPicker(true);
-  assert.equal(h.saves, 1);
-  assert.equal(h.settings.getSnapshot().background, "custom-gradient");
-  assert.equal(h.settings.getSnapshot().customColour, "#000000");
-  assert.deepEqual(h.settings.getSnapshot().customGradient, { start: "#336699", end: "#ff0000", angle: 91 });
-  h.actions.openGradientPicker();
-  assert.equal(h.view.getSnapshot().colourPicker.angle, 91);
-  const gradient = { ...h.settings.getSnapshot().customGradient, start: "#ffffff" };
+  const gradient = { ...before.customGradient, start: "#ffffff" };
   h.settings.update({ customGradient: gradient });
   gradient.end = "#000000";
   assert.equal(h.settings.getSnapshot().customGradient.end, "#ff0000", "updates copy the gradient object");

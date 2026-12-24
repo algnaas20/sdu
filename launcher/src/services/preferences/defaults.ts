@@ -1,7 +1,7 @@
-import { DEFAULT_CUSTOM_COLOUR } from "../../backgrounds/colours";
-import { DEFAULT_CUSTOM_GRADIENT } from "../../backgrounds/gradients";
 import type { SettingsDefaults } from "../../contracts/preferences";
 import { DEFAULT_HOME_LAYOUT } from "../../shared/homeLayout";
+
+import { DEFAULT_CUSTOM_COLOUR, DEFAULT_CUSTOM_GRADIENT } from "./storedBackground";
 
 export const DEFAULT_SETTINGS: SettingsDefaults = {
   home: null, // null selects first-launch defaults; [] retains an empty Home.

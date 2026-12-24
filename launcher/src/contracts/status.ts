@@ -12,12 +12,6 @@ export interface WeatherReading {
   readonly solar?: readonly { readonly sunrise: number; readonly sunset: number }[];
 }
 
-export interface WeatherPhotoSource {
-  currentReading(): WeatherReading | null;
-  solarPhase(reading: WeatherReading | null, now: number): SolarPhase;
-  subscribe(listener: () => void): () => void;
-}
-
 export interface WeatherSnapshot {
   // Settings can show the resolved city even when the Home widget or city label is hidden.
   readonly city: string;
@@ -33,10 +27,12 @@ export interface WeatherPlatform {
   requestJSON(url: string, done: (data: unknown) => void): () => void;
 }
 
-export interface WeatherService extends Store<WeatherSnapshot>, WeatherPhotoSource {
+export interface WeatherService extends Store<WeatherSnapshot> {
+  currentReading(): WeatherReading | null;
   dispose(): void;
   refresh(): void;
   searchLocations(query: string, done: (results: WeatherLocation[] | null) => void): () => void;
+  solarPhase(reading: WeatherReading | null, now: number): SolarPhase;
   start(): void;
 }
 

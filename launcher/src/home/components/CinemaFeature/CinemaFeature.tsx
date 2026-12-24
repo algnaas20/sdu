@@ -13,10 +13,9 @@ import { CinemaProgrammeDetails } from "./CinemaProgrammeDetails";
 interface Props {
   env: HomeEnvironment;
   items: readonly ContinueItem[];
-  onBackdropVisibilityChange(visible: boolean): void;
 }
 
-export const CinemaFeature = ({ env, items, onBackdropVisibilityChange }: Props) => {
+export const CinemaFeature = ({ env, items }: Props) => {
   const selected = useStoreSelector(env.state, (state) => (state.active ? state.selected : ""));
   const item = items.find((item) => "continue:" + item.key === selected);
   const service = env.runtime.continueWatching;
@@ -42,7 +41,6 @@ export const CinemaFeature = ({ env, items, onBackdropVisibilityChange }: Props)
       <CinemaBackdrop
         src={backdrop || undefined}
         pending={Boolean(item && awaitingArtwork)}
-        onVisibilityChange={onBackdropVisibilityChange}
         onError={(url) => {
           if (item) {
             setFailed((previous) => ({ item, urls: [...(previous?.item === item ? previous.urls : []), url] }));

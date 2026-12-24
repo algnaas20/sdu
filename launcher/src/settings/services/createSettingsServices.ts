@@ -1,12 +1,11 @@
-import { needsWebGL } from "../../contracts/backgrounds";
 import { dockInputs, pinnedApps, SADU_HOME_LIMIT, sourcePin } from "../../home/saduApps";
-import type { LauncherPlatform, LauncherRuntime } from "../../platform/tizen/launcherRuntime";
+import type { LauncherRuntime } from "../../platform/tizen/launcherRuntime";
 import { describeApp } from "../../shared/apps/appPresentation";
 import type { SettingsServices } from "../types";
 
 // All dependencies on unmigrated modules are kept at this boundary. Components
 // receive data/commands; none can call the legacy tile DOM constructors.
-export const createSettingsServices = (runtime: LauncherRuntime, platform: LauncherPlatform): SettingsServices => {
+export const createSettingsServices = (runtime: LauncherRuntime): SettingsServices => {
   const artworkEnvironment = { tv: !!runtime.tizen };
   return {
     config: runtime.config,
@@ -22,17 +21,8 @@ export const createSettingsServices = (runtime: LauncherRuntime, platform: Launc
     },
     clock: runtime.clock,
     weather: runtime.weather,
-    backgrounds: platform.backgrounds.list.map((background) => ({
-      ...background,
-      preview: platform.backgrounds.preview(background),
-      requiresWebGL: needsWebGL(background),
-    })),
-    backgroundWebGL: platform.backgrounds.webGL,
     describeApp: (app) => describeApp(app, artworkEnvironment),
     searchLocations: (query, done) => runtime.weather.searchLocations(query, done),
-    applyBackground: () => runtime.applyBackground(),
-    previewBackground: (preview) => platform.previewBackground(preview),
-    applySpeed: (speed) => platform.backgrounds.setSpeed(speed),
     applyClock: () => runtime.clock.tick(),
     applyCardSize: () => runtime.homeScreen?.render(),
     openStore: () => runtime.apps.openStore(),

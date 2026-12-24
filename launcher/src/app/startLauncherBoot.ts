@@ -3,7 +3,6 @@ import type { LauncherRuntime } from "../platform/tizen/launcherRuntime";
 
 type BootRuntime = Pick<
   LauncherRuntime,
-  | "applyBackground"
   | "apps"
   | "clock"
   | "continueWatching"
@@ -13,7 +12,6 @@ type BootRuntime = Pick<
   | "network"
   | "settings"
   | "tizen"
-  | "weather"
 >;
 type BootHost = Pick<
   Window,
@@ -31,7 +29,7 @@ const STARTUP_REPORT_DELAY_MS = 1500;
 
 export const startLauncherBoot = (host: BootHost, runtime: BootRuntime, startup: LauncherStartup) => {
   const { document } = host;
-  const { apps, clock, continueWatching, homewatch, inputs, settings, weather } = runtime;
+  const { apps, clock, continueWatching, homewatch, inputs, settings } = runtime;
   let disposed = false;
   let discoveryStarted = false;
   let refreshTimer: number | undefined;
@@ -79,11 +77,7 @@ export const startLauncherBoot = (host: BootHost, runtime: BootRuntime, startup:
     startup.captureLaunch();
     continueWatching.start();
     // Nothing on SDU's screens shows the network status, and the dashboard fetches its own weather: these two
-    // only polled in the background (every minute and every 20 minutes, also during video). The weather photo
-    // background, the one reader left, still gets its readings when it is turned on.
-    if (settings.getSnapshot().weatherPhoto === true) {
-      weather.start();
-    }
+    // only polled in the background (every minute and every 20 minutes, also during video), so they stay unstarted.
     inputs.start();
     homewatch.start();
     startupReportTimer = host.setTimeout(() => {
@@ -122,7 +116,6 @@ export const startLauncherBoot = (host: BootHost, runtime: BootRuntime, startup:
   document.addEventListener("visibilitychange", onVisibility);
   try {
     startup.mark("settings-loaded");
-    runtime.applyBackground();
     clock.start();
     apps.restore();
     runtime.homeScreen?.render();

@@ -21,10 +21,9 @@ test("compiled launcher uses the production page, local scripts and the Preact l
     "production markup is not rewritten at build time",
   );
   assert.match(html, /<div id="home-root"><\/div>/);
-  assert.match(html, /<div id="background-root"><\/div>/);
   assert.match(html, /<div id="settings-root"><\/div>/);
   assert.match(html, /<div id="fireplace-root"><\/div>/);
-  assert.match(html, /<div id="weather-photo-root" aria-hidden="true"><\/div>/);
+  assert.doesNotMatch(html, /background-root|weather-photo-root/, "nothing is painted behind the Sadu wallpaper");
   assert.doesNotMatch(html, /type="module"|https?:[^"']+\.js|@vite\/client|\/src\//);
   const scripts = [...html.matchAll(/<script src="([^"]+)"/g)].map((match) => match[1]);
   assert.ok(scripts.includes("js/launcher-ui.js"));

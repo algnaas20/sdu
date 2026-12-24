@@ -81,8 +81,7 @@ Keep service rules, validation, timers and cancellation in Node unit tests. Use
 component tests for view state and input handling that does not require browser
 layout. The browser suite covers startup in each shipped entry, app launch and
 favourites, Settings persistence and text input, weather search, Continue Watching,
-HDMI and Live TV, Samsung Home, watcher startup and recovery, Fireplace and wallpaper
-editors. It also keeps a compatibility smoke test with newer APIs disabled, Performance
+HDMI and Live TV, Samsung Home, watcher startup and recovery and Fireplace. It also keeps a compatibility smoke test with newer APIs disabled, Performance
 mode, startup error capture and two header layout checks: Classic in English and Glass
 in Arabic. It does not test every locale, clock layout, animation or spacing value.
 
@@ -112,11 +111,10 @@ For a local performance audit, serve a compiled build and run
 `node tools/benchmark-launcher.mjs --url http://localhost:8000/ --cpu 4 --output /tmp/launcher-performance.json`.
 The audit measures synthetic arrow-key handling, time to two animation frames,
 style/layout work, startup readiness, retained heap and idle main-thread work.
-It compares animated/static wallpaper, hidden status widgets and Performance mode.
+It compares hidden status widgets and Performance mode.
 Use the same browser, CPU throttle and sample count for before/after builds.
 Desktop CPU throttling does not reproduce TV hardware or physical remote latency.
-On slower TVs, **Settings → Appearance → Performance mode** stops wallpaper motion
-and UI transitions. Time, date and weather visibility remain separate settings.
+On slower TVs, **Settings → Appearance → Performance mode** stops UI transitions. Time, date and weather visibility remain separate settings.
 
 Use Node.js 22.12 or newer, or Node 20.19+ within the 20.x series, as required by Vite.
 CI uses the latest Node 20.x. The watcher tests use mock clocks and network replies to cover the Art Mode protocol, status checks,
@@ -202,7 +200,6 @@ and representative Arabic layout. Add translation edge cases to the fast tests.
 | `launcher/src/index.ts`           | Shared Home and Settings bundle entry                                                           |
 | `launcher/src/app/`               | Application assembly, shared preference ownership and UI teardown                               |
 | `launcher/src/contracts/`         | Screen-independent preferences, app/input/feed types and bridge protocols                       |
-| `launcher/src/backgrounds/`       | Wallpaper scenes, background bridge and canvas animation                                        |
 | `launcher/src/status/`            | Shared status views and hooks; one Clock with compact and expanded layouts                      |
 | `launcher/src/services/`          | TypeScript preferences, apps, inputs, clock, network, weather and Continue Watching services    |
 | `launcher/src/platform/tizen/`    | Typed boundary for the existing TV and browser services                                         |

@@ -37,7 +37,6 @@ test("Cinema switches layouts and follows remote focus across the Home rails", a
   const sourceBadge = feature.locator('[data-continue-part="source-badge"]');
   const backdrop = page.locator('[data-cinema-backdrop][data-visible="true"]');
   const backing = page.locator("[data-cinema-backing]");
-  const wallpaper = page.locator("[data-background-blob]").first();
   const programmes = page.locator("#continue-items > [data-key]");
   const apps = page.locator("#grid > [data-id]");
   const inputs = page.locator("#inputs [data-input-card]");
@@ -153,7 +152,6 @@ test("Cinema switches layouts and follows remote focus across the Home rails", a
     await expect(backdrop).toHaveCSS("opacity", "1");
     await expect(backing).toHaveCSS("background-color", "rgb(0, 0, 0)");
     await expect(backing).toHaveCSS("opacity", "1");
-    await expect(wallpaper).toHaveCSS("animation-play-state", "paused");
     const artBounds = await backdrop.boundingBox();
     const homeBounds = await home.boundingBox();
     expect(artBounds.x).toBeCloseTo(homeBounds.x, 0);
@@ -194,7 +192,6 @@ test("Cinema switches layouts and follows remote focus across the Home rails", a
     await expect(apps.last()).not.toBeInViewport({ ratio: 0.95 });
     await expect(feature).toBeHidden();
     await expect(backing).toHaveCSS("opacity", "0");
-    await expect(wallpaper).toHaveCSS("animation-play-state", "running");
     await expect(inputs.first()).not.toBeInViewport();
     await page.keyboard.press("ArrowDown");
     const focusedInput = page.locator("#inputs [data-focused=true]");

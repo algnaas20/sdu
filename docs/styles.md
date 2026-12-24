@@ -154,7 +154,7 @@ corners, focus ring, icon, labels and spacing. Large and small variants change
 dimensions; paint and typography rules are shared. The screen wrappers supply
 `HomeControl` or `SettingsControl` through `renderControl` for navigation and activation.
 
-`WallpaperSwatch`, `SettingsSlider` and `SettingsTextInput` own their control styles.
+`SettingsTextInput` owns its control styles.
 `SettingsHint` supplies section status/help text. Each section owns its collection
 layout, while About applies local classes directly to paragraphs, facts and notes.
 
@@ -169,8 +169,8 @@ cell. Incomplete rows align to the logical end, including single actions.
 The drawer reserves a themed scrollbar gutter so content keeps the same width.
 Fields with several control rows align their heading to the top; single-row
 fields keep their heading vertically centred.
-Collection grids fill the pane with equal flexible columns. Settings app cards and
-wallpaper swatches keep their proportions with percentage-padding boxes for Chromium 63.
+Collection grids fill the pane with equal flexible columns. Settings app cards
+keep their proportions with percentage-padding boxes for Chromium 63.
 The weather location editor uses the field's full-width details variant.
 
 `SettingsToggle` owns its compact control, state text, track and thumb. Its `aria-checked` state
@@ -178,7 +178,6 @@ moves the thumb; `data-focused` remains independent of the on/off value. The the
 defines the `--settings-toggle-*` colours and radius. The shared Settings focus
 indicator draws the control focus, and thumb motion uses the shared feedback duration.
 Fireplace supplies its focused card surface to retain its artwork under focus.
-`SelectionIndicator` takes an explicit small variant for wallpaper swatches.
 Component variants must not depend on a parent's private CSS class.
 
 ## Motion
@@ -199,8 +198,7 @@ This removes their repeated media queries and reduced-motion `!important` rules.
 New and migrated components should use the same tokens. Keep a local media query only when an effect
 needs different behavior, such as replacing movement with a static alternative.
 The policy does not change wallpaper or JavaScript animation behavior.
-The saved Performance mode also sets these UI durations to zero. Background views
-render blobs and waves without animation, and omit WebGL canvases in this mode.
+The saved Performance mode also sets these UI durations to zero.
 The root `data-performance-mode` attribute is owned by the Home shell.
 
 ## Runtime DOM boundary
@@ -225,11 +223,7 @@ The global `[hidden]` rule must override component display rules, including SVG
 status hosts. `base.css` owns native/Settings visibility for `[data-home-header]`
 and `[data-home-content]`;
 the Settings rule has enough specificity to keep the header visible and dimmed
-when native TV is active. Weather-photo visibility uses `data-weather-photo`.
-`BackgroundLayer` renders `data-background-host` and owns fixed canvas sizing and
-the `hidden` attribute in its component module. Its empty HTML mount is `background-root`;
-the rendered container retains `id="bg"`. Stage renders its generated halftone image
-and tile size through JSX styles, while canvas drawing remains imperative.
+when native TV is active.
 These shell rules do not need `!important`; only the universal hidden-attribute
 rule uses it. Normal focus, selection, theme and layout rules must
 use the cascade without `!important`.

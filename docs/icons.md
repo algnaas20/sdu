@@ -24,8 +24,7 @@ App artwork comes from the TV cache or installed app icon. The catalogue contain
 identity and artwork aliases; placeholders show the app name on a neutral tile. The Fireplace
 flame is the existing custom motif in `FlameIcon`; it is not a general interface
 symbol. These custom SVGs also remain decorative. Input icons are components and
-no longer require the runtime SVG string table. Decorative wave artwork lives in
-`backgrounds/WaveBackground/WaveBackground.tsx`, with its existing shapes and CSS animation.
+no longer require the runtime SVG string table.
 
 Typed app presentation lives in `shared/apps/appPresentation.ts`. Release guards
 reject the retired string tables and rendering adapters.

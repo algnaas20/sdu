@@ -1,17 +1,11 @@
-import { colourToChannels, normalizeColour } from "../../backgrounds/colours";
-import { normalizeGradient } from "../../backgrounds/gradients";
 import type { SettingsStore, SettingsValues } from "../../contracts/preferences";
 import { SADU_HOME_LIMIT, saduAppOrder } from "../../home/saduApps";
 import { DEFAULT_SETTINGS } from "../../services/preferences/defaults";
-import type { MutableStore } from "../../shared/state/createStore";
-import type { SettingsActions, SettingsServices, ViewState } from "../types";
-
-import { adjustDraftColour, draftBackground } from "./colourPicker";
+import type { SettingsActions, SettingsServices } from "../types";
 
 export const createSettingsActions = (
   settings: SettingsStore,
   services: SettingsServices,
-  view: MutableStore<ViewState>,
   transaction: (action: () => void) => void,
 ): SettingsActions => {
   const commit = (patch: Partial<SettingsValues>, after?: () => void) =>
@@ -33,72 +27,7 @@ export const createSettingsActions = (
     },
     setSaduIdleEnabled: (saduIdleEnabled) => commit({ saduIdleEnabled }),
     setSaduIdleMinutes: (saduIdleMinutes) => commit({ saduIdleMinutes }),
-    openColourPicker() {
-      const hex = normalizeColour(settings.getSnapshot().customColour);
-      transaction(() =>
-        view.set({
-          ...view.getSnapshot(),
-          colourPicker: { kind: "solid", colour: colourToChannels(hex) },
-        }),
-      );
-    },
-    openGradientPicker() {
-      const gradient = normalizeGradient(settings.getSnapshot().customGradient);
-      transaction(() =>
-        view.set({
-          ...view.getSnapshot(),
-          colourPicker: {
-            kind: "gradient",
-            colours: [colourToChannels(gradient.start), colourToChannels(gradient.end)],
-            activeStop: 0,
-            angle: gradient.angle,
-          },
-        }),
-      );
-    },
-    setGradientStop(stop) {
-      const current = view.getSnapshot();
-      const draft = current.colourPicker;
-      if (draft?.kind === "gradient") {
-        transaction(() => view.set({ ...current, colourPicker: { ...draft, activeStop: stop } }));
-      }
-    },
-    adjustGradientAngle(direction) {
-      const current = view.getSnapshot();
-      const draft = current.colourPicker;
-      if (draft?.kind === "gradient") {
-        const angle = (((draft.angle + direction) % 360) + 360) % 360;
-        transaction(() => view.set({ ...current, colourPicker: { ...draft, angle } }));
-      }
-    },
-    adjustColour(channel, direction) {
-      const current = view.getSnapshot();
-      const colour = current.colourPicker;
-      if (colour) {
-        transaction(() => view.set({ ...current, colourPicker: adjustDraftColour(colour, channel, direction) }));
-      }
-    },
-    closeColourPicker(apply) {
-      const colour = view.getSnapshot().colourPicker;
-      if (!colour) {
-        return;
-      }
-      transaction(() => {
-        if (apply) {
-          const preview = draftBackground(colour);
-          const patch: Partial<SettingsValues> =
-            preview.kind === "solid"
-              ? { background: "custom", customColour: preview.colour, weatherPhoto: false }
-              : { background: "custom-gradient", customGradient: preview.gradient, weatherPhoto: false };
-          commit(patch, () => {
-            services.applyBackground();
-          });
-        }
-        view.set({ ...view.getSnapshot(), colourPicker: null });
-      });
-    },
-    setPerformanceMode: (performanceMode) => commit({ performanceMode }, services.applyBackground),
-    setWeatherPhoto: (weatherPhoto) => commit({ weatherPhoto }, services.applyBackground),
+    setPerformanceMode: (performanceMode) => commit({ performanceMode }),
     setContinueWatching: (continueWatching) => commit({ continueWatching }),
     setContinueWatchingCoverArt: (continueWatchingCoverArt) => commit({ continueWatchingCoverArt }),
     setContinueWatchingHeadingVisible: (showContinueWatchingHeading) => commit({ showContinueWatchingHeading }),
@@ -108,7 +37,6 @@ export const createSettingsActions = (
         continueWatchingApps: selected.includes(id) ? selected.filter((app) => app !== id) : [...selected, id],
       });
     },
-    setBackground: (background) => commit({ background, weatherPhoto: false }, services.applyBackground),
     setWeatherVisible: (showWeather) => commit({ showWeather }),
     setLocationVisible: (weatherShowLocation) => commit({ weatherShowLocation }),
     setTempUnit: (tempUnit) => commit({ tempUnit }),
@@ -148,12 +76,6 @@ export const createSettingsActions = (
     setTimeVisible: (showTime) => commit({ showTime }, services.applyClock),
     setTimeZone: (timeZone) => commit({ timeZone }, services.applyClock),
     setLocation: (weatherLocation) => commit({ weatherLocation }),
-    setSpeed(direction) {
-      const { MIN, MAX, STEP } = services.config.SPEED;
-      const speed =
-        Math.round(Math.max(MIN, Math.min(MAX, settings.getSnapshot().speed + direction * STEP)) * 100) / 100;
-      commit({ speed }, () => services.applySpeed(speed));
-    },
     saveInputName(port, value) {
       if ((settings.getSnapshot().inputNames[port] || "") === value) {
         return;

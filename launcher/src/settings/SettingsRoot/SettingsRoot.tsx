@@ -16,7 +16,6 @@ export const SettingsRoot = () => {
       id="editor"
       class={styles.overlay}
       data-settings-drawer="overlay"
-      data-colour-picker-open={state.colourPicker ? "true" : undefined}
       hidden={!state.mounted}
       data-resting={state.open ? undefined : "true"}
       aria-hidden={state.open ? undefined : "true"}

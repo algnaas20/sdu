@@ -4,8 +4,6 @@ import { createLauncherInputScopes } from "./app/createLauncherInputScopes";
 import { launcherRuntime as runtime } from "./app/initializeLauncherRuntime";
 import { mountToast } from "./app/mountToast";
 import { startLauncherBoot } from "./app/startLauncherBoot";
-import type { BackgroundState } from "./backgrounds/createBackgrounds";
-import { mountBackgrounds } from "./backgrounds/mountBackgrounds";
 import type { AppsService } from "./contracts/apps";
 import type { ContinueWatchingService } from "./contracts/continueWatching";
 import type { HomeWatcherService } from "./contracts/homeWatcher";
@@ -52,27 +50,16 @@ const createPlatform = <Platform>(create: () => Platform, override?: (platform: 
   return override?.(platform) ?? platform;
 };
 
-const backgroundHost = document.getElementById("background-root");
 const home = document.getElementById("home-root");
 const settingsHost = document.getElementById("settings-root");
 const toastHost = document.getElementById("toast-root");
-const weatherPhotoHost = document.getElementById("weather-photo-root");
 const fireplaceHost = document.getElementById("fireplace-root");
 const inputPlaybackHost = document.getElementById("input-playback-root");
-if (
-  !backgroundHost ||
-  !home ||
-  !settingsHost ||
-  !toastHost ||
-  !weatherPhotoHost ||
-  !fireplaceHost ||
-  !inputPlaybackHost
-) {
+if (!home || !settingsHost || !toastHost || !fireplaceHost || !inputPlaybackHost) {
   throw new Error("Launcher mount points are missing.");
 }
 const hotData = import.meta.hot
   ? (import.meta.hot.data as {
-      backgrounds?: BackgroundState;
       apps?: AppsService;
       clock?: ClockService;
       continueWatching?: ContinueWatchingService;
@@ -211,39 +198,22 @@ const continueWatching =
     timers: window,
   });
 runtime.continueWatching = continueWatching;
-const backgrounds = mountBackgrounds(
-  backgroundHost,
-  weatherPhotoHost,
-  runtime,
-  weather,
-  hotData && hotData.backgrounds,
-  // Sadu supplies its own wallpaper; do not animate an invisible scene behind it.
-  true,
-);
-window.Backgrounds = backgrounds.bridge;
-const platform = { backgrounds: backgrounds.bridge, previewBackground: backgrounds.previewBackground };
 const toast = mountToast(toastHost);
 const fireplace = mountFireplace(fireplaceHost, (key, values) => runtime.translate(key, values));
 const previousFireplace = window.Fireplace;
 window.Fireplace = fireplace.bridge;
 const previousCommands = {
-  applyBackground: runtime.applyBackground,
   toast: runtime.toast,
   hideToast: runtime.hideToast,
 };
-Object.assign(runtime, toast.bridge, { applyBackground: backgrounds.apply });
-const disposeInputPlayback = mountInputPlayback(inputPlaybackHost, {
-  inputs,
-  applyBackground: backgrounds.apply,
-  suspendBackground: backgrounds.bridge.suspend,
-});
+Object.assign(runtime, toast.bridge);
+const disposeInputPlayback = mountInputPlayback(inputPlaybackHost, { inputs });
 const dispose = () => {
   disposeInputPlayback();
   Object.assign(runtime, previousCommands);
   window.Fireplace = previousFireplace;
   fireplace.dispose();
   toast.dispose();
-  backgrounds.dispose();
 };
 
 // Each TV type has its own releases (shared/tvSystem.ts); Samsung's are the default.
@@ -262,12 +232,8 @@ let unbindKeys: (() => void) | undefined;
 try {
   const app = createLauncherApp(
     runtime,
-    platform,
     { home, settings: settingsHost },
-    {
-      home: (...args) => mountHome(...args, backgrounds.setCinemaBackdropVisible),
-      settings: mountSettings,
-    },
+    { home: mountHome, settings: mountSettings },
     updates,
     settings,
   );
@@ -283,13 +249,9 @@ try {
   updates.confirmStarted();
   const stopBoot = hotData?.stopBoot ?? startLauncherBoot(window, runtime, window.AeroStartup);
   if (import.meta.hot && hotData) {
-    if (hotData.backgrounds) {
-      runtime.applyBackground();
-    }
     import.meta.hot.accept();
     import.meta.hot.prune(stopBoot);
     import.meta.hot.dispose(() => {
-      hotData.backgrounds = backgrounds.getState();
       hotData.apps = apps;
       hotData.inputs = inputs;
       hotData.homewatch = homewatch;

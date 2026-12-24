@@ -22,8 +22,4 @@
     visibility: hidden;
     pointer-events: none;
   }
-
-  &[data-colour-picker-open="true"] {
-    background: transparent;
-  }
 }
