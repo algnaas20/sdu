@@ -16,4 +16,12 @@ describe("Sadu language", () => {
     expect(resolveSaduLanguage("auto", ["arn-CL"])).toBe("en");
     expect(resolveSaduLanguage("de", [""])).toBe("en");
   });
+
+  it("lets a stored language that is no longer offered follow the TV", () => {
+    for (const language of ["de", "de-CH", "fr", "gsw", "it", "pt-BR", "ru"]) {
+      expect(resolveSaduLanguage(language, ["ar-SA"])).toBe("ar");
+      expect(resolveSaduLanguage(language, ["en-US"])).toBe("en");
+      expect(resolveSaduLanguage(language, [language])).toBe("en");
+    }
+  });
 });

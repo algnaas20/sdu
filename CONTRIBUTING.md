@@ -169,10 +169,10 @@ screens or app composition; ESLint enforces this dependency rule.
 
 The [English catalogue](launcher/src/shared/i18n/en.json) defines the keys for
 launcher text, including accessibility labels, placeholders, status, and error
-messages. To add a language, copy the file and translate the values. Keep the keys
-and placeholder names such as `{{name}}`. Register the file and the language's
-native name in [catalogues.ts](launcher/src/shared/i18n/catalogues.ts) using a
-canonical BCP 47 tag. Registered catalogues ship in the offline TV package.
+messages. The launcher speaks Arabic and English; both catalogues are complete, are
+registered in [catalogues.ts](launcher/src/shared/i18n/catalogues.ts) and ship in the
+offline TV package, because every catalogue is parsed at each start. Keep the keys and
+placeholder names such as `{{name}}` the same in both.
 
 Use `useTranslation()` in Preact views and `A.translate()` at legacy display
 points. Translate full phrases and pass their variable parts as placeholders.
