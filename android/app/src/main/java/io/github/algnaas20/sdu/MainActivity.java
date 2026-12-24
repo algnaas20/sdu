@@ -591,7 +591,16 @@ public final class MainActivity extends Activity {
         }
         saveUpdate("installing", "install", version);
         try {
-            String out = adb.run("pm install -r '" + apk.getAbsolutePath() + "'", 120000);
+            // Through a pipe: Android does not let its installer open a file in an app's shared folder by name.
+            // In a session of its own: the install ends SDU and with it this connection, and what follows must still
+            // run, giving SDU the Home role back (an install can take it away) and opening it again.
+            String home = getPackageName() + "/.MainActivity";
+            String log = "/data/local/tmp/sdu-update.log";
+            String out = adb.run("setsid -w sh -c \"cat '" + apk.getAbsolutePath() + "' | pm install -r -S " + apk.length()
+                    + " >" + log + " 2>&1; if grep -q Success " + log + "; then "
+                    + (getPackageName().equals(currentHome()) ? "cmd package set-home-activity " + home + "; " : "")
+                    + "am start -n " + home + "; fi\" </dev/null >/dev/null 2>&1; cat " + log, 120000);
+            Log.i("SDU", "Update " + version + ": " + out.trim());
             if (!out.contains("Success")) {
                 saveUpdate("failed", "install", version);
             }
