@@ -446,7 +446,6 @@ keys and values also remain compatible.
 | Stylesheet                                                                                       | Owner                                                                         |
 | ------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------- |
 | `theme.css`                                                                                      | Shared colours and surfaces                                                   |
-| `fonts.css`                                                                                      | Font faces of the theme fonts                                                 |
 | `motion.css`                                                                                     | Shared UI durations and reduced-motion policy                                 |
 | `settings/components/*/*.module.css`                                                             | Shared Settings focus, choices, group layout and headings                     |
 | `shared/components/SelectionIndicator/SelectionIndicator.module.css`                             | Shared selected-choice check and contrast badge                               |

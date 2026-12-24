@@ -2,8 +2,8 @@
 
 Use the [component ownership map](component-structure.md) to find a stylesheet.
 All component styles live in co-located `Component.module.css` files. Only
-`base.css`, `motion.css`, `fonts.css`, `sadu.css` and `theme.css` remain
-global, for page rules, motion policy, font faces and theme values. Keep layout and state selectors with their component.
+`base.css`, `motion.css`, `sadu.css` and `theme.css` remain
+global, for page rules, motion policy, Sadu tokens and theme values. Keep layout and state selectors with their component.
 
 Use a component-named directory for a styled component and its private helpers,
 for example `AppGrid/AppGrid.tsx` with `AppGrid/AppGrid.module.css`. Small components
