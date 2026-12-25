@@ -15,7 +15,6 @@ public static class SaduMotionIdle {
  [DllImport("libdisplay-capture-api.so.0",EntryPoint="_Z10ppicaptureP13RequestedDataPhS1_i",CallingConvention=CallingConvention.Cdecl)] static extern int Capture(IntPtr request,IntPtr luma,IntPtr chroma,int capacity);
  [DllImport("libc.so.6",SetLastError=true)] static extern int open(string path,int flags);
  [DllImport("libc.so.6",SetLastError=true)] static extern int read(int fd,byte[] data,int size);
- [DllImport("libc.so.6")] static extern int write(int fd,byte[] data,int size);
  [DllImport("libc.so.6")] static extern int close(int fd);
  static readonly Stopwatch Clock=Stopwatch.StartNew();
  static readonly Dictionary<string,int> Inputs=new();
@@ -31,8 +30,9 @@ public static class SaduMotionIdle {
  static int lastKey=0;static string lastDevice="";
  // The last arrow or OK: only these change a setting in Samsung's panels.
  static double lastEditKey=0;
- // Evdev codes are the TV's XKB codes minus 8 (tizen_key_layout: XF86Home 63, XF86HomePage 172).
- static bool IsHomeKey(int code)=>code==55||code==164;
+ // The codes in the TV's own table (/usr/share/X11/xkb/tizen_key_layout.txt) are the ones that arrive here: XF86Home 63,
+ // XF86HomePage 172. Pressed on the S90C on 2026-12-25; until then eight was taken off and no key matched.
+ static bool IsHomeKey(int code)=>code==63||code==172;
  // Last time each app was seen on screen (seconds of this process); an app never seen counts from first sight.
  static readonly Dictionary<string,double> lastSeen=new();
  static int closeHours=12;
@@ -68,8 +68,8 @@ public static class SaduMotionIdle {
    if(at>0&&now-at<=120&&Shell("enlightenment_info -topvwins").Contains("Display State: On")){
     // The remote's own power key. A keyboard made up for it would count as a real one, and the TV would hide the one on
     // its screen from then on; where the remote is not found it is at least taken away again.
-    string remote=Remote(116);
-    if(remote!="")Press(remote,116);
+    string remote=SaduRemote.Find(116);
+    if(remote!="")SaduRemote.Press(remote,116);
     else Shell("enlightenment_info -init_device --type=keyboard >/dev/null 2>&1; enlightenment_info -keygen --name=XF86PowerOff >/dev/null 2>&1; sleep 1; enlightenment_info -deinit_device >/dev/null 2>&1");
     File.WriteAllText("/tmp/sadu-sleep-status","off "+now);
    }
@@ -117,36 +117,13 @@ public static class SaduMotionIdle {
   foreach(string path in gone){close(Inputs[path]);Inputs.Remove(path);}
   OpenInputs();
  }
- // Presses a key as the TV's own remote does: down, then up.
- static void Press(string path,ushort code){
-  int fd=open(path,1);if(fd<0)return;
-  try{
-   foreach(int value in new[]{1,0}){
-    var data=new byte[32];
-    BitConverter.GetBytes((ushort)1).CopyTo(data,8);BitConverter.GetBytes(code).CopyTo(data,10);BitConverter.GetBytes(value).CopyTo(data,12);
-    write(fd,data,data.Length);Thread.Sleep(60);
-   }
-  }finally{close(fd);}
- }
- // The remote's device that knows this key: the one of the Bluetooth remote first, then the infrared one.
- static string Remote(int code){
-  string found="";
-  foreach(string folder in Directory.GetDirectories("/sys/class/input","event*"))try{
-   string name=File.ReadAllText(folder+"/device/name").Trim();
-   if(name!="Smart Control"&&name!="wt61p807 rc device")continue;
-   string[] words=File.ReadAllText(folder+"/device/capabilities/key").Trim().Split(' ');int size=IntPtr.Size*8,word=words.Length-1-code/size;
-   if(word<0||(ulong.Parse(words[word],System.Globalization.NumberStyles.HexNumber)>>(code%size)&1)==0)continue;
-   if(found==""||name=="Smart Control")found="/dev/input/"+Path.GetFileName(folder);
-  }catch{}
-  return found;
- }
  // Remote app keys the owner moved in Sadu's settings (off by default): Prime Video opens Emby, Disney+ opens YouTube.
- // Evdev codes are the TV's XKB codes minus 8 (tizen_key_layout: XF86Amazon 221, XF86Disney 626). Samsung still
+ // Codes of the TV's own table: XF86Amazon 221, XF86Disney 626. Samsung still
  // handles the key itself, so for 8 s whatever it opened for that key (the app, or the store when it is not
  // installed) is closed and the owner's app opened again.
  static bool remapEnabled=false;
  static void RemapKey(ushort code){
-  string target=code==213?"vYmY3ACVaa.emby":code==618?"9Ur5IzDKqV.TizenYouTube":"";
+  string target=code==221?"vYmY3ACVaa.emby":code==626?"9Ur5IzDKqV.TizenYouTube":"";
   if(target=="")return;
   // Nothing is closed when the owner's app is not installed: the key then keeps doing what Samsung does.
   string script="T="+target+"; app_launcher -l 2>/dev/null | grep -qF \"$T\" || exit 0; app_launcher -s $T >/dev/null 2>&1; i=0; while [ $i -lt 16 ]; do sleep 0.5; i=$((i+1)); "+
@@ -188,7 +165,11 @@ public static class SaduMotionIdle {
    return match.Success?match.Groups[1].Value:"";
   }return "";
  }
- public static int Main(){
+ // SDU's own menu on the remote's Settings key, unless he chose Samsung's in Settings.
+ static readonly SaduMenuHost menu=new(SaduMenuHost.StartOnTv,()=>Environment.TickCount64,15000);
+ static bool MenuWanted(){try{return File.ReadAllText(Root+"settings-menu").Trim()!="0";}catch{return true;}}
+ public static int Main(string[] words){
+  if(words.Length>0&&words[0]=="menu")return SettingsMenu.Run(words);
   IntPtr request=Marshal.AllocHGlobal(512),y=Marshal.AllocHGlobal(960*540),uv=Marshal.AllocHGlobal(960*540);
   bool enabled=true,active=false,ownsVisual=false,reported=false;int seconds=60,tick=0;double looked=0;string previous="";byte[] baseline=null;
   var picture=new SaduAppProfiles.NativeBackend();var appProfiles=new SaduAppProfiles(Root.TrimEnd('/'),picture);
@@ -210,7 +191,7 @@ public static class SaduMotionIdle {
      // Media keys do not reach the page: a key seen 1 s ago that it did not take ends the idle screen all the same.
      // The Home key never reaches it either, and Home already lies in front: a Back pressed for it tells the page.
      bool toHome=IsHomeKey(lastKey);
-     if(end==""&&activity>idleSince&&(toHome||now-activity>=1.0)){end=toHome?"left":"wake";home.End();if(toHome){Shell("app_launcher -s DclHome001.Home >/dev/null 2>&1");Press(lastDevice,1);}}
+     if(end==""&&activity>idleSince&&(toHome||now-activity>=1.0)){end=toHome?"left":"wake";home.End();if(toHome){Shell("app_launcher -s DclHome001.Home >/dev/null 2>&1");SaduRemote.Press(lastDevice,1);}}
      if(end!=""){
       if(end=="wake"&&Regex.IsMatch(previous,@"^[A-Za-z0-9_.-]+$"))Shell("app_launcher -s "+previous+" >/dev/null 2>&1");
       previous="";motion=activity=now;baseline=null;active=false;
@@ -239,7 +220,7 @@ public static class SaduMotionIdle {
       string profileApp="";
       // With profiles off, the 12 h close and the Vetro check need the foreground only once a minute, not every 2 s.
       string editor="";
-      if((profilesEnabled||tick%240==0)&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible.Contains("Display State: On")){string apps=Shell("app_launcher -S");profileApp=Foreground(visible,apps);if(profilesEnabled)editor=Editor(visible,apps);}}
+      if((profilesEnabled||tick%240==0)&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible.Contains("Display State: On")){string apps=Shell("app_launcher -S");profileApp=Foreground(visible,apps);if(profilesEnabled)editor=menu.Open?SaduAppProfiles.OwnMenu:Editor(visible,apps);}}
       if(profileApp!="")lastSeen[profileApp]=now;
       // A failed read (screen off, shell timeout) keeps the last app seen and allows no Vetro close this round.
       if(profilesEnabled||tick%240==0){foregroundRead=profileApp!="";if(foregroundRead)lastForeground=profileApp;}
@@ -250,6 +231,7 @@ public static class SaduMotionIdle {
     }
     if(tick%20==0){
      CheckSleepTimer();
+     menu.Keep(MenuWanted(),SaduMenuHost.TvLanguage());
      try{remapEnabled=File.ReadAllText(Root+"remote-remap").Trim()=="1";}catch{remapEnabled=false;}
      try{string config=File.ReadAllText(Root+"idle-config");bool nextEnabled=config.Contains("enabled=1");var duration=Regex.Match(config,@"seconds=(60|120|300|600)\b");int nextSeconds=duration.Success?int.Parse(duration.Groups[1].Value):60;
       if(nextEnabled!=enabled||nextSeconds!=seconds){motion=activity=now;baseline=null;}enabled=nextEnabled;seconds=nextSeconds;
@@ -320,6 +302,6 @@ public static class SaduMotionIdle {
     tick++;Thread.Sleep(250);
    }
   }catch(Exception error){Console.WriteLine(error.GetType().Name);return 1;}
-  finally{File.Delete("/tmp/sadu-motion-ready");foreach(int fd in Inputs.Values)close(fd);Marshal.FreeHGlobal(request);Marshal.FreeHGlobal(y);Marshal.FreeHGlobal(uv);Shell("vconftool set -t int db/menu/system/auto_protection_time "+(enabled?"1":"0")+" -f >/dev/null 2>&1");}
+  finally{menu.Stop();File.Delete("/tmp/sadu-motion-ready");foreach(int fd in Inputs.Values)close(fd);Marshal.FreeHGlobal(request);Marshal.FreeHGlobal(y);Marshal.FreeHGlobal(uv);Shell("vconftool set -t int db/menu/system/auto_protection_time "+(enabled?"1":"0")+" -f >/dev/null 2>&1");}
  }
 }

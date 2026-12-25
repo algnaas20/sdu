@@ -27,13 +27,6 @@ const TEAM_COUNTS = [
   { value: "4", labelKey: "sadu.teamsFour" },
 ] as const;
 
-const SOUNDS = [
-  { value: "off", labelKey: "sadu.soundOff" },
-  { value: "glass", labelKey: "sadu.soundGlass" },
-  { value: "wood", labelKey: "sadu.soundWood" },
-  { value: "tap", labelKey: "sadu.soundTap" },
-] as const;
-
 /** Numbers alone: the same in every language. */
 const GLASS_CHOICES = GLASS_CLARITY.map((percent) => ({ value: String(percent), label: percent + "%" }));
 
@@ -77,12 +70,11 @@ export const AppearanceSettings = ({ settings, actions, active }: SettingsSectio
         />
       </SettingsField>
       <SettingsField title={t("sadu.sound")} description={t("sadu.soundHint")}>
-        <ChoiceGroup
-          id="sadu-sound"
+        <SettingsToggle
+          focusKey="sadu-sound"
           label={t("sadu.sound")}
-          value={settings.saduSound}
-          options={SOUNDS}
-          onSelect={(saduSound) => environment.settings.update({ saduSound })}
+          checked={settings.saduSound}
+          onChange={(saduSound) => environment.settings.update({ saduSound })}
         />
       </SettingsField>
       <SettingsField title={t("sadu.hijriShift")} description={t("sadu.hijriShiftHint")}>

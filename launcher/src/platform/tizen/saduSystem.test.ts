@@ -69,6 +69,10 @@ test("checks the top native application and limits maintenance to Home helpers",
   expect(command).toContain('"$front_app" != DclHome001.Home');
   // What the remote's Settings key opens is closed only when memory is short: opening it from nothing takes seconds.
   expect(command).toContain('-ge 350 ] || short="com.samsung.tv.quicklaunch com.samsung.tv.home.sidebar"');
+  // With SDU's own menu on that key they are not needed at all.
+  expect(command).toContain(
+    `grep -q '[S]aduMotionIdle.dll menu' && short="com.samsung.tv.quicklaunch com.samsung.tv.home.sidebar"`,
+  );
   expect(/allowed="([^"]*)"/.exec(command)?.[1]).not.toMatch(/quicklaunch|sidebar/);
   expect(/allowed="([^"]*)"/.exec(command)?.[1]).toMatch(/ \$short$/);
   for (const important of [
@@ -184,6 +188,18 @@ test("packs every command once, so names and backslashes arrive as they were wri
   expect(JSON.parse(requests[0].body)).toEqual({ cmd: "printf '%s\\n' 'جدة' > \"it's\"" });
   expect(system.packCommand(requests[0].sent)).toBe(requests[0].sent);
   expect(system.packCommand(watcherStartCommand)).toBe(watcherStartCommand);
+});
+
+test("the watcher and SDU's own menu get every choice in files of their own", async () => {
+  const system = await import("./saduSystem");
+  const options = { closeHours: 12, glassClarity: 40, idleOverHdmi: false, remoteRemap: true };
+  void system.configureSaduWatcherOptions({ ...options, settingsMenu: true });
+  void system.configureSaduWatcherOptions({ ...options, settingsMenu: false });
+  const [first, second] = requests.map((request) => (JSON.parse(request.body) as { cmd: string }).cmd);
+  expect(first).toContain("printf '%s\\n' 1 > /opt/usr/share/sadu-home/settings-menu.tmp");
+  expect(first).toContain("printf '%s\\n' 40 > /opt/usr/share/sadu-home/glass-clarity.tmp");
+  // Without the file the menu is on, so Samsung's has to be asked for in words.
+  expect(second).toContain("printf '%s\\n' 0 > /opt/usr/share/sadu-home/settings-menu.tmp");
 });
 
 test("a choice is sent again until the TV has taken it, and a newer one stops the older", async () => {

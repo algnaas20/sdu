@@ -1,12 +1,11 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { createNavigationSound } from "./createNavigationSound";
-import type { SoundKind } from "./tones";
 
 const KEYS = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27 };
 const heard: { level: number; pan: number; rate: number; seconds: number }[] = [];
 let state = "running";
-let kind: SoundKind | "off" = "wood";
+let wanted = true;
 let sound: ReturnType<typeof createNavigationSound>;
 
 class Loudspeaker {
@@ -42,8 +41,8 @@ beforeEach(() => {
   vi.stubGlobal("AudioContext", Loudspeaker);
   heard.length = 0;
   state = "running";
-  kind = "wood";
-  sound = createNavigationSound(window, KEYS, () => kind);
+  wanted = true;
+  sound = createNavigationSound(window, KEYS, () => wanted);
 });
 afterEach(() => {
   sound.dispose();
@@ -73,25 +72,25 @@ test("a key that leads nowhere and a move nobody made are silent", () => {
   expect(heard).toHaveLength(0);
 });
 
-test("OK is one touch however long it is held, and what opens answers", () => {
+test("OK is one touch however long it is held, and what opens adds no second one", () => {
   key(KEYS.ENTER);
   key(KEYS.ENTER);
   vi.advanceTimersByTime(20);
   expect(heard).toHaveLength(1);
   sound.moved({ x: 10 });
-  expect(heard).toHaveLength(2);
+  expect(heard).toHaveLength(1);
   key(KEYS.ENTER, "keyup");
   key(KEYS.ENTER);
   vi.advanceTimersByTime(20);
-  expect(heard).toHaveLength(3);
+  expect(heard).toHaveLength(2);
 });
 
 test("silent when turned off, and over the idle card", () => {
-  kind = "off";
+  wanted = false;
   key(KEYS.ENTER);
   vi.advanceTimersByTime(20);
   key(KEYS.ENTER, "keyup");
-  kind = "glass";
+  wanted = true;
   document.body.append(Object.assign(document.createElement("div"), { id: "fireplace" }));
   key(KEYS.ENTER);
   vi.advanceTimersByTime(20);

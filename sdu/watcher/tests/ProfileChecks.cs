@@ -24,6 +24,7 @@ public static class ProfileChecks {
   if(args.Length>0&&args[0]=="native-read"){Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(new SaduAppProfiles.NativeBackend().Read()));return;}
   if(args.Length>0&&args[0]=="native-roundtrip"){var b=new SaduAppProfiles.NativeBackend();var v=b.Read();Console.WriteLine("apply="+b.Apply(v));Console.WriteLine(System.Text.Json.JsonSerializer.Serialize(b.Read()));return;}
   IdleHostChecks.Run();
+  MenuHostChecks.Run();
   var folder=Path.Combine(Path.GetTempPath(),"sadu-profile-test-"+Guid.NewGuid());var fake=new Fake();var profiles=new SaduAppProfiles(folder,fake){AdoptAfterMs=0,WritesPerBurst=1000};
   void Format(int raw,int gamma){fake.values["rawHdr"]=raw;fake.values["hdr"]=raw==0?0:1;fake.values["gamma"]=gamma;}
   const string App="vYmY3ACVaa.emby";

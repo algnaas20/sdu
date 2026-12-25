@@ -12,6 +12,9 @@ of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/h
 - A screen-saver app (`SaduIdle`) that drifts a calm card around the screen.
 - An optional native watcher that remembers picture settings per app, separately for SDR and
   HDR, and handles motion-based idle detection.
+- On Samsung TVs with that watcher: SDU's own menu on the remote's Settings key, over any app or film, with the
+  same settings as Samsung's in the look of the home screen.
+- A soft sound with every key of the remote, and one focus mark that travels from any place to the next.
 
 It was built and tested on two TVs: a Samsung S90C (Tizen 9) and a TCL Google TV (Android 14).
 Other models may work, but are untested with the SDU changes.
@@ -82,11 +85,13 @@ rest of SDU works normally.
 
   ```powershell
   csc -nostdlib -noconfig -target:exe -optimize+ -langversion:10 -out:sdu/watcher/bin/SaduMotionIdle.dll `
-      -r:<each reference .dll> sdu/watcher/SaduMotionIdle.cs sdu/watcher/SaduAppProfiles.cs sdu/watcher/SaduNativePicture.cs sdu/watcher/SaduShell.cs sdu/watcher/SaduIdleHost.cs
+      -r:<each reference .dll> sdu/watcher/SaduMotionIdle.cs sdu/watcher/SaduAppProfiles.cs sdu/watcher/SaduNativePicture.cs sdu/watcher/SaduShell.cs sdu/watcher/SaduIdleHost.cs `
+      sdu/watcher/SaduMenuHost.cs sdu/watcher/SaduRemote.cs sdu/watcher/menu/*.cs `
+      -resource:<each file of sdu/watcher/menu/art and android/app/src/main/assets/idle/*.ttf>,<its file name>
   ```
 
-  The tests (`sdu/watcher/tests/ProfileChecks.cs` and `IdleHostChecks.cs`, compiled the same way together with
-  `SaduAppProfiles.cs`, `SaduNativePicture.cs`, `SaduShell.cs` and `SaduIdleHost.cs`) run on a PC with any .NET 6+ runtime
+  The tests (`sdu/watcher/tests/*.cs`, compiled the same way together with
+  `SaduAppProfiles.cs`, `SaduNativePicture.cs`, `SaduShell.cs`, `SaduIdleHost.cs` and `SaduMenuHost.cs`) run on a PC with any .NET 6+ runtime
   (`DOTNET_ROLL_FORWARD=Major`). `SaduMotionIdle.csproj` is provided but the tested path is the
   `csc` command above.
 - First install (once, through the root shell): create `/opt/usr/share/sadu-home/motion/`, copy
@@ -104,6 +109,13 @@ rest of SDU works normally.
   (`applied` or `failed` holds the sha256 of the bundled build).
 - Picture profiles change only from edits made in Samsung's picture menus or quick panel; a mode the
   TV switches by itself (for example when a video starts) is put back, not saved.
+- From SDU 1.2.6 the watcher also runs SDU's own menu on the remote's Settings key (`sdu/watcher/menu`), a separate
+  process of the same file (`SaduMotionIdle.dll menu <language>`, about 20 MB at rest). It reads and writes every setting
+  through the library Samsung's menu uses (`libsettings-datafw.so`), with the TV's own names and texts, and takes the
+  layout from `/usr/share/menu/fulljson/menu-tv.json`; what can only be done on Samsung's page (network, Bluetooth, PIN,
+  resets, updates, calibration) opens that page at the right entry. It takes the key only after it has read the TV; if it
+  ever stops or hangs, or a firmware lacks one of the functions it needs, the key is Samsung's again. Switch it off in Settings «الأداء والصورة», «قائمة زر الإعدادات». Its pictures are drawn by
+  `node tools/menu-art.mjs`. For a trial without changing anything on the TV, start it with `SADU_MENU_DRY=1`.
 - Apps left in the background for 12 hours are closed to free memory (never Home, the screen saver
   or services). Choose never, 4, 8, 12 or 24 hours in Settings «الأداء والصورة», which opens with the
   system status (processor use, free memory, apps in the background, watcher; refreshed every 5 s

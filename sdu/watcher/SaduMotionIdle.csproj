@@ -12,5 +12,9 @@
     <Compile Include="SaduNativePicture.cs" />
     <Compile Include="SaduShell.cs" />
     <Compile Include="SaduIdleHost.cs" />
+    <Compile Include="SaduMenuHost.cs" />
+    <Compile Include="SaduRemote.cs" />
+    <Compile Include="menu/*.cs" />
+    <EmbeddedResource Include="menu/art/*.png;../../android/app/src/main/assets/idle/*.ttf" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

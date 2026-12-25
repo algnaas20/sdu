@@ -135,6 +135,14 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
               onChange={actions.setSaduAppProfilesEnabled}
             />
           </SettingsField>
+          <SettingsField title={t("sadu.settingsMenu")} description={t("sadu.settingsMenuHint")}>
+            <SettingsToggle
+              focusKey="sadu-settings-menu"
+              label={t("sadu.settingsMenu")}
+              checked={settings.saduSettingsMenu}
+              onChange={(saduSettingsMenu) => environment.settings.update({ saduSettingsMenu })}
+            />
+          </SettingsField>
           <SettingsField title={t("sadu.remoteRemap")} description={t("sadu.remoteRemapHint")}>
             <SettingsToggle
               focusKey="sadu-remote-remap"

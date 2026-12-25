@@ -13,9 +13,10 @@ public sealed class SaduAppProfiles {
  public interface Backend { Dictionary<string,int> Read(); bool Apply(Dictionary<string,int> values); bool ReleaseHomeLock()=>false; }
  readonly Backend backend; readonly string folder;
  readonly Dictionary<string,Dictionary<string,int>> profiles = new();
- // Samsung windows in which the owner edits picture settings (full menu, quick settings, quick panels, and the side
- // panel the remote's Settings key opens over an app).
- public static readonly HashSet<string> Editors=new(){"org.tizen.menu","com.samsung.tv.home.sidebar","com.samsung.tv.quicksetting","com.samsung.tv.coba.setting","com.samsung.tv.quicklaunch","com.samsung.tv.quickpanel"};
+ // Windows in which the owner edits picture settings: Samsung's (full menu, quick settings, quick panels, and the side
+ // panel the remote's Settings key opens over an app) and SDU's own on the same key.
+ public const string OwnMenu="sdu.menu";
+ public static readonly HashSet<string> Editors=new(){OwnMenu,"org.tizen.menu","com.samsung.tv.home.sidebar","com.samsung.tv.quicksetting","com.samsung.tv.coba.setting","com.samsung.tv.quicklaunch","com.samsung.tv.quickpanel"};
  // The firmware holds these at a fixed value while no video plays, so a first-seen app does not adopt them.
  static readonly HashSet<string> VideoOnly=new(){"motionPlus","cleanView"};
  const int MaxWrites=3, StablePolls=3;

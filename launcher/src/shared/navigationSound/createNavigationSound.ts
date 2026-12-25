@@ -1,6 +1,6 @@
 import type { FocusMove } from "../focusMark/startFocusMark";
 
-import { drawSound, SOUND_NAMES, type SoundKind, type SoundName } from "./tones";
+import { drawSound, SOUND_NAMES, type SoundName } from "./tones";
 
 interface Keys {
   readonly BACK: number;
@@ -33,18 +33,22 @@ const WARM_AFTER_MS = 6000;
 const STUCK_MS = 1000;
 /** How far a sound leans to the side the mark stands on. */
 const LEAN = 0.4;
-/** Up a little higher, down a little lower, so that the ear knows as well. */
-const HIGHER = 1.06;
+/** Up a whole tone higher, down one lower, so that the ear knows as well. */
+const HIGHER = 1.122;
+/** The same sound twice in a row tires: each one is a hair higher or lower, louder or softer than the last. */
+const PITCH_PLAY = 0.004;
+const LEVEL_PLAY = 0.08;
+const chance = () => Math.random() * 2 - 1;
 /** What lies over the launcher and takes the keys for itself. */
 const ELSEWHERE = "[data-sadu-idle], #fireplace, body.tv";
 
 /**
- * The sound of the remote: a step with the focus mark, a touch for OK, up into a panel and down out of it. Drawn by
- * tones.ts on the first use and played by Web Audio, the same on both kinds of TV.
+ * The sound of the remote: a step with the focus mark, a touch for OK, a lower one for the way back; one for each key and
+ * never two. Drawn by tones.ts on the first use and played by Web Audio, the same on both kinds of TV.
  */
-export const createNavigationSound = (window: AudioWindow, keys: Keys, kind: () => SoundKind | "off") => {
+export const createNavigationSound = (window: AudioWindow, keys: Keys, wanted: () => boolean) => {
   const { document } = window;
-  const drawn = new Map<string, AudioBuffer>();
+  const drawn = new Map<SoundName, AudioBuffer>();
   let context: AudioContext | undefined;
   let broken = false;
   let rest = 0;
@@ -72,21 +76,20 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, kind: () 
     }
     return context;
   };
-  const bufferOf = (audio: AudioContext, voice: SoundKind, name: SoundName) => {
-    const known = drawn.get(voice + name);
+  const bufferOf = (audio: AudioContext, name: SoundName) => {
+    const known = drawn.get(name);
     if (known) {
       return known;
     }
-    const samples = drawSound(voice, name, audio.sampleRate);
+    const samples = drawSound(name, audio.sampleRate);
     const buffer = audio.createBuffer(1, samples.length, audio.sampleRate);
     buffer.getChannelData(0).set(samples);
-    drawn.set(voice + name, buffer);
+    drawn.set(name, buffer);
     return buffer;
   };
   const play = (name: SoundName, { level = 1, pan = 0, rate = 1 }: Played = {}) => {
-    const voice = kind();
-    const audio = voice === "off" || document.hidden || document.querySelector(ELSEWHERE) ? undefined : open();
-    if (!audio || voice === "off") {
+    const audio = !wanted() || document.hidden || document.querySelector(ELSEWHERE) ? undefined : open();
+    if (!audio) {
       return;
     }
     const asked = window.performance.now();
@@ -95,10 +98,10 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, kind: () 
         return;
       }
       const source = audio.createBufferSource();
-      source.buffer = bufferOf(audio, voice, name);
-      source.playbackRate.value = rate;
+      source.buffer = bufferOf(audio, name);
+      source.playbackRate.value = rate * (1 + chance() * PITCH_PLAY);
       const gain = audio.createGain();
-      gain.gain.value = level;
+      gain.gain.value = level * (1 + chance() * LEVEL_PLAY);
       source.connect(gain);
       if (audio.createStereoPanner) {
         const side = audio.createStereoPanner();
@@ -121,15 +124,14 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, kind: () 
 
   /** The first key must not wait for the drawing. */
   const warm = (left: readonly SoundName[] = SOUND_NAMES) => {
-    const voice = kind();
-    const audio = voice === "off" || document.hidden ? undefined : open();
-    if (!audio || voice === "off" || !left.length) {
+    const audio = !wanted() || document.hidden ? undefined : open();
+    if (!audio || !left.length) {
       if (!rest) {
         sleep();
       }
       return;
     }
-    bufferOf(audio, voice, left[0]);
+    bufferOf(audio, left[0]);
     ahead = window.setTimeout(() => warm(left.slice(1)), 60);
   };
 
@@ -139,7 +141,7 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, kind: () 
     last = { code: event.keyCode, at: now };
     if (event.keyCode === keys.ENTER && !held) {
       held = true;
-      // After the key has done its work: a sound chosen in Settings is heard at once in the new voice.
+      // After the key has done its work: switched on in Settings, it is heard at once.
       window.requestAnimationFrame(() => play("press"));
     }
   };
@@ -161,9 +163,7 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, kind: () 
       return;
     }
     const pan = (x / window.innerWidth - 0.5) * 2 * LEAN;
-    if (last.code === keys.ENTER) {
-      play("open", { pan });
-    } else if (last.code === keys.BACK || last.code === keys.ESC) {
+    if (last.code === keys.BACK || last.code === keys.ESC) {
       play("back", { pan });
     } else if ([keys.UP, keys.DOWN, keys.LEFT, keys.RIGHT].includes(last.code)) {
       // A held key runs softly, not like a rattle.

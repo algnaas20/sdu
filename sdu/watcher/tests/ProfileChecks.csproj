@@ -14,5 +14,7 @@
     <Compile Include="../SaduShell.cs" />
     <Compile Include="IdleHostChecks.cs" />
     <Compile Include="../SaduIdleHost.cs" />
+    <Compile Include="MenuHostChecks.cs" />
+    <Compile Include="../SaduMenuHost.cs" />
   </ItemGroup>
 </Project>

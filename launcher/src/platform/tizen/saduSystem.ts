@@ -14,8 +14,9 @@ const STOCK_HOME_APPS = [
   "com.samsung.tv.coba.home-notification",
 ] as const;
 /**
- * What the remote's Settings key opens. Closed, each press starts them from nothing (several seconds of loading), so
- * they stay in memory and go only when the TV is short of it.
+ * What the remote's Settings key opens on Samsung's side. Closed, each press starts them from nothing (several seconds
+ * of loading), so they stay in memory and go only when the TV is short of it, or when SDU's own menu has the key: then
+ * they are 57 MB for nothing.
  */
 const SETTINGS_KEY_APPS = ["com.samsung.tv.quicklaunch", "com.samsung.tv.home.sidebar"] as const;
 const SHORT_OF_MEMORY_MB = 350;
@@ -222,6 +223,7 @@ export const startSamsungHomeCleanup = (): (() => void) => {
       'if [ "$front_app" != DclHome001.Home ] && [ "$front_app" != SaduIdle01.Idle ]; then printf \'preserved:%s\\n\' "$front_app"; exit 0; fi\n' +
       "free_mb=$(awk '/^MemAvailable:/ {print int($2 / 1024)}' /proc/meminfo); short=\n" +
       `[ "\${free_mb:-9999}" -ge ${SHORT_OF_MEMORY_MB} ] || short="${SETTINGS_KEY_APPS.join(" ")}"\n` +
+      `ps -eo args | grep -q '[S]aduMotionIdle.dll menu' && short="${SETTINGS_KEY_APPS.join(" ")}"\n` +
       'printf \'%s\\n\' "$running_apps" "$(ps -eo args)" | awk -v allowed="' +
       STOCK_HOME_APPS.join(" ") +
       ' $short" \'BEGIN {n=split(allowed,a," "); for(i=1;i<=n;i++) keep[a[i]]=1} {if($1 in keep) found[$1]=1; for(id in keep) for(j=1;j<=3 && j<=NF;j++) if(index($j,"/" id "/")) found[id]=1} END {for(id in found) print id}\' | while IFS= read -r id; do app_launcher -k "$id" >/dev/null 2>&1 || true; done';
@@ -290,21 +292,38 @@ const replaceFile = (name: string, value: string) =>
 
 const flagFile = (name: string, on: boolean) => (on ? replaceFile(name, "1") : "rm -f " + SADU_ROOT + "/" + name);
 
-/** The watcher's options: how many hours an app may stay in the background (0 = never closed), Sadu idle over HDMI
- * sources, and the remote's Prime Video and Disney+ keys opening Emby and YouTube. The watcher reads these files
- * itself (every 5 s and every minute). */
-export const configureSaduWatcherOptions = (
-  closeHours: number,
-  idleOverHdmi: boolean,
-  remoteRemap: boolean,
-): Promise<void> =>
+export interface SaduWatcherOptions {
+  /** How many hours an app may stay in the background; 0 = never closed. */
+  readonly closeHours: number;
+  /** How much of the picture the glass lets through, in percent; SDU's menu over the apps follows it. */
+  readonly glassClarity: number;
+  /** Sadu idle over HDMI sources. */
+  readonly idleOverHdmi: boolean;
+  /** The remote's Prime Video and Disney+ keys open Emby and YouTube. */
+  readonly remoteRemap: boolean;
+  /** The remote's Settings key opens SDU's own menu. */
+  readonly settingsMenu: boolean;
+}
+
+/** The watcher and its menu read these files themselves (every 5 s and every minute). */
+export const configureSaduWatcherOptions = ({
+  closeHours,
+  glassClarity,
+  idleOverHdmi,
+  remoteRemap,
+  settingsMenu,
+}: SaduWatcherOptions): Promise<void> =>
   requestSaduSystem("/exec", {
     cmd:
       replaceFile("background-close-hours", String(Math.max(0, Math.min(999, Math.round(closeHours))))) +
       "\n" +
       flagFile("idle-hdmi", idleOverHdmi) +
       "\n" +
-      flagFile("remote-remap", remoteRemap),
+      flagFile("remote-remap", remoteRemap) +
+      "\n" +
+      replaceFile("settings-menu", settingsMenu ? "1" : "0") +
+      "\n" +
+      replaceFile("glass-clarity", String(Math.round(glassClarity))),
   });
 
 /** Sleep timer: the watcher turns the TV off at this time (epoch ms) with the remote's power key. A time already

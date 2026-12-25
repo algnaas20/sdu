@@ -1,6 +1,5 @@
 import type { SaduTeam, SettingsDefaults, SettingsPreferences, WeatherLocation } from "../../contracts/preferences";
 import { HOME_LAYOUT_IDS } from "../../shared/homeLayout";
-import { SOUND_KINDS } from "../../shared/navigationSound/tones";
 
 import { normalizeColour, normalizeGradient } from "./storedBackground";
 
@@ -160,13 +159,14 @@ export const normalizeSettings = (
         : defaults.saduBackgroundCloseHours,
     saduIdleOverHdmi: boolean(data.saduIdleOverHdmi, defaults.saduIdleOverHdmi),
     saduRemoteRemap: boolean(data.saduRemoteRemap, defaults.saduRemoteRemap),
+    saduSettingsMenu: boolean(data.saduSettingsMenu, defaults.saduSettingsMenu),
     saduGlassClarity: [20, 40, 60, 80, 100].includes(Number(data.saduGlassClarity))
       ? Number(data.saduGlassClarity)
       : 60,
     saduHijriShift: data.saduHijriShift === 1 || data.saduHijriShift === -1 ? data.saduHijriShift : 0,
     saduSleep: normalizeSleep(data.saduSleep),
     saduDockCustomized: boolean(data.saduDockCustomized, false),
-    saduSound: choice(data.saduSound, ["off", ...SOUND_KINDS] as const, defaults.saduSound),
+    saduSound: boolean(data.saduSound, defaults.saduSound),
     saduSourcePins: dictionary<boolean>(data.saduSourcePins, "boolean"),
     saduCity: normalizeWeatherLocation(data.saduCity),
     saduShowMatches: boolean(data.saduShowMatches, defaults.saduShowMatches),

@@ -207,13 +207,21 @@ export const SaduDashboard = memo(
     useEffect(
       () =>
         untilTaken("Watcher options", () =>
-          configureSaduWatcherOptions(
-            preferences.saduBackgroundCloseHours,
-            preferences.saduIdleOverHdmi,
-            preferences.saduRemoteRemap,
-          ),
+          configureSaduWatcherOptions({
+            closeHours: preferences.saduBackgroundCloseHours,
+            glassClarity: preferences.saduGlassClarity,
+            idleOverHdmi: preferences.saduIdleOverHdmi,
+            remoteRemap: preferences.saduRemoteRemap,
+            settingsMenu: preferences.saduSettingsMenu,
+          }),
         ),
-      [preferences.saduBackgroundCloseHours, preferences.saduIdleOverHdmi, preferences.saduRemoteRemap],
+      [
+        preferences.saduBackgroundCloseHours,
+        preferences.saduGlassClarity,
+        preferences.saduIdleOverHdmi,
+        preferences.saduRemoteRemap,
+        preferences.saduSettingsMenu,
+      ],
     );
     const sleepAt = preferences.saduSleep?.at ?? null;
     const sleepSent = useRef<number | null | undefined>(sleepAt);

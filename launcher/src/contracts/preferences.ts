@@ -1,5 +1,4 @@
 import type { HomeAppArrangement, HomeLayoutId } from "../shared/homeLayout";
-import type { SoundKind } from "../shared/navigationSound/tones";
 import type { Store } from "../shared/state/createStore";
 
 import type { SduUpdateMode } from "./updates";
@@ -66,12 +65,14 @@ export interface SettingsValues {
   saduIdleOverHdmi: boolean;
   /** The remote's Prime Video key opens Emby and its Disney+ key opens YouTube (off by default). */
   saduRemoteRemap: boolean;
+  /** The remote's Settings key on a Samsung TV opens SDU's own menu (sdu/watcher/menu), not Samsung's. */
+  saduSettingsMenu: boolean;
   saduShowMatches: boolean;
   saduShowPrayer: boolean;
   /** Sleep timer: when the TV turns off (epoch ms) and the minutes chosen; null when off. */
   saduSleep: { at: number; minutes: number } | null;
-  /** What the remote's keys sound like (shared/navigationSound). */
-  saduSound: SoundKind | "off";
+  /** A soft touch with every key of the remote (shared/navigationSound). */
+  saduSound: boolean;
   saduSourcePins: Record<string, boolean>;
   saduTeams: SaduTeam[];
   saduUpdateMode: SduUpdateMode;
