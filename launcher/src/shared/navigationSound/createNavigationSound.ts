@@ -1,6 +1,4 @@
-import type { FocusMove } from "../focusMark/startFocusMark";
-
-import { drawSound, SOUND_NAMES, type SoundName } from "./tones";
+import { drawSound } from "./tones";
 
 interface Keys {
   readonly BACK: number;
@@ -11,13 +9,6 @@ interface Keys {
   readonly RIGHT: number;
   readonly UP: number;
 }
-interface Played {
-  /** Louder or softer than drawn. */
-  readonly level?: number;
-  /** -1 the left loudspeaker, 1 the right one. */
-  readonly pan?: number;
-  readonly rate?: number;
-}
 type AudioWindow = typeof window & { webkitAudioContext?: typeof AudioContext };
 
 /** A move this long after the last key is not his: an answer came, or a list was filled. */
@@ -27,28 +18,24 @@ const REST_MS = 15000;
 /** Later than this after the key a sound is worse than none: the loudspeaker was still waking up. */
 const LATE_MS = 150;
 const RAPID_MS = 140;
-/** Drawn ahead once the launcher has settled, one sound at a time. */
+/** Drawn ahead once the launcher has settled. */
 const WARM_AFTER_MS = 6000;
+const SETTLE_MS = 200;
 /** A key that was let go behind another app never says so. */
 const STUCK_MS = 1000;
-/** How far a sound leans to the side the mark stands on. */
-const LEAN = 0.4;
-/** Up a whole tone higher, down one lower, so that the ear knows as well. */
-const HIGHER = 1.122;
-/** The same sound twice in a row tires: each one is a hair higher or lower, louder or softer than the last. */
-const PITCH_PLAY = 0.004;
-const LEVEL_PLAY = 0.08;
-const chance = () => Math.random() * 2 - 1;
+/** A held key runs softly, not like a rattle. */
+const RUNNING = 0.6;
 /** What lies over the launcher and takes the keys for itself. */
 const ELSEWHERE = "[data-sadu-idle], #fireplace, body.tv";
 
 /**
- * The sound of the remote: a step with the focus mark, a touch for OK, a lower one for the way back; one for each key and
- * never two. Drawn by tones.ts on the first use and played by Web Audio, the same on both kinds of TV.
+ * The sound of the remote: one for each key and never two, and the same whatever the key and wherever the mark goes; a
+ * pitch of its own for up, down, OK and back was refused on the TV (D-081). Drawn by tones.ts on the first use and played
+ * by Web Audio, the same on both kinds of TV.
  */
 export const createNavigationSound = (window: AudioWindow, keys: Keys, wanted: () => boolean) => {
   const { document } = window;
-  const drawn = new Map<SoundName, AudioBuffer>();
+  let drawn: AudioBuffer | undefined;
   let context: AudioContext | undefined;
   let broken = false;
   let rest = 0;
@@ -76,18 +63,15 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, wanted: (
     }
     return context;
   };
-  const bufferOf = (audio: AudioContext, name: SoundName) => {
-    const known = drawn.get(name);
-    if (known) {
-      return known;
+  const soundFor = (audio: AudioContext) => {
+    if (!drawn) {
+      const samples = drawSound(audio.sampleRate);
+      drawn = audio.createBuffer(1, samples.length, audio.sampleRate);
+      drawn.getChannelData(0).set(samples);
     }
-    const samples = drawSound(name, audio.sampleRate);
-    const buffer = audio.createBuffer(1, samples.length, audio.sampleRate);
-    buffer.getChannelData(0).set(samples);
-    drawn.set(name, buffer);
-    return buffer;
+    return drawn;
   };
-  const play = (name: SoundName, { level = 1, pan = 0, rate = 1 }: Played = {}) => {
+  const play = (level = 1) => {
     const audio = !wanted() || document.hidden || document.querySelector(ELSEWHERE) ? undefined : open();
     if (!audio) {
       return;
@@ -98,19 +82,11 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, wanted: (
         return;
       }
       const source = audio.createBufferSource();
-      source.buffer = bufferOf(audio, name);
-      source.playbackRate.value = rate * (1 + chance() * PITCH_PLAY);
+      source.buffer = soundFor(audio);
       const gain = audio.createGain();
-      gain.gain.value = level * (1 + chance() * LEVEL_PLAY);
+      gain.gain.value = level;
       source.connect(gain);
-      if (audio.createStereoPanner) {
-        const side = audio.createStereoPanner();
-        side.pan.value = pan;
-        gain.connect(side);
-        side.connect(audio.destination);
-      } else {
-        gain.connect(audio.destination);
-      }
+      gain.connect(audio.destination);
       source.start();
     };
     if (audio.state === "running") {
@@ -123,16 +99,17 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, wanted: (
   };
 
   /** The first key must not wait for the drawing. */
-  const warm = (left: readonly SoundName[] = SOUND_NAMES) => {
+  const warm = () => {
     const audio = !wanted() || document.hidden ? undefined : open();
-    if (!audio || !left.length) {
+    if (audio) {
+      soundFor(audio);
+    }
+    // A loudspeaker just opened starts by itself a moment later; only then can it be let go again.
+    ahead = window.setTimeout(() => {
       if (!rest) {
         sleep();
       }
-      return;
-    }
-    bufferOf(audio, left[0]);
-    ahead = window.setTimeout(() => warm(left.slice(1)), 60);
+    }, SETTLE_MS);
   };
 
   const pressed = (event: KeyboardEvent) => {
@@ -142,7 +119,7 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, wanted: (
     if (event.keyCode === keys.ENTER && !held) {
       held = true;
       // After the key has done its work: switched on in Settings, it is heard at once.
-      window.requestAnimationFrame(() => play("press"));
+      window.requestAnimationFrame(() => play());
     }
   };
   const released = (event: KeyboardEvent) => {
@@ -157,20 +134,16 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, wanted: (
     }
   };
   /** The focus mark has set out for another place. */
-  const moved = ({ x }: FocusMove) => {
+  const moved = () => {
     const now = window.performance.now();
     if (!held && now - last.at > HIS_MS) {
       return;
     }
-    const pan = (x / window.innerWidth - 0.5) * 2 * LEAN;
-    if (last.code === keys.BACK || last.code === keys.ESC) {
-      play("back", { pan });
-    } else if ([keys.UP, keys.DOWN, keys.LEFT, keys.RIGHT].includes(last.code)) {
-      // A held key runs softly, not like a rattle.
-      const level = now - stepped < RAPID_MS ? 0.6 : 1;
+    // OK has made its own sound already.
+    if ([keys.UP, keys.DOWN, keys.LEFT, keys.RIGHT, keys.BACK, keys.ESC].includes(last.code)) {
+      const level = now - stepped < RAPID_MS ? RUNNING : 1;
       stepped = now;
-      const rate = { [keys.UP]: HIGHER, [keys.DOWN]: 1 / HIGHER }[last.code] ?? 1;
-      play("move", { level, pan, rate });
+      play(level);
     }
   };
   window.addEventListener("keydown", pressed, true);
