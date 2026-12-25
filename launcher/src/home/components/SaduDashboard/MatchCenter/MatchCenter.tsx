@@ -24,6 +24,7 @@ import { TeamBadge } from "../TeamBadge";
 
 import { CupRounds } from "./CupRounds";
 import { LeagueTable } from "./LeagueTable";
+import { Lines } from "./Lines";
 import { Lineups } from "./Lineups";
 import styles from "./MatchCenter.module.css";
 import { ANY_LEAGUE, lineupOf, playerOf, tableFor } from "./matchReport";
@@ -340,7 +341,8 @@ export const MatchCenter = ({
           {facts.join(" · ")}
         </small>
       </div>
-      <div class={styles.main}>
+      <div class={styles.main} data-focus-ground="drop">
+        <i class={styles.drop} data-focus-drop aria-hidden="true" />
         <div ref={menu} class={styles.menu} role="tablist">
           {sections.map((name) => (
             <div
@@ -377,7 +379,7 @@ export const MatchCenter = ({
                   league={league}
                   rated={rated}
                   player={playerOf(report, opened.id)}
-                  onTeam={(next) => setOpened({ kind: "team", team: next })}
+                  onTeam={(next) => open({ kind: "team", team: next })}
                 />
               )}
             </div>
@@ -426,7 +428,7 @@ export const MatchCenter = ({
               />
             )}
             {section === "round" && (
-              <div class={styles.list} data-scroll>
+              <Lines>
                 {round?.value?.map((tie) => (
                   <TieRow key={tie.id} tie={tie} teamIds={ids} onOpen={openMatch} />
                 ))}
@@ -438,7 +440,7 @@ export const MatchCenter = ({
                     )}
                   </p>
                 )}
-              </div>
+              </Lines>
             )}
             {section === "cup" && (
               <CupRounds

@@ -14,7 +14,6 @@ export const AppStoreOption = ({ onSelect }: { onSelect(): void }) => {
           aria-label={label}
           title={label}
           data-settings-card="store"
-          data-settings-focus-owner="control"
         >
           {children}
         </SettingsControl>

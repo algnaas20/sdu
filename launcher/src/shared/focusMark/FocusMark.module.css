@@ -1,0 +1,113 @@
+/* The one focus mark of the launcher (startFocusMark.ts): four edges and four corners over everything, only ever moved
+   and stretched, so the TV paints nothing while it travels. */
+.mark {
+  /* These three come from the script: the bend of the corners, how long a way, and how long the rows of Home move. */
+  --mark-radius: 3px;
+  --mark-far: 1;
+  --mark-leg: var(--motion-duration-sadu-navigation);
+  --mark-time: calc(var(--motion-duration-sadu-focus) * var(--mark-far));
+  --mark-ease: var(--motion-easing-sadu);
+
+  position: fixed;
+  /* Above every panel and menu; the idle screen, the fireplace and the toast stay above it. */
+  z-index: 1500;
+  top: 0;
+  left: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-feedback) linear;
+
+  &[data-on] {
+    opacity: 1;
+  }
+
+  /* On arrival; when it leaves again it is there at once. */
+  &[data-on="quiet"] {
+    opacity: 0;
+    transition-delay: var(--mark-time);
+  }
+
+  /* A long way starts gently, so that the eye can catch it. */
+  &[data-pace="far"] {
+    --mark-ease: cubic-bezier(0.35, 0.2, 0.2, 1);
+  }
+
+  /* The rows of Home scroll: the mark arrives together with them. */
+  &[data-pace="scroll"] {
+    --mark-time: var(--mark-leg);
+    --mark-ease: var(--motion-easing-sadu-navigation);
+  }
+
+  /* A panel grows out of what was pressed: the mark goes along. */
+  &[data-pace="grow"] {
+    --mark-time: var(--motion-duration-sadu-grow);
+    --mark-ease: var(--motion-easing-sadu-grow);
+  }
+}
+
+.edge,
+.corner {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  transition: transform var(--mark-time) var(--mark-ease);
+}
+
+.mark[data-pace="still"] > * {
+  transition: none;
+}
+
+.edge {
+  background: var(--sadu-focus);
+
+  &[data-side="top"],
+  &[data-side="bottom"] {
+    width: 1px;
+    height: 3px;
+  }
+
+  &[data-side="left"],
+  &[data-side="right"] {
+    width: 3px;
+    height: 1px;
+  }
+}
+
+/* Each corner hangs on its own corner of the box: a rounder card only bends it. */
+.corner {
+  box-sizing: border-box;
+  width: var(--mark-radius);
+  height: var(--mark-radius);
+  border: 0 solid var(--sadu-focus);
+
+  &[data-side="top left"] {
+    border-top-width: 3px;
+    border-left-width: 3px;
+    border-top-left-radius: 100%;
+  }
+
+  &[data-side="top right"] {
+    margin-left: calc(-1 * var(--mark-radius));
+    border-top-width: 3px;
+    border-right-width: 3px;
+    border-top-right-radius: 100%;
+  }
+
+  &[data-side="bottom left"] {
+    margin-top: calc(-1 * var(--mark-radius));
+    border-bottom-width: 3px;
+    border-left-width: 3px;
+    border-bottom-left-radius: 100%;
+  }
+
+  &[data-side="bottom right"] {
+    margin-top: calc(-1 * var(--mark-radius));
+    margin-left: calc(-1 * var(--mark-radius));
+    border-right-width: 3px;
+    border-bottom-width: 3px;
+    border-bottom-right-radius: 100%;
+  }
+}

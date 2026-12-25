@@ -7,6 +7,7 @@ import { TeamBadge } from "../TeamBadge";
 
 import { Choices } from "./Choices";
 import { GameRow } from "./GameRow";
+import { Lines } from "./Lines";
 import styles from "./MatchCenter.module.css";
 import type { TableRow } from "./matchReport";
 import type { TeamRef } from "./opened";
@@ -56,7 +57,7 @@ export const TeamGames = ({
           { value: "past", label: t("sadu.lastGames") },
         ]}
       />
-      <div class={styles.list} data-scroll key={kind}>
+      <Lines key={kind}>
         {games.map((match) => (
           <GameRow key={match.id} match={match} own={team.id} onOpen={onOpen} />
         ))}
@@ -65,7 +66,7 @@ export const TeamGames = ({
             {t((answer?.value && "sadu.noGames") || (answer?.failed ? "sadu.matchesOffline" : "sadu.centerLoading"))}
           </p>
         )}
-      </div>
+      </Lines>
     </>
   );
 };

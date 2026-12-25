@@ -13,7 +13,6 @@ import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
 import type { VisibleCategory } from "../categories";
 import { categories, categoryText } from "../categories";
 import { SettingsCategory } from "../SettingsCategory/SettingsCategory";
-import { SettingsFocusIndicator } from "../SettingsFocusIndicator/SettingsFocusIndicator";
 import { SettingsHelp } from "../SettingsHelp/SettingsHelp";
 
 import styles from "./SettingsDrawer.module.css";
@@ -66,8 +65,8 @@ export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, Compo
         <div class={styles.head}>
           <h2 class={styles.sidebarTitle}>{t("common.settings")}</h2>
         </div>
-        <div class={styles.menu} data-settings-drawer="menu" ref={categoryMenu}>
-          <SettingsFocusIndicator container={categoryMenu} sidebar />
+        <div class={styles.menu} data-settings-drawer="menu" data-focus-ground ref={categoryMenu}>
+          <i class={styles.plate} data-focus-drop aria-hidden="true" />
           {categories.map((category) => {
             const current = state.category === category.id;
             return (
@@ -104,7 +103,6 @@ export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, Compo
           </SettingsControl>
         </SettingsHeading>
         <div class={styles.scroll} data-settings-drawer="scroll" ref={categoryScroll}>
-          <SettingsFocusIndicator container={categoryScroll} />
           {categories.map((category) => (
             <section
               key={category.id}

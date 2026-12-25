@@ -1,3 +1,6 @@
+import { glideScroll } from "../../../../shared/navigation/glideScroll";
+import { restingPlace } from "../../../../shared/navigation/restingPlace";
+
 /** Moving over the match sheet with the remote: everything on a page that can be pressed carries `data-stop`. */
 export type Arrow = "ArrowDown" | "ArrowLeft" | "ArrowRight" | "ArrowUp";
 export interface Box {
@@ -44,6 +47,12 @@ export const nextBox = (from: Box, boxes: readonly Box[], arrow: Arrow): number 
   return nearest((box) => share(from, box, upright) >= SHARED, 0.1) ?? (upright ? nearest(() => true, 0.3) : undefined);
 };
 
+/** Where a stop lies when its list has stopped sliding: the next key does not wait for it. */
+const boxOf = (stop: HTMLElement): Box => {
+  const { left, top, width, height } = restingPlace(stop).place;
+  return { left, top, right: left + width, bottom: top + height };
+};
+
 export const stopsIn = (root: Element) =>
   Array.from(root.querySelectorAll<HTMLElement>("[data-stop]")).filter((stop) => stop.offsetParent !== null);
 
@@ -58,13 +67,9 @@ export const entryOf = (page: Element): HTMLElement | undefined => {
 export const nextStop = (page: Element, from: HTMLElement, arrow: Arrow): HTMLElement | undefined => {
   const stops = stopsIn(page);
   const step = arrow === "ArrowDown" ? 1 : -1;
-  const box = from.getBoundingClientRect();
+  const box = boxOf(from);
   const nearest = (among: readonly HTMLElement[]) => {
-    const found = nextBox(
-      box,
-      among.map((stop) => stop.getBoundingClientRect()),
-      arrow,
-    );
+    const found = nextBox(box, among.map(boxOf), arrow);
     // The choices are entered at the one that is on, not at the one that happens to be nearest.
     return found === undefined || !among[found].dataset.choice || from.dataset.choice
       ? among[found ?? -1]
@@ -80,7 +85,7 @@ export const nextStop = (page: Element, from: HTMLElement, arrow: Arrow): HTMLEl
     // The pitch goes line by line: no line is skipped because nobody in it stands right above.
     const line = stops.filter((stop) => stop.dataset.line === String(Number(from.dataset.line) + step));
     const away = (stop: HTMLElement) => {
-      const other = stop.getBoundingClientRect();
+      const other = boxOf(stop);
       return Math.abs(other.left + other.right - box.left - box.right);
     };
     if (line.length) {
@@ -96,12 +101,12 @@ export const reveal = (stop: HTMLElement) => {
   if (!list) {
     return;
   }
-  const box = stop.getBoundingClientRect();
-  const frame = list.getBoundingClientRect();
+  const box = boxOf(stop);
+  const frame = boxOf(list);
   if (box.top < frame.top) {
-    list.scrollTop -= frame.top - box.top;
+    glideScroll(list, box.top - frame.top, list.firstElementChild);
   } else if (box.bottom > frame.bottom) {
-    list.scrollTop += box.bottom - frame.bottom;
+    glideScroll(list, box.bottom - frame.bottom, list.firstElementChild);
   }
 };
 

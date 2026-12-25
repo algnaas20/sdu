@@ -1,11 +1,5 @@
 import { useLayoutEffect } from "preact/hooks";
 
-// The focus rings measure their boxes on CSS animationend; WAAPI motion does not send one, so tell them.
-const remeasure = (node: HTMLElement) =>
-  node
-    .querySelectorAll('[data-settings-drawer="menu"], [data-settings-drawer="scroll"]')
-    .forEach((host) => host.dispatchEvent(new Event("animationend", { bubbles: true })));
-
 const seconds = (node: Element, name: string) => parseFloat(getComputedStyle(node).getPropertyValue(name)) * 1000 || 0;
 
 /**
@@ -50,7 +44,6 @@ export const useDropFromGear = (root: { current: HTMLElement | null }, open: boo
       ],
       { duration, easing },
     );
-    animation.onfinish = () => remeasure(node);
     return () => {
       cancelAnimationFrame(glow);
       animation.cancel();
@@ -92,7 +85,6 @@ export const useWidenFromSidebar = (root: { current: HTMLElement | null }, expan
       ],
       { duration, delay: duration * 0.15, easing, fill: "backwards" },
     );
-    slide.onfinish = () => remeasure(node);
     return () => {
       grow.cancel();
       slide.cancel();

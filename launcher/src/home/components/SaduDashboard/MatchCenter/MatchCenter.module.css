@@ -4,31 +4,37 @@
  * Every piece is cut from the same glass as the sheet: its light is worked out once (references/wallpapers/
  * light_pieces.mjs) and stretched between its corners. Rows at rest are only text; there is one bright drop, and it is
  * what the remote stands on.
+ *
+ * Three floors, so that the drop runs over the glass and under every text without anything being painted again:
+ * the panes, the groove of the choices and the grass (-2), the drop (-1), and all that is read (0). `.main` holds them.
  */
 .menu,
 .side,
-.pitch,
+.choices,
+.pitch {
+  position: relative;
+}
+
 .numbers > div,
 .strip > b,
 .foot kbd,
 .menu [aria-selected="true"],
 .choices [aria-selected="true"],
-.teamLink,
-.page [data-stop]:focus {
+.teamLink {
   position: relative;
   z-index: 0;
 }
 
 .menu::before,
 .side::before,
-.pitch::before,
+.grass::before,
+.drop::before,
 .numbers > div::before,
 .strip > b::before,
 .foot kbd::before,
 .menu [aria-selected="true"]::before,
 .choices [aria-selected="true"]::before,
-.teamLink::before,
-.page [data-stop]:focus::before {
+.teamLink::before {
   content: "";
   position: absolute;
   z-index: -1;
@@ -45,7 +51,7 @@
 
 .menu::before,
 .side::before,
-.pitch::before {
+.grass::before {
   border-width: 40px;
   border-image: var(--glass-light-panel) 56 fill stretch;
 }
@@ -53,25 +59,58 @@
 /* The two big panes stay as they are while everything on them changes: painted once, in a layer of their own. */
 .menu::before,
 .side::before {
+  z-index: -2;
+  border-radius: 38px;
+  background: #2a120833;
   will-change: transform;
 }
 
-.numbers > div::before,
-.page .player:focus::before {
+.numbers > div::before {
   border-width: 24px;
   border-image: var(--glass-light-panel) 56 fill stretch;
+}
+
+/* Moved by the focus mark (shared/focusMark), which goes with it. */
+.drop {
+  --drop-radius: 36px;
+
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  border-radius: var(--drop-radius);
+  background: linear-gradient(180deg, #fffaf0, #ffecd0 45%, #ffd69c);
+  box-shadow: 0 6px 16px #00000059;
+  transform-origin: 0 0;
+  opacity: 0;
+  pointer-events: none;
+  will-change: transform;
+
+  &[data-on] {
+    opacity: 1;
+  }
+
+  &::before {
+    border-width: calc(var(--drop-radius) * 0.93);
+  }
 }
 
 .menu [aria-selected="true"]:focus,
 .page [data-stop]:focus {
   outline: 0;
-  background: linear-gradient(180deg, #fffaf0, #ffecd0 45%, #ffd69c);
-  box-shadow: 0 6px 16px #00000059;
-  color: #3a1c0c;
+  background: none;
 }
 
-.menu [aria-selected="true"]:focus *,
-.page [data-stop]:focus > * {
+.menu [aria-selected="true"]:focus::before,
+.page [data-stop]:focus::before {
+  content: none;
+}
+
+/* Dark writing where the drop has come to lie. */
+.menu [aria-selected="true"][data-inked],
+.menu [aria-selected="true"][data-inked] *,
+.page [data-stop][data-inked],
+.page [data-stop][data-inked] > * {
   color: #3a1c0c;
 }
 
@@ -141,6 +180,8 @@
 }
 
 .main {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: 320px calc(100% - 346px);
   justify-content: space-between;
@@ -152,8 +193,6 @@
   box-sizing: border-box;
   height: 690px;
   padding: 17px 16px;
-  border-radius: 38px;
-  background: #2a120833;
 }
 
 .menu > div {
@@ -211,8 +250,6 @@
 .side {
   min-width: 0;
   height: 690px;
-  border-radius: 38px;
-  background: #2a120833;
 }
 
 .page {
@@ -270,12 +307,22 @@
   flex: none;
   height: 72px;
   margin-bottom: 24px;
-  border-radius: 36px;
+
   /* A groove the drop slides in. */
-  background: #1a0b0466;
-  box-shadow:
-    inset 0 2px 5px #0000004d,
-    inset 0 -1px 0 #ffe9cc33;
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -2;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    border-radius: 36px;
+    background: #1a0b0466;
+    box-shadow:
+      inset 0 2px 5px #0000004d,
+      inset 0 -1px 0 #ffe9cc33;
+  }
 
   > span {
     display: flex;
@@ -316,8 +363,13 @@
   overflow: hidden;
 }
 
+/* Slides as one piece, in a layer of its own: nothing is painted on the way. */
+.lines {
+  will-change: transform;
+}
+
 /* Every line of every list has the same height and the same large type. */
-.list > [data-stop] {
+.lines > [data-stop] {
   box-sizing: border-box;
   height: 57px;
   margin-bottom: 5px;
@@ -328,7 +380,7 @@
 }
 
 /* A hair of light between two lines, fading out at both ends. */
-.list > [data-stop]:not(:focus)::after {
+.lines > [data-stop]:not(:focus)::after {
   content: "";
   position: absolute;
   right: 0;
@@ -338,12 +390,12 @@
   background: linear-gradient(90deg, #ffe6c800, #ffe6c838 14%, #ffe6c838 86%, #ffe6c800);
 }
 
-.list > [data-lit="true"]:not(:focus),
-.list > .tie[data-own="true"]:not(:focus) {
+.lines > [data-lit="true"]:not(:focus),
+.lines > .tie[data-own="true"]:not(:focus) {
   background: #ffe6c826;
 }
 
-.list > .tableRow {
+.lines > .tableRow {
   height: 56px;
 }
 
@@ -729,13 +781,13 @@
 
 /* ---- The pitch ---- */
 
-.pitch {
-  position: relative;
-  display: flex;
-  flex: 1 1 0;
-  flex-direction: column;
-  min-height: 0;
-  padding: 6px 0;
+.grass {
+  position: absolute;
+  z-index: -2;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
   overflow: hidden;
   border-radius: 34px;
   background: repeating-linear-gradient(#2f6b4499 0 90px, #3b7a5099 90px 180px);
@@ -760,6 +812,14 @@
     margin-left: -260px;
     border: 2px solid #ffffff4d;
   }
+}
+
+.pitch {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  min-height: 0;
+  padding: 6px 0;
 
   > small {
     position: absolute;
@@ -831,7 +891,7 @@
     line-height: 22px;
   }
 
-  &:focus > span {
+  &[data-inked] > span {
     text-shadow: none;
   }
 

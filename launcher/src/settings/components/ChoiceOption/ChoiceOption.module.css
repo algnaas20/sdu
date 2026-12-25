@@ -41,7 +41,10 @@
       border-color: var(--choice-selected-border);
     }
 
+    /* Gold under a gold mark: a dark line inside tells them apart. */
     &[data-focused="true"] {
+      outline: 2px solid var(--choice-selected-text, var(--control-focused-text));
+      outline-offset: -7px;
       color: var(--choice-selected-text, var(--control-focused-text));
     }
   }

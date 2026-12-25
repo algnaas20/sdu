@@ -474,6 +474,11 @@ html[data-performance-mode="true"] .scoreboard .match {
   /* Room for the 4 px focus rings, which the scroll box would otherwise clip. */
   padding: 4px;
   margin: -4px;
+
+  /* The blocks rise into place from below: no bar for that moment, it would push everything aside. */
+  &::-webkit-scrollbar {
+    display: none;
+  }
 }
 
 /* Each block keeps its own layer while the sheet is up, so revealing it never repaints the others. */
@@ -529,6 +534,7 @@ html[data-performance-mode="true"] .scoreboard .match {
 }
 
 .detail .back {
+  outline: none;
   border-color: #f3c58f;
   color: #ffe6c2;
   background: #c18d5733;

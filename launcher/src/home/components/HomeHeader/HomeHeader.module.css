@@ -205,11 +205,6 @@
   &[data-focused="true"] {
     text-shadow: var(--header-tab-focus-shadow, none);
   }
-
-  [data-header-focus="tabs"][data-focused="true"] ~ &[data-focused="true"],
-  [data-header-focus="tabs"]:not([data-focused="true"]) ~ &[aria-pressed="true"] {
-    color: var(--header-tab-plate-text, var(--fg));
-  }
 }
 
 .nativeShortcut {

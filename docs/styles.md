@@ -18,8 +18,7 @@ image when it needs a gradient: a TV that rasters
 with its CPU draws a CSS gradient again on every frame while its layer animates.
 A blurred shadow belongs to the focused card only: at rest it would be drawn for
 every card.
-Prefer role names such as `--settings-surface`, `--header-focus-surface` and
-`--menu-border` over new colour literals for shared surfaces, text, borders,
+Prefer role names such as `--settings-surface` and `--menu-border` over new colour literals for shared surfaces, text, borders,
 focus and shadows. Component-specific artwork and input
 state palettes stay with their component.
 
@@ -39,10 +38,8 @@ and `aria-pressed="true"`; never query a generated module class from runtime cod
 or tests. Module selectors must not depend on `#editor`, IDs or global class aliases.
 `SettingsControl` owns the shared focus reset in its own module.
 Do not override focused controls through an ID selector.
-Controls can supply `--settings-control-focus-outline` for a visible focus outline,
-as the drawer close button does.
-Controls that draw their own focus ring set `data-settings-focus-owner="control"`
-so `SettingsFocusIndicator` does not paint a second focus layer over them.
+Controls draw no focus ring of their own: the one mark of the launcher
+(`shared/focusMark`, see [component ownership](component-structure.md#focus-mark)) follows the focus.
 
 `SettingsRoot` owns the overlay and preview visibility. `SettingsDrawer` owns the
 drawer geometry, sidebar and pane layout. `SettingsPanel` owns the shared drawer
@@ -92,7 +89,7 @@ weather location is shortened with the shared `truncate` utility, then the date.
 The time and the temperature keep their width. The Clock position setting reverses the row with
 `data-clock-position="start"`: the status comes first, an expanded clock aligns to the start edge,
 and the shortcuts move to the end.
-Tests use `data-home-header`, `data-header-focus`, `data-clock-part` and
+Tests use `data-home-header`, `data-clock-part` and
 `data-weather-part`; semantic IDs remain available for integrations.
 
 `shared/components/AppCard` owns the common app/Fireplace frame, artwork lifetime and

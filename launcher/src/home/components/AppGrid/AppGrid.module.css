@@ -185,6 +185,7 @@
 .libraryTile,
 .dockTile {
   --home-card-focus-transform: scale(1);
+  --home-card-move-shadow: none;
   overflow: visible;
   border: 0;
   background: none;

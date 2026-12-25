@@ -35,20 +35,21 @@
     transform var(--motion-duration-menu) ease-out;
 }
 
+/* The light under the option the remote stands on; it goes along with the focus mark (shared/focusMark). */
 .focus {
   position: absolute;
   z-index: 0;
   pointer-events: none;
-  top: 12px;
-  left: 12px;
-  right: 12px;
-  height: 60px;
-  box-sizing: border-box;
-  border: 2px solid var(--focus);
+  top: 0;
+  left: 0;
   border-radius: 17px;
   background: var(--menu-focus-surface);
-  transform: translate3d(0, 0, 0);
-  transition: transform var(--motion-duration-focus) ease-out;
+  transform-origin: 0 0;
+  opacity: 0;
+
+  &[data-on] {
+    opacity: 1;
+  }
 }
 
 .option {
@@ -138,7 +139,6 @@
 }
 
 [data-sadu="true"] .focus {
-  border-color: var(--sadu-focus);
   background: #ffffff26;
 }
 

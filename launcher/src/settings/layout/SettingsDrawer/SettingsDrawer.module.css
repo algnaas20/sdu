@@ -98,6 +98,30 @@
   padding: 10px 4px 12px;
   overflow-y: auto;
   overflow-x: hidden;
+
+  /* The light comes in from outside the list (shared/focusMark): no bar for that moment. */
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* The light under the section the remote stands on; it goes along with the focus mark (shared/focusMark). */
+.plate {
+  position: absolute;
+  z-index: 0;
+  top: 0;
+  left: 0;
+  border-radius: var(--control-radius);
+  background: #ffffff29;
+  box-shadow: inset 0 1px 1px #ffffff80;
+  transform-origin: 0 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-feedback) linear;
+
+  &[data-on] {
+    opacity: 1;
+  }
 }
 
 .return {
@@ -132,8 +156,6 @@
 }
 
 .close {
-  --settings-control-focus-outline: 2px solid var(--control-focused-text);
-
   position: absolute;
   top: 0;
   right: 0;
@@ -184,6 +206,8 @@
 
   &:not([hidden]) {
     animation: revealPane var(--motion-duration-sadu-panel) var(--motion-easing-sadu) backwards;
+    /* It slides as one piece when the list scrolls (shared/navigation/glideScroll.ts). */
+    will-change: transform;
   }
 
   &[data-section-pane="apps"] {
@@ -218,12 +242,7 @@
   --settings-divider: #e9d6bf26;
   --settings-heading-divider: #e9d6bf38;
   --settings-close-surface: #f4ecdc12;
-  --settings-focus-border: var(--sadu-focus);
   --settings-focused-surface: #ffffff26;
-  --settings-sidebar-focus-surface: #ffffff29;
-  --settings-sidebar-focus-shadow: inset 0 1px 1px #ffffff80;
-  /* The content ring draws above the control: a near-clear fill keeps the gold toggle readable. */
-  --settings-content-focus-surface: #fff1dc12;
   --selection-surface: linear-gradient(160deg, #ffe2b0, #d99a5a);
   --selection-text: #2a1510;
   --settings-toggle-radius: 22px;

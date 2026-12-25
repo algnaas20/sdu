@@ -159,10 +159,6 @@
     width: 32px;
     height: 32px;
   }
-
-  &[data-focused="true"] {
-    box-shadow: var(--back-to-top-focus-shadow);
-  }
 }
 
 @keyframes homeReveal {
@@ -194,7 +190,6 @@
   --card: #38241eaf;
   --header-tab-border: #f3e9d744;
   --header-tab-surface: linear-gradient(155deg, #f4ecdc2b, #321b13a6);
-  --header-focus-surface: #a3301f90;
   --home-card-radius: 26px;
   --home-card-sheen: linear-gradient(145deg, #f4ecdc28, transparent 58%);
   --input-card-radius: 23px;

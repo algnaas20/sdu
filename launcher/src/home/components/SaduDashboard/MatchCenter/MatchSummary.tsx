@@ -3,6 +3,7 @@ import type { Team } from "../dashboardData";
 import { teamName } from "../names";
 import { TeamBadge } from "../TeamBadge";
 
+import { Lines } from "./Lines";
 import styles from "./MatchCenter.module.css";
 import {
   type CenterReport,
@@ -90,7 +91,7 @@ export const MatchSummary = ({
   }
   return (
     <div class={styles.columns}>
-      <section class={styles.list} data-scroll>
+      <Lines>
         {moments.map((moment) => (
           <Stop class={styles.moment} key={moment.id} onPress={() => onPlayer(moment)}>
             <b dir="ltr">{moment.minute}</b>
@@ -101,7 +102,7 @@ export const MatchSummary = ({
           </Stop>
         ))}
         {!moments.length && <p class={styles.note}>{t(report ? "sadu.noMoments" : "sadu.centerLoading")}</p>}
-      </section>
+      </Lines>
       <section class={styles.panel}>
         {stats.map((row) => {
           const unit = row.percent ? "%" : "";

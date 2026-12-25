@@ -15,24 +15,6 @@
   color: var(--control-text);
   font-family: var(--font-ui, SamsungOne, Roboto, Arial, sans-serif);
   line-height: 1.2;
-
-  &::after {
-    content: "";
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    border-radius: inherit;
-    box-shadow: inset 0 0 0 3px var(--focus);
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity var(--motion-duration-feedback) linear;
-  }
-
-  &[data-focused="true"]::after {
-    opacity: 1;
-  }
 }
 
 .large {
@@ -117,9 +99,4 @@
   --font-ui: "Sadu Plex", sans-serif;
   --store-label-size: 25px;
   --store-subtitle-size: 20px;
-
-  /* The home's own focus ring is enough. */
-  &::after {
-    display: none;
-  }
 }

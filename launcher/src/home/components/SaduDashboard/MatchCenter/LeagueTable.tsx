@@ -4,6 +4,7 @@ import { useTranslation } from "../../../../shared/i18n/useTranslation";
 import { teamName } from "../names";
 import { TeamBadge } from "../TeamBadge";
 
+import { Lines } from "./Lines";
 import styles from "./MatchCenter.module.css";
 import type { TableRow } from "./matchReport";
 import { Stop } from "./Stop";
@@ -51,7 +52,7 @@ export const LeagueTable = ({
         <span>{t("sadu.tableDiff")}</span>
         <span>{t("sadu.tablePoints")}</span>
       </div>
-      <div ref={list} class={styles.list} data-scroll>
+      <Lines list={list}>
         {rows.map((row) => (
           <Stop
             key={row.id}
@@ -70,7 +71,7 @@ export const LeagueTable = ({
             <b>{row.points}</b>
           </Stop>
         ))}
-      </div>
+      </Lines>
     </>
   );
 };

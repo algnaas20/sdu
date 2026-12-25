@@ -14,7 +14,6 @@ import { AppGrid } from "../AppGrid/AppGrid";
 import { ContinueWatchingRow } from "../ContinueWatchingRow/ContinueWatchingRow";
 import { HomeControl } from "../HomeControl/HomeControl";
 import { HomeDockTitle } from "../HomeDockTitle";
-import { HomeFocusIndicator } from "../HomeFocusIndicator/HomeFocusIndicator";
 import { HomeHeader } from "../HomeHeader/HomeHeader";
 import { InputDock } from "../InputDock/InputDock";
 import { dashboardKeys, SaduDashboard } from "../SaduDashboard/SaduDashboard";
@@ -41,7 +40,6 @@ export const Home = ({ env }: Props) => {
   const { t } = useTranslation();
   const settings = useStore(env.settings);
   const page = useStoreSelector(env.state, (state) => state.page);
-  const root = useRef<HTMLDivElement>(null);
   const active = useStoreSelector(env.state, (state) => state.active);
   const appsEndOffset = useStoreSelector(env.state, (state) => state.appsEndOffset);
   const draft = useStoreSelector(env.state, (state) => state.draft);
@@ -90,6 +88,7 @@ export const Home = ({ env }: Props) => {
       camera.current?.cancel();
       camera.current = undefined;
       cameraLeg.current = { from: target, to: target, start: now, duration: 0, easing: tokens.easing };
+      rows.dataset.leg = "0";
       return;
     }
     const easing = continueEasing(tokens.easing, current.v, distance, duration);
@@ -104,6 +103,8 @@ export const Home = ({ env }: Props) => {
     camera.current?.cancel();
     camera.current = next;
     cameraLeg.current = { from: current.y, to: target, start: now, duration, easing };
+    // When they arrive: the focus mark comes with them (shared/focusMark).
+    rows.dataset.leg = String(Math.round(performance.now() + duration));
   }, [env, onHome, scroll, settings.performanceMode]);
   useLayoutEffect(() => () => camera.current?.cancel(), []);
   const [card, setCard] = useState<(typeof dashboardKeys)[number]>();
@@ -237,7 +238,6 @@ export const Home = ({ env }: Props) => {
     <div
       class={onHome && rootClass ? styles.home + " " + rootClass : styles.home}
       data-home
-      ref={root}
       data-performance={settings.performanceMode ? "true" : "false"}
       data-sadu="true"
       data-layout={settings.homeLayout}
@@ -249,7 +249,6 @@ export const Home = ({ env }: Props) => {
         <TuraifBackdrop env={env} />
       </div>
       <HomeHeader env={env} />
-      <HomeFocusIndicator env={env} container={root} header blocked={Boolean(card)} layout={visibleHome} />
       <div
         class={styles.viewport}
         data-home-viewport
@@ -276,7 +275,6 @@ export const Home = ({ env }: Props) => {
               ref={env.rows}
               style={{ transform: "translate3d(0," + -scroll + "px,0)" }}
             >
-              <HomeFocusIndicator env={env} container={env.rows} blocked={Boolean(card)} layout={visibleHome} />
               <div class={styles.page} data-home-page data-page={page} data-docked="false">
                 <Safe onBroken={closeCard}>
                   <SaduDashboard env={env} visible={onHome && active} card={card} onClose={closeCard} />

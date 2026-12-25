@@ -87,8 +87,10 @@ export const Lineups = ({
       {lineup ? (
         <>
           <div class={styles.pitch} dir="ltr">
-            <i />
-            <u />
+            <span class={styles.grass}>
+              <i />
+              <u />
+            </span>
             {lineup.formation && <small>{lineup.formation}</small>}
             {lines.map((line, index) => (
               <div key={index}>{line.map((entry) => player(entry, index))}</div>

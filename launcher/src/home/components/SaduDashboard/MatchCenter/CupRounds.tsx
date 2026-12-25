@@ -3,6 +3,7 @@ import type { Match } from "../dashboardData";
 import { teamName } from "../names";
 
 import { Choices } from "./Choices";
+import { Lines } from "./Lines";
 import styles from "./MatchCenter.module.css";
 import { cupRoad, type CupRound } from "./matchReport";
 import { TieRow } from "./TieRow";
@@ -55,7 +56,7 @@ export const CupRounds = ({
           return { value: name, label: known ? t(known[1]) : name };
         })}
       />
-      <div class={styles.list} data-scroll key={round.name}>
+      <Lines key={round.name}>
         {round.ties.map((tie) => (
           <TieRow key={tie.id} tie={tie} teamIds={teamIds} onOpen={onMatch} />
         ))}
@@ -69,7 +70,7 @@ export const CupRounds = ({
             {t("sadu.champion")}: <strong>{teamName(champion.name, champion.id)}</strong>
           </p>
         )}
-      </div>
+      </Lines>
     </>
   );
 };

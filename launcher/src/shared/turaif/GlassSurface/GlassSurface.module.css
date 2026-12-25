@@ -17,7 +17,7 @@
   height: 100%;
 }
 
-/* Focus lights the glass from inside; the ring around it is HomeFocusIndicator. */
+/* Focus lights the glass from inside; the mark around it is shared/focusMark. */
 .surface::after {
   content: "";
   position: absolute;

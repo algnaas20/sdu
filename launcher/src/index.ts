@@ -42,7 +42,9 @@ import { createSettingsService } from "./services/createSettingsService";
 import { createWeatherService } from "./services/createWeatherService";
 import { mountSettings } from "./settings/index";
 import { appCatalog } from "./shared/apps/appCatalog";
+import { startFocusMark } from "./shared/focusMark/startFocusMark";
 import { isMediaPlaying } from "./shared/mediaPlaying";
+import { createNavigationSound } from "./shared/navigationSound/createNavigationSound";
 import { SDU_VERSION } from "./shared/sduVersion";
 import { tvSystem } from "./shared/tvSystem";
 
@@ -209,7 +211,11 @@ const previousCommands = {
 };
 Object.assign(runtime, toast.bridge);
 const disposeInputPlayback = mountInputPlayback(inputPlaybackHost, { inputs });
+const navigationSound = createNavigationSound(window, runtime.config.KEY, () => settings.getSnapshot().saduSound);
+const stopFocusMark = startFocusMark(document, navigationSound.moved);
 const dispose = () => {
+  stopFocusMark();
+  navigationSound.dispose();
   disposeInputPlayback();
   Object.assign(runtime, previousCommands);
   window.Fireplace = previousFireplace;

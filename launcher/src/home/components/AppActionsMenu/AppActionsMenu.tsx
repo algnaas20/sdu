@@ -9,7 +9,6 @@ import type { HomeEnvironment } from "../../types";
 
 import styles from "./AppActionsMenu.module.css";
 import { useAppActionsMenuInput } from "./useAppActionsMenuInput";
-const MENU_ITEM_STEP_PX = 64;
 const MENU_ITEM_ID_PREFIX = "home-menu:";
 const ACTION_ICONS = { add: SquarePlus, close: X, move: Move, remove: SquareMinus } as const;
 
@@ -47,15 +46,11 @@ export const AppActionsMenu = ({ env }: { env: HomeEnvironment }) => {
         role="menu"
         aria-label={t("home.appActions")}
         tabIndex={-1}
+        data-focus-ground
         aria-activedescendant={choices[selected] ? MENU_ITEM_ID_PREFIX + choices[selected].action : undefined}
       >
         <GlassSurface depth={0.16} place={position.left + position.top} />
-        <div
-          class={styles.focus}
-          data-app-actions-focus
-          aria-hidden="true"
-          style={{ transform: "translate3d(0," + selected * MENU_ITEM_STEP_PX + "px,0)" }}
-        />
+        <i class={styles.focus} data-app-actions-focus data-focus-drop aria-hidden="true" />
         {choices.map((choice, i) => (
           <div
             key={choice.action}

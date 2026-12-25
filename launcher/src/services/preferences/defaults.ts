@@ -53,6 +53,7 @@ export const DEFAULT_SETTINGS: SettingsDefaults = {
     { id: 817, ar: "النصر", en: "Al Nassr" },
   ],
   saduDockCustomized: false,
+  saduSound: "glass",
   saduSourcePins: {},
   showLiveTv: true,
   hideDisconnectedHdmi: false,

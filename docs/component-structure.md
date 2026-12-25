@@ -8,7 +8,7 @@ screens need the same behavior, rather than because they have a similar shape.
 | -------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
 | `home/components/Home`                                               | Compose the screen and refresh focus when its inventory or layout changes       | Shared settings/inventory and Home controller                                |
 | `HomeHeader`                                                         | Shortcuts, page tabs and status placement                                       | Home navigation and shared status stores                                     |
-| `HeaderFocusIndicator`                                               | Measure a registered shortcut/tab and render its focus position                 | Explicit `shortcuts` or `tabs` group                                         |
+| `shared/focusMark`                                                   | The one focus mark: follows the browser's focus and travels everywhere          | None; reads the focused element's place in the layout                        |
 | `AppGrid`                                                            | Render one keyed page of apps, preserving artwork while another page is active  | Ordered IDs, app records, layout settings and visibility                     |
 | `AppCard`, `FireplaceCard`                                           | Launchable Home app and fireplace presentation                                  | Existing app commands through `HomeControl`                                  |
 | `ContinueWatchingRow`, `ContinueWatchingCard`                        | Feed section and item presentation                                              | Immutable feed items; live launch records stay in the service                |
@@ -26,7 +26,6 @@ screens need the same behavior, rather than because they have a similar shape.
 | `SettingsContent`                                                    | Assemble sections and bind screen navigation                                    | Shared preferences and Settings inventory/actions                            |
 | `layout/SettingsDrawer`                                              | Category sidebar and active pane                                               | Drawer state and registered pane refs                                        |
 | `SettingsCategory`, `SettingsHelp`                                   | Sidebar rows, update notice and remote help                                     | Explicit row props and translations                                          |
-| `SettingsFocusIndicator`                                             | Measure registered Settings controls and render the focus position              | Sidebar/content container refs                                               |
 | `AppearanceSettings`, `ClockSettings`, `InputSettings`               | Appearance/card choices, clock choices and Live TV/HDMI controls respectively   | Section-specific settings and named actions                                  |
 | `HomeAppsSettings`, `AppOption`, `FireplaceOption`, `AppStoreOption` | Home membership and app-store options                                           | Selection state; they do not launch Home tiles                               |
 | `ChoiceGroup`, `ChoiceOption`                                        | A labelled choice group and one selectable option                               | Value, options and selection callback                                        |
@@ -453,14 +452,13 @@ keys and values also remain compatible.
 | `settings/layout/SettingsDrawer/SettingsDrawer.module.css`                                       | Drawer frame, headings, sidebar and active pane layout                        |
 | `settings/layout/SettingsCategory/SettingsCategory.module.css`                                   | Category and Samsung Home rows, current state and update notice               |
 | `settings/layout/SettingsHelp/SettingsHelp.module.css`                                           | Sidebar remote help                                                           |
-| `settings/layout/SettingsFocusIndicator/SettingsFocusIndicator.module.css`                       | Measured Settings focus plate and motion preference                           |
 | `settings/components/SettingsTextInput/SettingsTextInput.module.css`                             | Shared text-field layout and focus states                                     |
 | `settings/sections/**/*.module.css`                                                              | Section layouts, app options, weather search and About                        |
 | `shared/components/AppFallback/AppFallback.module.css`                                           | Shared name geometry with explicit Home, favourite, source and badge variants |
 | `base.css`                                                                                       | Page sizing, fonts, hidden state and native/preview visibility                |
 | `home/components/Home/Home.module.css`                                                           | Home viewport, fades, page reveals, section spacing and content clearance     |
 | `home/components/HomeHeader/HomeHeader.module.css`                                               | Header layout, shortcuts, tabs, clock position and expanded clock clearance   |
-| `home/components/HeaderFocusIndicator/HeaderFocusIndicator.module.css`                           | Measured shortcut/tab focus plates and shared motion durations                |
+| `shared/focusMark/FocusMark.module.css`                                                          | The focus mark, its pace and its place over every panel                       |
 | `status/Clock/Clock.module.css`                                                                  | Compact, vertical, horizontal, minimal and bold time/date layouts             |
 | `status/HeaderStatus/HeaderStatus.module.css`                                                    | Compact/expanded status placement                                             |
 | `status/WeatherStatus/WeatherStatus.module.css`, `status/NetworkStatus/NetworkStatus.module.css` | Weather and network presentation, with explicit layout/state props            |
@@ -485,11 +483,11 @@ keys and values also remain compatible.
 
 Module paths in this table are relative to `launcher/src/`; global sheets are in
 `launcher/css/`. Generated module class names are private. Runtime and test hooks
-use semantic IDs, roles, `data-key`, `data-focused`, `data-settings-focus` and
+use semantic IDs, roles, `data-key`, `data-focused`, `data-focus-mark` and
 `data-selection-indicator`. Drawer tests use `data-settings-drawer` part names,
 `data-expanded` and the help/title/update-notice data hooks. Active controls expose only `data-focused`; the old global focus alias has been
 removed.
-Header/status tests use `data-home-header`, `data-header-tabs`, `data-header-focus`,
+Header/status tests use `data-home-header`,
 `data-clock-part` and `data-weather-part`. Shell visibility uses the public
 `data-home-header` and `data-home-content` hooks, rather than private module classes.
 Home layout/card tests use `data-home-viewport`, `data-home-mask`, `data-home-page`,
@@ -512,6 +510,8 @@ snapshot. Its canvas ref starts the TypeScript animation when the overlay opens.
 The Fireplace bridge starts audio on launch and stops it on close. Native YouTube
 launch and remote key routing use the same bridge as before.
 
-### Focus outline motion
+### Focus mark
 
-`shared/components/FocusOutline` paints the decorative three-pixel focus ring as four corners and four edges. Home and Settings indicator owners measure the destination once; only transforms interpolate while navigating, including when the destination changes size. The owner keeps focus position, visibility, surface and colour. The outline never registers controls or starts platform work.
+`shared/focusMark/startFocusMark.ts` draws one three-pixel line, four edges and four corners on `body`, around whatever holds the browser's focus: a card, an app's icon, a header button, a Settings control, a menu option (`aria-activedescendant`). It travels from place to place by transforms alone, also into a panel and back, and takes longer for a longer way. It reads where the target comes to rest from the layout (`shared/navigation/restingPlace.ts`), so a panel that still grows, a tilted card or sliding rows do not mislead it. Components only take the focus; they register nothing and draw no ring of their own.
+
+A box with `data-focus-ground` may hold one element with `data-focus-drop`: a filled surface under its controls that goes along, as in the Settings sidebar and the app menu. With `data-focus-ground="drop"` (the match sheet) the surface is the mark and the line goes out on arrival; the control on it gets `data-inked` for dark writing. Lists that scroll use `shared/navigation/glideScroll.ts`: they scroll at once and their content slides after.

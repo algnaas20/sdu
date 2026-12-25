@@ -9,6 +9,8 @@ import { TranslationContext } from "../shared/i18n/useTranslation";
 import { InputScopeContext } from "../shared/input/context";
 import { createNavigation } from "../shared/navigation/createNavigation";
 import { focusControl } from "../shared/navigation/focusControl";
+import { glideScroll } from "../shared/navigation/glideScroll";
+import { restingPlace } from "../shared/navigation/restingPlace";
 import { createStore } from "../shared/state/createStore";
 
 import { createSettingsBridge } from "./services/createSettingsBridge";
@@ -58,14 +60,16 @@ export const mountSettings = (
       scroll = categoryMenu.current;
     }
     if (scroll?.contains(element)) {
-      const item = element.getBoundingClientRect();
-      const clip = scroll.getBoundingClientRect();
-      // Screen boxes are scaled while the panel grows out of the gear; scrollTop is in layout pixels.
-      const scale = scroll.offsetHeight && clip.height ? clip.height / scroll.offsetHeight : 1;
-      if (item.bottom > clip.bottom - 30 * scale) {
-        scroll.scrollTop += (item.bottom - clip.bottom) / scale + 30;
-      } else if (item.top < clip.top + 10 * scale) {
-        scroll.scrollTop += (item.top - clip.top) / scale - 10;
+      // In the layout, not on the screen: the panel may still grow out of the gear, or the pane slide.
+      const item = restingPlace(element).place;
+      const clip = restingPlace(scroll).place;
+      const above = item.top - clip.top;
+      const below = above + item.height - clip.height;
+      const pane = scroll.querySelector("[data-section-pane]:not([hidden])");
+      if (below > -30) {
+        glideScroll(scroll, below + 30, pane);
+      } else if (above < 10) {
+        glideScroll(scroll, above - 10, pane);
       }
     } else if (root.current) {
       root.current.scrollTop = Math.max(0, element.offsetTop - 640);

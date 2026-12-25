@@ -3,6 +3,7 @@ import { teamName } from "../names";
 import { TeamBadge } from "../TeamBadge";
 
 import { Choices } from "./Choices";
+import { Lines } from "./Lines";
 import styles from "./MatchCenter.module.css";
 import type { Scorer } from "./matchReport";
 import { Stop } from "./Stop";
@@ -37,7 +38,7 @@ export const Scorers = ({
           { value: "assists", label: t("sadu.assists") },
         ]}
       />
-      <div class={styles.list} data-scroll key={kind}>
+      <Lines key={kind}>
         {answer[kind].map((scorer, index) => (
           <Stop
             onPress={() => onPlayer(scorer)}
@@ -52,7 +53,7 @@ export const Scorers = ({
             <b>{scorer.count}</b>
           </Stop>
         ))}
-      </div>
+      </Lines>
     </>
   );
 };
