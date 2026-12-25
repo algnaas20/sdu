@@ -6,16 +6,20 @@ using System.Threading;
 
 // Keeps SDU's own menu on the remote's Settings key running beside the watcher, as a process of its own (this same file
 // started with "menu"): should it ever end, the key is Samsung's again at once and nothing else notices. One that keeps
-// ending is left alone for ten minutes; a TV that does not have what it needs (code 3) is not asked again.
+// ending is left alone for ten minutes; a TV that does not have what it needs (code 3) is not asked again. What it leaves
+// undone when it ends by itself (Samsung's volume bar asked away) is put right by `gone`.
 public sealed class SaduMenuHost {
  public interface IMenu { bool Ended{get;} int Code{get;} bool Open{get;} bool Hangs{get;} void Stop(); }
  const long SettledMs=60000;static readonly long[] WaitMs={5000,30000,600000};
- readonly Func<string,IMenu> start;readonly Func<long> clock;
- IMenu menu;string language="";long startedAt,nextAt;int failures;bool never;
- public SaduMenuHost(Func<string,IMenu> start,Func<long> clock,long firstAfterMs){this.start=start;this.clock=clock;nextAt=clock()+firstAfterMs;}
+ readonly Func<string,IMenu> start;readonly Func<long> clock;readonly Action gone;
+ IMenu menu;string language="";long startedAt,nextAt;readonly long firstAt;int failures;bool never;
+ public SaduMenuHost(Func<string,IMenu> start,Func<long> clock,long firstAfterMs,Action gone=null){this.start=start;this.clock=clock;this.gone=gone;nextAt=firstAt=clock()+firstAfterMs;}
  // While it is open, a change of the picture is the owner's own.
  public bool Open=>menu!=null&&!menu.Ended&&menu.Open;
- public void Keep(bool wanted,string tvLanguage){
+ /** words: the TV's language, then what is left out ("no-menu", "no-volume"). */
+ public void Keep(bool wanted,string words){
+  // Another choice of his: what this TV could not do before is asked again.
+  if(menu==null&&words!=language){language=words;failures=0;never=false;nextAt=Math.Min(nextAt,Math.Max(clock(),firstAt));}
   if(menu!=null&&menu.Ended){
    if(menu.Code==3)never=true;
    Lost();
@@ -23,14 +27,14 @@ public sealed class SaduMenuHost {
   // Open and silent: it holds the arrows and OK, and the app behind gets none of them.
   if(menu!=null&&menu.Open&&menu.Hangs){menu.Stop();Lost();}
   // The names in it are the TV's own, in the language it had when the menu started.
-  if(menu!=null&&(!wanted||tvLanguage!=language&&!menu.Open)){menu.Stop();menu=null;nextAt=clock();}
+  if(menu!=null&&(!wanted||words!=language&&!menu.Open)){menu.Stop();menu=null;gone?.Invoke();nextAt=clock();}
   if(!wanted){failures=0;never=false;return;}
   if(menu!=null||never||clock()<nextAt)return;
-  language=tvLanguage;startedAt=clock();
+  language=words;startedAt=clock();
   try{menu=start(language);}catch{menu=null;}
   if(menu==null){failures++;nextAt=clock()+WaitMs[Math.Min(failures,WaitMs.Length-1)];}
  }
- void Lost(){failures=clock()-startedAt>=SettledMs?0:failures+1;nextAt=clock()+WaitMs[Math.Min(failures,WaitMs.Length-1)];menu=null;}
+ void Lost(){failures=clock()-startedAt>=SettledMs?0:failures+1;nextAt=clock()+WaitMs[Math.Min(failures,WaitMs.Length-1)];menu=null;gone?.Invoke();}
  public void Stop(){menu?.Stop();menu=null;}
 
  [DllImport("libvconf.so.0")] static extern IntPtr vconf_get_str(string key);
@@ -45,7 +49,7 @@ public sealed class SaduMenuHost {
   readonly Process process;volatile bool open=false;long heard=0;
   public Running(string program,string language){
    var start=new ProcessStartInfo("/usr/bin/dotnet"){UseShellExecute=false,RedirectStandardInput=true,RedirectStandardOutput=true,RedirectStandardError=true};
-   foreach(string word in new[]{program,"menu",language})start.ArgumentList.Add(word);
+   foreach(string word in (program+"\nmenu\n"+language.Replace(' ','\n')).Split('\n'))start.ArgumentList.Add(word);
    foreach(var (name,value) in new[]{("XDG_RUNTIME_DIR","/run"),("WAYLAND_DISPLAY","wayland-0"),("ELM_DISPLAY","wl"),("ELM_ENGINE","wayland_shm"),("ELM_ACCEL","none"),("DOTNET_gcConcurrent","0"),("DOTNET_GCConserveMemory","7"),("DOTNET_TieredPGO","0")})start.Environment[name]=value;
    process=new Process{StartInfo=start};
    process.OutputDataReceived+=(_,line)=>{Interlocked.Exchange(ref heard,Environment.TickCount64);if(line.Data=="open")open=true;else if(line.Data=="closed"||line.Data==null)open=false;};

@@ -213,6 +213,7 @@ export const SaduDashboard = memo(
             idleOverHdmi: preferences.saduIdleOverHdmi,
             remoteRemap: preferences.saduRemoteRemap,
             settingsMenu: preferences.saduSettingsMenu,
+            volumeBar: preferences.saduVolumeBar,
           }),
         ),
       [
@@ -221,6 +222,7 @@ export const SaduDashboard = memo(
         preferences.saduIdleOverHdmi,
         preferences.saduRemoteRemap,
         preferences.saduSettingsMenu,
+        preferences.saduVolumeBar,
       ],
     );
     const sleepAt = preferences.saduSleep?.at ?? null;

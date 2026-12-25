@@ -191,6 +191,41 @@ await save(
     `background:url(data:image/webp;base64,${weave}) center/auto 24px round no-repeat;opacity:.85;-webkit-mask-image:linear-gradient(90deg,transparent,#000 40px,#000 400px,transparent)`,
   ),
 );
+// The volume bar: the body with room for its shadow, its light, and the band that is woven from the bottom up.
+const VOLUME = { width: 58, height: 420, radius: 29 };
+await save(
+  "volume-body",
+  VOLUME.width + ROOM * 2,
+  VOLUME.height + ROOM * 2,
+  `<div style="padding:${ROOM}px">${box(VOLUME.width, VOLUME.height, `border-radius:${VOLUME.radius}px;${BODY};box-shadow:0 10px 26px #00000073`)}</div>`,
+);
+await save("volume-light", VOLUME.width, VOLUME.height, box(VOLUME.width, VOLUME.height, "", light(VOLUME)));
+// The mark that stays while the sound is off.
+const MUTE = { width: 68, height: 68, radius: 34 };
+await save(
+  "mute-body",
+  MUTE.width + ROOM * 2,
+  MUTE.height + ROOM * 2,
+  `<div style="padding:${ROOM}px">${box(MUTE.width, MUTE.height, `border-radius:${MUTE.radius}px;${BODY};box-shadow:0 10px 26px #00000073`)}</div>`,
+);
+await save("mute-light", MUTE.width, MUTE.height, box(MUTE.width, MUTE.height, "", light(MUTE)));
+for (const [name, look] of [
+  ["volume-weave", ""],
+  ["volume-weave-dim", "opacity:.26;filter:grayscale(.7)"],
+]) {
+  await save(
+    name,
+    30,
+    290,
+    `<div style="position:absolute;left:0;top:290px;width:290px;height:30px;transform-origin:0 0;transform:rotate(-90deg);background:url(data:image/webp;base64,${weave}) -25px center/auto 30px repeat-x;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8px,#000 282px,transparent);${look}"></div>`,
+  );
+}
+for (const [name, icon] of [
+  ["volume-on", "volume-2"],
+  ["volume-off", "volume-x"],
+]) {
+  await save(name, 28, 28, await svg(icon, 28, CREAM, 2));
+}
 for (const [name, icon] of Object.entries(ICONS)) {
   await save(`icon-${name}`, 40, 40, await svg(icon, 40));
 }

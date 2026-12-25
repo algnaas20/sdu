@@ -303,6 +303,8 @@ export interface SaduWatcherOptions {
   readonly remoteRemap: boolean;
   /** The remote's Settings key opens SDU's own menu. */
   readonly settingsMenu: boolean;
+  /** The volume in SDU's look instead of Samsung's bar. */
+  readonly volumeBar: boolean;
 }
 
 /** The watcher and its menu read these files themselves (every 5 s and every minute). */
@@ -312,6 +314,7 @@ export const configureSaduWatcherOptions = ({
   idleOverHdmi,
   remoteRemap,
   settingsMenu,
+  volumeBar,
 }: SaduWatcherOptions): Promise<void> =>
   requestSaduSystem("/exec", {
     cmd:
@@ -322,6 +325,8 @@ export const configureSaduWatcherOptions = ({
       flagFile("remote-remap", remoteRemap) +
       "\n" +
       replaceFile("settings-menu", settingsMenu ? "1" : "0") +
+      "\n" +
+      replaceFile("volume-bar", volumeBar ? "1" : "0") +
       "\n" +
       replaceFile("glass-clarity", String(Math.round(glassClarity))),
   });

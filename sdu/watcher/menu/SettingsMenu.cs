@@ -11,7 +11,8 @@ using System.Threading;
 
 // SDU's own menu on the remote's Settings key, in the look of the launcher: the same entries in the same places as
 // Samsung's, over whatever is playing. A process of its own, started by the watcher: if it ever ends, the key is
-// Samsung's again at once. Told on its input that the watcher is gone (end of file), it ends too.
+// Samsung's again at once. Told on its input that the watcher is gone (end of file), it ends too. The volume bar lives
+// here as well (VolumeBar.cs); either of the two can be left out ("no-menu", "no-volume").
 public static class SettingsMenu {
  const string Key="XF86More";
  static readonly string[] Taken={"Up","Down","Left","Right","Return","XF86Back"};
@@ -37,25 +38,28 @@ public static class SettingsMenu {
   Directory.CreateDirectory(folder);
   foreach(string name in build.GetManifestResourceNames()){string path=Path.Combine(folder,name);using var from=build.GetManifestResourceStream(name);using var to=File.Create(path);from.CopyTo(to);}
  }
+ static bool menu,volume;
  public static int Run(string[] words){
+  menu=!words.Contains("no-menu")&&SettingsLibrary.Available;volume=!words.Contains("no-volume")&&VolumeBar.Available;
   // 3: this TV has no such library, so starting again would not help.
-  if(!SettingsLibrary.Available)return 3;
+  if(!menu&&!volume)return 3;
   language=words.Length>1?words[1]:"ar_AE.UTF-8";
   bool rightToLeft=new[]{"ar","fa","he","iw","ur","ckb"}.Any(name=>language.StartsWith(name));
-  view=new MenuView(Folder,rightToLeft);
+  if(menu)view=new MenuView(Folder,rightToLeft);else Efl.elm_init(0,IntPtr.Zero);
   new Thread(()=>{foreach(var job in work.GetConsumingEnumerable())try{job();}catch(Exception error){Console.Error.WriteLine(error.ToString());}}){IsBackground=true}.Start();
-  new Thread(()=>{while(Console.In.Read()>=0){}End(0);}){IsBackground=true}.Start();
-  Efl.Handler pressed=(_,_,info)=>{string key=Efl.KeyName(info);down=key;Efl.Guard(()=>Down(key));return 1;},released=(_,_,info)=>{string key=Efl.KeyName(info);if(key==held)held="";if(key==down)down="";if(!shown)Efl.Guard(GiveBack);return 1;};
+  new Thread(()=>{while(Console.In.Read()>=0){}if(volume)VolumeBar.GiveBack();End(0);}){IsBackground=true}.Start();
+  Efl.Handler pressed=(_,_,info)=>{string key=Efl.KeyName(info);if(VolumeBar.Takes(key)){Efl.Guard(()=>VolumeBar.Down(key));return 1;}down=key;Efl.Guard(()=>Down(key));return 1;},released=(_,_,info)=>{string key=Efl.KeyName(info);if(VolumeBar.Takes(key)){VolumeBar.Up(key);return 1;}if(key==held)held="";if(key==down)down="";if(!shown)Efl.Guard(GiveBack);return 1;};
   Efl.ecore_event_handler_add(Efl.KeyDown,pressed,IntPtr.Zero);Efl.ecore_event_handler_add(Efl.KeyUp,released,IntPtr.Zero);
   // Heard by the watcher: a menu that hangs while it is open would keep the arrows from the app behind.
-  Efl.Every(1,()=>{if(shown){Tell("open");Efl.Guard(()=>{if(open.Count==0||Now-touched>open[^1].RestMs)Close();else if(++seconds%2==0)open[^1].Look();});}else Efl.Guard(Share);return true;});
+  Efl.Every(1,()=>{if(volume)Efl.Guard(VolumeBar.Watch);if(shown){Tell("open");Efl.Guard(()=>{if(open.Count==0||Now-touched>open[^1].RestMs)Close();else if(++seconds%2==0)open[^1].Look();});}else Efl.Guard(Share);return true;});
   // The key is taken from Samsung's menu only once this one has read the TV and has its pictures.
   Work(()=>{
-   try{var read=new SettingsLibrary(language);library=read;Screen.Warm();Rest();}catch(Exception error){Console.Error.WriteLine(error.ToString());End(3);}
+   if(menu)try{var read=new SettingsLibrary(language);library=read;Screen.Warm();Rest();}catch(Exception error){Console.Error.WriteLine(error.ToString());if(!volume)End(3);menu=false;}
    Efl.Post(()=>{
-    if(!TakeKey()){Console.Error.WriteLine("the key is taken");End(4);}
+    if(menu&&!TakeKey()){Console.Error.WriteLine("the key is taken");End(4);}
     try{Unpack();}catch(Exception error){Console.Error.WriteLine(error.ToString());End(1);}
-    pictures=true;Tell("ready");
+    if(volume){bool drawn=false;Efl.Guard(()=>drawn=VolumeBar.Start(Folder));volume=drawn;}
+    pictures=menu;Tell("ready");
    });
   });
   Efl.ecore_main_loop_begin();GC.KeepAlive(pressed);GC.KeepAlive(released);return 0;

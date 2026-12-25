@@ -161,6 +161,7 @@ export const normalizeSettings = (
     saduIdleOverHdmi: boolean(data.saduIdleOverHdmi, defaults.saduIdleOverHdmi),
     saduRemoteRemap: boolean(data.saduRemoteRemap, defaults.saduRemoteRemap),
     saduSettingsMenu: boolean(data.saduSettingsMenu, defaults.saduSettingsMenu),
+    saduVolumeBar: boolean(data.saduVolumeBar, defaults.saduVolumeBar),
     saduGlassClarity: [20, 40, 60, 80, 100].includes(Number(data.saduGlassClarity))
       ? Number(data.saduGlassClarity)
       : 60,

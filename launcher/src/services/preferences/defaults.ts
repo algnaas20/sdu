@@ -42,6 +42,7 @@ export const DEFAULT_SETTINGS: SettingsDefaults = {
   saduIdleOverHdmi: false,
   saduRemoteRemap: false,
   saduSettingsMenu: true,
+  saduVolumeBar: true,
   saduGlassClarity: 60,
   saduHijriShift: 0,
   saduSleep: null,

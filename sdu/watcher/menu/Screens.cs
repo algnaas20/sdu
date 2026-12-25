@@ -80,7 +80,7 @@ public abstract class Screen {
   var body=View.Picture(Frame,kind+"-body",x-36,y-36,width+72,height+72);MenuView.Tint(body,255,255,255,BodyShare);
   View.Picture(Frame,kind+"-light",x,y,width,height);
  }
- static double BodyShare{get{try{int clear=int.Parse(File.ReadAllText("/opt/usr/share/sadu-home/glass-clarity").Trim());return Math.Clamp(1.17-clear*.0045,.6,1);}catch{return .9;}}}
+ internal static double BodyShare{get{try{int clear=int.Parse(File.ReadAllText("/opt/usr/share/sadu-home/glass-clarity").Trim());return Math.Clamp(1.17-clear*.0045,.6,1);}catch{return .9;}}}
  protected static Stop Nearest(IEnumerable<Stop> stops,double x)=>stops.OrderBy(stop=>Math.Abs(stop.X+stop.Width/2-x)).FirstOrDefault();
 
  /**

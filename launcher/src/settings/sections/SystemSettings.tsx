@@ -143,6 +143,14 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
               onChange={(saduSettingsMenu) => environment.settings.update({ saduSettingsMenu })}
             />
           </SettingsField>
+          <SettingsField title={t("sadu.volumeBar")} description={t("sadu.volumeBarHint")}>
+            <SettingsToggle
+              focusKey="sadu-volume-bar"
+              label={t("sadu.volumeBar")}
+              checked={settings.saduVolumeBar}
+              onChange={(saduVolumeBar) => environment.settings.update({ saduVolumeBar })}
+            />
+          </SettingsField>
           <SettingsField title={t("sadu.remoteRemap")} description={t("sadu.remoteRemapHint")}>
             <SettingsToggle
               focusKey="sadu-remote-remap"

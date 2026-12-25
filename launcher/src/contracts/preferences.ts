@@ -77,6 +77,8 @@ export interface SettingsValues {
   saduSourcePins: Record<string, boolean>;
   saduTeams: SaduTeam[];
   saduUpdateMode: SduUpdateMode;
+  /** Samsung: the volume bar and the mute mark in SDU's look (sdu/watcher/menu/VolumeBar.cs). */
+  saduVolumeBar: boolean;
   showContinueWatchingHeading: boolean;
   showDate: boolean;
   showInputsHeading: boolean;

@@ -29,20 +29,21 @@ public sealed class Sheet {
 /** The window and everything that is painted on it. */
 public sealed class MenuView {
  public const int Width=930,Height=846;
- public readonly IntPtr Window,Evas;public readonly Sheet Stage;readonly string art;readonly bool rightToLeft;readonly Dictionary<int,IntPtr> styles=new();
- public MenuView(string art,bool rightToLeft){
-  this.art=art;this.rightToLeft=rightToLeft;
+ public readonly IntPtr Window,Evas;public readonly Sheet Stage;readonly string art;readonly int wide;readonly bool rightToLeft;readonly Dictionary<int,IntPtr> styles=new();
+ public MenuView(string art,bool rightToLeft):this(art,rightToLeft,"sdu-menu",rightToLeft?930:60,234,Width,Height){}
+ public MenuView(string art,bool rightToLeft,string name,int x,int y,int width,int height){
+  this.art=art;this.rightToLeft=rightToLeft;wide=width;
   Efl.elm_init(0,IntPtr.Zero);Efl.elm_policy_set(1,0);
   // Type 12 is a notification: it lies over a film without stopping it and never takes the keyboard from the app.
-  Window=Efl.elm_win_add(IntPtr.Zero,"sdu-menu",12);if(Window==IntPtr.Zero)throw new InvalidOperationException("no window");
-  Efl.elm_win_title_set(Window,"sdu-menu");Efl.elm_win_borderless_set(Window,1);Efl.elm_win_alpha_set(Window,1);Efl.elm_win_prop_focus_skip_set(Window,1);
+  Window=Efl.elm_win_add(IntPtr.Zero,name,12);if(Window==IntPtr.Zero)throw new InvalidOperationException("no window");
+  Efl.elm_win_title_set(Window,name);Efl.elm_win_borderless_set(Window,1);Efl.elm_win_alpha_set(Window,1);Efl.elm_win_prop_focus_skip_set(Window,1);
   Efl.elm_win_aux_hint_add(Window,"wm.policy.win.user.geometry","1");
-  Efl.evas_object_move(Window,rightToLeft?930:60,234);Efl.evas_object_resize(Window,Width,Height);
-  Evas=Efl.evas_object_evas_get(Window);Stage=new Sheet(Evas,null);Stage.Cut(0,0,Width,Height);
+  Efl.evas_object_move(Window,x,y);Efl.evas_object_resize(Window,width,height);
+  Evas=Efl.evas_object_evas_get(Window);Stage=new Sheet(Evas,null);Stage.Cut(0,0,width,height);
  }
  public string Art(string name)=>Path.Combine(art,name);
  /** Everything is laid out as Arabic reads it; other languages see it in the mirror. */
- double Across(double x,double width)=>rightToLeft?x:Width-x-width;
+ double Across(double x,double width)=>rightToLeft?x:wide-x-width;
  Mark Add(Sheet sheet,IntPtr item,double x,double y,double width,double height){
   var mark=new Mark{Item=item,X=x,Y=y,Width=width,Height=height,Sheet=sheet};
   Efl.evas_object_clip_set(item,sheet.Clip);Efl.evas_object_resize(item,(int)Math.Round(width),(int)Math.Round(height));mark.Place();Efl.evas_object_show(item);sheet.Marks.Add(mark);sheet.Seen();return mark;

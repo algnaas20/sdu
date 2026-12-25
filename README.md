@@ -13,7 +13,7 @@ of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/h
 - An optional native watcher that remembers picture settings per app, separately for SDR and
   HDR, and handles motion-based idle detection.
 - On Samsung TVs with that watcher: SDU's own menu on the remote's Settings key, over any app or film, with the
-  same settings as Samsung's in the look of the home screen.
+  same settings as Samsung's in the look of the home screen; a volume bar and a mute mark in the same look.
 - A soft sound with every key of the remote, and one focus mark that travels from any place to the next.
 
 It was built and tested on two TVs: a Samsung S90C (Tizen 9) and a TCL Google TV (Android 14).
@@ -86,7 +86,7 @@ rest of SDU works normally.
   ```powershell
   csc -nostdlib -noconfig -target:exe -optimize+ -langversion:10 -out:sdu/watcher/bin/SaduMotionIdle.dll `
       -r:<each reference .dll> sdu/watcher/SaduMotionIdle.cs sdu/watcher/SaduAppProfiles.cs sdu/watcher/SaduNativePicture.cs sdu/watcher/SaduShell.cs sdu/watcher/SaduIdleHost.cs `
-      sdu/watcher/SaduMenuHost.cs sdu/watcher/SaduRemote.cs sdu/watcher/menu/*.cs `
+      sdu/watcher/SaduMenuHost.cs sdu/watcher/SaduRemote.cs sdu/watcher/SaduVolumeApp.cs sdu/watcher/SaduLeftApps.cs sdu/watcher/menu/*.cs `
       -resource:<each file of sdu/watcher/menu/art and android/app/src/main/assets/idle/*.ttf>,<its file name>
   ```
 
@@ -117,8 +117,12 @@ rest of SDU works normally.
   ever stops or hangs, or a firmware lacks one of the functions it needs, the key is Samsung's again. While Samsung's own
   Home is on the screen (the button at the top) the key stays Samsung's as well. Switch it off in Settings «الأداء والصورة», «قائمة زر الإعدادات». Its pictures are drawn by
   `node tools/menu-art.mjs`. For a trial without changing anything on the TV, start it with `SADU_MENU_DRY=1`.
+- The same process draws the volume bar and the mute mark. Samsung's `org.tizen.volume-app` still changes the volume; it is
+  only asked, with its own `disable` command, not to show its bars, and asked back whenever ours is not there (`SaduVolumeApp.cs`).
+  With headphones, a soundbar, a receiver or the voice guide Samsung's bar stays. Off: Settings, «الأداء والصورة», «شريط الصوت».
 - Apps left in the background for 12 hours are closed to free memory (never Home, the screen saver
-  or services). Choose never, 4, 8, 12 or 24 hours in Settings «الأداء والصورة», which opens with the
+  or services); one that has been running for more than a day goes two hours after it was left and opens fresh. The hours
+  the TV spends in standby count. Choose never, 4, 8, 12 or 24 hours in Settings «الأداء والصورة», which opens with the
   system status (processor use, free memory, apps in the background, watcher; refreshed every 5 s
   while the page is open) and a button that closes background apps now.
 - From SDU 1.0.3: the launcher reaches the root shell on `127.0.0.1` first, so nothing needs the

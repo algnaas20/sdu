@@ -190,6 +190,17 @@ Present them in this order. The words in brackets say why the maintainer turned 
    `bms` (its role on 2023 models is not confirmed: ask, and leave it if unsure). Create with
    `: > /opt/usr/share/systemd/system/<marker>`; undo by deleting the file and a full power cut.
 
+8. **Usage and fault reports** (December 2026, about 45 MB of memory together with the ad units of group 6; nothing to be
+   gained in processor time). They collect how the TV is used and what went wrong in it, and send it to Samsung:
+   `org.tizen.tv.sp-kpi.service`, `issue_report_agent.service`, `devicetracker.service`,
+   `abnormal_user_behavior.service`, `org.tizen.tv.tagpro-service-tv.service`; and the ad units that run even when their apps
+   are off: `adagent-service.service`, `pisa-service.service/.path/.socket`, `bms.service/.path` (Samsung TV Plus).
+   Mask them in `/run` before stopping them (B3): only stopped, `slive-provider-daemon` was started again by the TV within a
+   day. The owner loses nothing he sees; Samsung's support has no logs to look at. Left on, because they do more than report:
+   `stability-monitor` (ends programs that run wild), `data-service` (also the data of TV channels),
+   `screen-analysis-service-manager` and `contents-cognition-service-manager` (subtitles and game type),
+   `swu-auto-upgrade` (updates).
+
 ## D. What SDU does by itself (no setup; arrives with releases)
 
 With the root shell and the watcher installed (README), SDU itself:
@@ -197,8 +208,8 @@ With the root shell and the watcher installed (README), SDU itself:
 - stops Samsung's own Home helpers whenever SDU's Home is shown (they start again with Samsung's
   Home), and closes the old Vetro dashboard app (`vetrotvapp.app`, 30-60 MB) when it is not on
   screen (Vetro's service and root shell stay);
-- closes apps left in the background longer than the owner's limit (Settings «الأداء والصورة»,
-  12 hours by default; never the app on screen, Home, the idle screen or services), and has a
+- closes apps left in the background longer than the owner's limit, standby included (Settings «الأداء والصورة»,
+  12 hours by default; one that has been running for more than a day goes two hours after it was left, and opens fresh; never the app on screen, Home, the idle screen or services), and has a
   «حرّر الذاكرة الآن» button;
 - keeps picture and sound per app (SDR and HDR apart) from the owner's edits in Samsung's menus;
 - shows the idle screen and protects the panel, wakes straight back to the last app, and keeps

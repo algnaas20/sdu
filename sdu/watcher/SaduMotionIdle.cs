@@ -34,7 +34,7 @@ public static class SaduMotionIdle {
  // XF86HomePage 172. Pressed on the S90C on 2026-12-25; until then eight was taken off and no key matched.
  static bool IsHomeKey(int code)=>code==63||code==172;
  // Last time each app was seen on screen (seconds of this process); an app never seen counts from first sight.
- static readonly Dictionary<string,double> lastSeen=new();
+ static readonly SaduLeftApps left=new();
  static int closeHours=12;
  // Last app seen on screen (sampled with the picture check, or once a minute when that is off).
  static string lastForeground="";static bool foregroundRead=false;
@@ -74,23 +74,6 @@ public static class SaduMotionIdle {
     File.WriteAllText("/tmp/sadu-sleep-status","off "+now);
    }
   }catch{}
- }
- // Only apps the owner opens are closed: never Home, the idle screen, services or Samsung's own system apps.
- static bool Closable(string app)=>app=="org.tizen.netflix-app"||app=="com.samsung.tv.cobalt-yt"||app=="org.tizen.browser"||
-  (Regex.IsMatch(app,@"^[A-Za-z0-9]{10}\.[A-Za-z0-9_-]+$")&&!Regex.IsMatch(app,@"^(DclHome001|SaduIdle01|vetrotvapp)\.|\.(service|svc|watcher)$|service$",RegexOptions.IgnoreCase));
- static void CloseStaleApps(double now,double limit,string list){
-  int candidates=0,closed=0;double oldest=0;var runningNow=new HashSet<string>();
-  foreach(Match running in Regex.Matches(list,@"(?m)^\s*([A-Za-z0-9_.-]+)\s+\(\d+\)\s*$")){
-   string app=running.Groups[1].Value;runningNow.Add(app);if(!Closable(app))continue;candidates++;
-   if(!lastSeen.TryGetValue(app,out double seen)){lastSeen[app]=now;continue;}
-   oldest=Math.Max(oldest,now-seen);
-   // One close per limit: an app the system starts again is not closed again until the limit passes once more.
-   if(now-seen>=limit){Shell("app_launcher -k "+app+" >/dev/null 2>&1");lastSeen[app]=now;closed++;}
-  }
-  // An app that ended starts a fresh count when it runs again, so a cold start is never closed while launching.
-  foreach(string gone in lastSeen.Keys.Where(app=>!runningNow.Contains(app)).ToList())lastSeen.Remove(gone);
-  // Counts only, no app names: this is a status line, not a viewing log.
-  File.WriteAllText("/tmp/sadu-background-close-status","limit_h="+(limit/3600)+" running="+candidates+" oldest_min="+(int)(oldest/60)+" closed="+closed);
  }
  static bool IdleRunning(){try{return idlePid!="" && File.ReadAllText("/proc/"+idlePid+"/comm").Trim()==Idle;}catch{return false;}}
  static string IdlePid(){var match=Regex.Match(Shell("app_launcher -S"),@"(?m)^\s*SaduIdle01\.Idle\s+\((\d+)\)");return match.Success?match.Groups[1].Value:"";}
@@ -165,9 +148,13 @@ public static class SaduMotionIdle {
    return match.Success?match.Groups[1].Value:"";
   }return "";
  }
- // SDU's own menu on the remote's Settings key, unless he chose Samsung's in Settings.
- static readonly SaduMenuHost menu=new(SaduMenuHost.StartOnTv,()=>Environment.TickCount64,15000);
- static bool MenuWanted(){try{return File.ReadAllText(Root+"settings-menu").Trim()!="0";}catch{return true;}}
+ // SDU's own menu on the remote's Settings key and its volume bar, unless he chose Samsung's in Settings.
+ static readonly SaduMenuHost menu=new(SaduMenuHost.StartOnTv,()=>Environment.TickCount64,15000,()=>Shell(SaduVolumeApp.Show));
+ static bool Wanted(string name){try{return File.ReadAllText(Root+name).Trim()!="0";}catch{return true;}}
+ static void KeepMenu(){bool settings=Wanted("settings-menu"),volume=Wanted("volume-bar");
+  // Asked back once already; a command that stuck leaves the mark, and Samsung's bar must not stay away.
+  if(!volume&&File.Exists(SaduVolumeApp.Mark))Shell(SaduVolumeApp.Show);
+  menu.Keep(settings||volume,SaduMenuHost.TvLanguage()+(settings?"":" no-menu")+(volume?"":" no-volume"));}
  public static int Main(string[] words){
   if(words.Length>0&&words[0]=="menu")return SettingsMenu.Run(words);
   IntPtr request=Marshal.AllocHGlobal(512),y=Marshal.AllocHGlobal(960*540),uv=Marshal.AllocHGlobal(960*540);
@@ -177,6 +164,8 @@ public static class SaduMotionIdle {
   // When no idle screen came up: Samsung's own protection keeps the panel for a while.
   double idleFailed=double.MinValue;
   try {
+   // A watcher that was ended the hard way may have left Samsung's volume bar asked away.
+   if(File.Exists(SaduVolumeApp.Mark))Shell(SaduVolumeApp.Show);
    OpenInputs();idlePid=IdlePid();active=IdleRunning();
    while(true){
     // One failed step never ends the watcher: the next pass starts again.
@@ -221,17 +210,17 @@ public static class SaduMotionIdle {
       // With profiles off, the 12 h close and the Vetro check need the foreground only once a minute, not every 2 s.
       string editor="";
       if((profilesEnabled||tick%240==0)&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible.Contains("Display State: On")){string apps=Shell("app_launcher -S");profileApp=Foreground(visible,apps);if(profilesEnabled)editor=menu.Open?SaduAppProfiles.OwnMenu:Editor(visible,apps);}}
-      if(profileApp!="")lastSeen[profileApp]=now;
+      if(profileApp!="")left.Seen(profileApp,SaduLeftApps.Now());
       // A failed read (screen off, shell timeout) keeps the last app seen and allows no Vetro close this round.
       if(profilesEnabled||tick%240==0){foregroundRead=profileApp!="";if(foregroundRead)lastForeground=profileApp;}
-      if(active&&previous!="")lastSeen[previous]=now;
+      if(active&&previous!="")left.Seen(previous,SaduLeftApps.Now());
       string result=appProfiles.Observe(editor==""?profileApp:editor,profilesEnabled);
       File.WriteAllText("/tmp/sadu-app-profile-status",result);
      }catch{}
     }
     if(tick%20==0){
      CheckSleepTimer();
-     menu.Keep(MenuWanted(),SaduMenuHost.TvLanguage());
+     KeepMenu();
      try{remapEnabled=File.ReadAllText(Root+"remote-remap").Trim()=="1";}catch{remapEnabled=false;}
      try{string config=File.ReadAllText(Root+"idle-config");bool nextEnabled=config.Contains("enabled=1");var duration=Regex.Match(config,@"seconds=(60|120|300|600)\b");int nextSeconds=duration.Success?int.Parse(duration.Groups[1].Value):60;
       if(nextEnabled!=enabled||nextSeconds!=seconds){motion=activity=now;baseline=null;}enabled=nextEnabled;seconds=nextSeconds;
@@ -295,7 +284,7 @@ public static class SaduMotionIdle {
     }
     if(tick%240==0){
      // Apps left in the background longer than the owner's limit are closed to free memory.
-     try{string list=Shell("app_launcher -S");if(!active)CloseVetroDashboard(list);closeHours=ReadCloseHours();if(closeHours>0)CloseStaleApps(now,closeHours*3600.0,list);}catch{}
+     try{string list=Shell("app_launcher -S");if(!active)CloseVetroDashboard(list);closeHours=ReadCloseHours();if(closeHours>0){double up=SaduLeftApps.Now();var close=left.Pass(list,up,closeHours*3600.0,process=>SaduLeftApps.Age(process,up),out string status);foreach(string app in close)Shell("app_launcher -k "+app+" >/dev/null 2>&1");File.WriteAllText("/tmp/sadu-background-close-status",status);}}catch{}
     }
     if(tick%120==0)OpenInputs();
     }catch{}

@@ -193,13 +193,15 @@ test("packs every command once, so names and backslashes arrive as they were wri
 test("the watcher and SDU's own menu get every choice in files of their own", async () => {
   const system = await import("./saduSystem");
   const options = { closeHours: 12, glassClarity: 40, idleOverHdmi: false, remoteRemap: true };
-  void system.configureSaduWatcherOptions({ ...options, settingsMenu: true });
-  void system.configureSaduWatcherOptions({ ...options, settingsMenu: false });
+  void system.configureSaduWatcherOptions({ ...options, settingsMenu: true, volumeBar: true });
+  void system.configureSaduWatcherOptions({ ...options, settingsMenu: false, volumeBar: false });
   const [first, second] = requests.map((request) => (JSON.parse(request.body) as { cmd: string }).cmd);
   expect(first).toContain("printf '%s\\n' 1 > /opt/usr/share/sadu-home/settings-menu.tmp");
   expect(first).toContain("printf '%s\\n' 40 > /opt/usr/share/sadu-home/glass-clarity.tmp");
   // Without the file the menu is on, so Samsung's has to be asked for in words.
+  expect(first).toContain("printf '%s\\n' 1 > /opt/usr/share/sadu-home/volume-bar.tmp");
   expect(second).toContain("printf '%s\\n' 0 > /opt/usr/share/sadu-home/settings-menu.tmp");
+  expect(second).toContain("printf '%s\\n' 0 > /opt/usr/share/sadu-home/volume-bar.tmp");
 });
 
 test("a choice is sent again until the TV has taken it, and a newer one stops the older", async () => {
