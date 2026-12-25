@@ -17,7 +17,7 @@ public static class SettingsMenu {
  static readonly string[] Taken={"Up","Down","Left","Right","Return","XF86Back"};
  const int Exclusive=1024,Shared=256;
  static MenuView view;static SettingsLibrary library;static readonly BlockingCollection<Action> work=new();
- static readonly List<Screen> open=new();static bool shown=false;static long touched=0;static int seconds=0;static string language="ar";
+ static readonly List<Screen> open=new();static bool shown=false,pictures=false;static long touched=0;static int seconds=0;static string language="ar";
  internal static MenuView View=>view;internal static SettingsLibrary Library=>library;
  internal static bool Arabic=>language.StartsWith("ar");
  internal static string Say(string arabic,string english)=>Arabic?arabic:english;
@@ -48,14 +48,14 @@ public static class SettingsMenu {
   Efl.Handler pressed=(_,_,info)=>{string key=Efl.KeyName(info);down=key;Efl.Guard(()=>Down(key));return 1;},released=(_,_,info)=>{string key=Efl.KeyName(info);if(key==held)held="";if(key==down)down="";if(!shown)Efl.Guard(GiveBack);return 1;};
   Efl.ecore_event_handler_add(Efl.KeyDown,pressed,IntPtr.Zero);Efl.ecore_event_handler_add(Efl.KeyUp,released,IntPtr.Zero);
   // Heard by the watcher: a menu that hangs while it is open would keep the arrows from the app behind.
-  Efl.Every(1,()=>{if(shown){Tell("open");Efl.Guard(()=>{if(open.Count==0||Now-touched>open[^1].RestMs)Close();else if(++seconds%2==0)open[^1].Look();});}return true;});
+  Efl.Every(1,()=>{if(shown){Tell("open");Efl.Guard(()=>{if(open.Count==0||Now-touched>open[^1].RestMs)Close();else if(++seconds%2==0)open[^1].Look();});}else Efl.Guard(Share);return true;});
   // The key is taken from Samsung's menu only once this one has read the TV and has its pictures.
   Work(()=>{
    try{var read=new SettingsLibrary(language);library=read;Screen.Warm();Rest();}catch(Exception error){Console.Error.WriteLine(error.ToString());End(3);}
    Efl.Post(()=>{
-    if(Efl.elm_win_keygrab_set(view.Window,Key,0,0,0,Exclusive)==0){Console.Error.WriteLine("the key is taken");End(4);}
+    if(!TakeKey()){Console.Error.WriteLine("the key is taken");End(4);}
     try{Unpack();}catch(Exception error){Console.Error.WriteLine(error.ToString());End(1);}
-    Tell("ready");
+    pictures=true;Tell("ready");
    });
   });
   Efl.ecore_main_loop_begin();GC.KeepAlive(pressed);GC.KeepAlive(released);return 0;
@@ -77,7 +77,12 @@ public static class SettingsMenu {
   Later(.42,()=>{if(held!=key||mine!=turn)return;int times=0;Efl.Every(.075,()=>{if(held!=key||mine!=turn||!shown||times>400)return false;touched=Now;Press(key,++times);return true;});});
  }
  static void Press(string key,int times){
-  if(key==Key){if(shown)Close();else Open();return;}
+  if(key==Key){
+   if(shown)Close();
+   else if(SamsungHome.Said)Work(()=>{bool samsungs=SamsungHome.InFront()==true;Efl.Post(()=>{if(shown)return;if(samsungs){LeaveKey();Launch("com.samsung.tv.quicklaunch");}else Open();});});
+   else Open();
+   return;
+  }
   if(!shown)return;
   if(key=="XF86Home"){Close();return;}
   if(key=="XF86Back"){Back();return;}
@@ -96,6 +101,18 @@ public static class SettingsMenu {
   Motion.Run("stage",.2,part=>{view.Stage.Light=part;view.Stage.Shift(0,0);});
  }
  static bool taken=false;static string down="";
+ static bool ours=false;static long asked=0;
+ static bool TakeKey()=>ours=Efl.elm_win_keygrab_set(view.Window,Key,0,0,0,Exclusive)!=0;
+ static void LeaveKey(){if(ours)Efl.elm_win_keygrab_unset(view.Window,Key,0,0);ours=false;}
+ /**
+  * The key is left to Samsung while its Home is on the screen, and taken back with the next app or SDU's own Home. The
+  * TV's word is enough to look closer, not to take the key back: it goes out with the first panel opened over that Home.
+  */
+ static void Share(){
+  if(!pictures||ours&&!SamsungHome.Said){asked=0;return;}
+  if(asked!=0&&Now-asked<(ours?4000:1900))return;asked=Now;
+  Work(()=>{bool? samsungs=SamsungHome.InFront();Efl.Post(()=>{if(shown||samsungs==null)return;if(samsungs==true)LeaveKey();else if(!ours)TakeKey();});});
+ }
  static void GiveBack(){if(!taken)return;taken=false;foreach(string key in Taken)Efl.elm_win_keygrab_unset(view.Window,key,0,0);Efl.elm_win_keygrab_unset(view.Window,"XF86Home",0,0);}
  static void Clear(){foreach(var screen in open)screen.Leave();open.Clear();}
  internal static void Close(Action after=null){
@@ -113,7 +130,7 @@ public static class SettingsMenu {
  /** Starts something of Samsung's: its own page for what can only be done there, or an app. */
  internal static void Launch(params string[] words){
   if(SettingsLibrary.Dry){Close();return;}
-  Close(()=>Work(()=>{var start=new ProcessStartInfo("/usr/bin/app_launcher"){UseShellExecute=false,RedirectStandardOutput=true,RedirectStandardError=true};start.ArgumentList.Add("-s");foreach(string word in words)start.ArgumentList.Add(word);using var process=Process.Start(start);process.WaitForExit(6000);}));
+  Close(()=>Work(()=>Commands.Run(new[]{"app_launcher","-s"}.Concat(words).ToArray())));
  }
  /** Writes a value on the library's thread, then goes on here; what Samsung asks about first is left to its own page. */
  internal static void Set(string id,Func<string> value,Action then)=>Work(()=>{bool done=library.Set(id,value());Efl.Post(()=>{if(done)then();else SamsungPage(id);});});

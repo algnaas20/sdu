@@ -114,7 +114,8 @@ rest of SDU works normally.
   through the library Samsung's menu uses (`libsettings-datafw.so`), with the TV's own names and texts, and takes the
   layout from `/usr/share/menu/fulljson/menu-tv.json`; what can only be done on Samsung's page (network, Bluetooth, PIN,
   resets, updates, calibration) opens that page at the right entry. It takes the key only after it has read the TV; if it
-  ever stops or hangs, or a firmware lacks one of the functions it needs, the key is Samsung's again. Switch it off in Settings «الأداء والصورة», «قائمة زر الإعدادات». Its pictures are drawn by
+  ever stops or hangs, or a firmware lacks one of the functions it needs, the key is Samsung's again. While Samsung's own
+  Home is on the screen (the button at the top) the key stays Samsung's as well. Switch it off in Settings «الأداء والصورة», «قائمة زر الإعدادات». Its pictures are drawn by
   `node tools/menu-art.mjs`. For a trial without changing anything on the TV, start it with `SADU_MENU_DRY=1`.
 - Apps left in the background for 12 hours are closed to free memory (never Home, the screen saver
   or services). Choose never, 4, 8, 12 or 24 hours in Settings «الأداء والصورة», which opens with the
