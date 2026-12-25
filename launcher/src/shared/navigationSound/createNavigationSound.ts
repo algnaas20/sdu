@@ -1,4 +1,4 @@
-import { drawSound } from "./tones";
+import { drawSound, SOUND_CHOICES, type SoundChoice, type SoundKind } from "./tones";
 
 interface Keys {
   readonly BACK: number;
@@ -25,17 +25,19 @@ const SETTLE_MS = 200;
 const STUCK_MS = 1000;
 /** A held key runs softly, not like a rattle. */
 const RUNNING = 0.6;
+/** The controls that stand for one of the sounds carry it in their data-key, "sadu-sound:harp". */
+export const SOUND_KEY = "sadu-sound";
 /** What lies over the launcher and takes the keys for itself. */
 const ELSEWHERE = "[data-sadu-idle], #fireplace, body.tv";
 
 /**
  * The sound of the remote: one for each key and never two, and the same whatever the key and wherever the mark goes; a
  * pitch of its own for up, down, OK and back was refused on the TV (D-081). Drawn by tones.ts on the first use and played
- * by Web Audio, the same on both kinds of TV.
+ * by Web Audio, the same on both kinds of TV. `chosen` answers null until he has been asked (app/SoundQuestion).
  */
-export const createNavigationSound = (window: AudioWindow, keys: Keys, wanted: () => boolean) => {
+export const createNavigationSound = (window: AudioWindow, keys: Keys, chosen: () => SoundChoice | null) => {
   const { document } = window;
-  let drawn: AudioBuffer | undefined;
+  const drawn = new Map<SoundKind, AudioBuffer>();
   let context: AudioContext | undefined;
   let broken = false;
   let rest = 0;
@@ -63,17 +65,27 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, wanted: (
     }
     return context;
   };
-  const soundFor = (audio: AudioContext) => {
-    if (!drawn) {
-      const samples = drawSound(audio.sampleRate);
-      drawn = audio.createBuffer(1, samples.length, audio.sampleRate);
-      drawn.getChannelData(0).set(samples);
+  /** On a choice between sounds every one speaks for itself; everywhere else it is the one he chose. */
+  const wanted = (): SoundKind | undefined => {
+    const [group, name] = (document.activeElement?.getAttribute("data-key") ?? "").split(":");
+    const sound = group === SOUND_KEY ? SOUND_CHOICES.find((choice) => choice === name) : chosen();
+    return !sound || sound === "off" ? undefined : sound;
+  };
+  const soundFor = (audio: AudioContext, kind: SoundKind) => {
+    const known = drawn.get(kind);
+    if (known) {
+      return known;
     }
-    return drawn;
+    const samples = drawSound(kind, audio.sampleRate);
+    const buffer = audio.createBuffer(1, samples.length, audio.sampleRate);
+    buffer.getChannelData(0).set(samples);
+    drawn.set(kind, buffer);
+    return buffer;
   };
   const play = (level = 1) => {
-    const audio = !wanted() || document.hidden || document.querySelector(ELSEWHERE) ? undefined : open();
-    if (!audio) {
+    const kind = wanted();
+    const audio = !kind || document.hidden || document.querySelector(ELSEWHERE) ? undefined : open();
+    if (!kind || !audio) {
       return;
     }
     const asked = window.performance.now();
@@ -82,7 +94,7 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, wanted: (
         return;
       }
       const source = audio.createBufferSource();
-      source.buffer = soundFor(audio);
+      source.buffer = soundFor(audio, kind);
       const gain = audio.createGain();
       gain.gain.value = level;
       source.connect(gain);
@@ -100,9 +112,10 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, wanted: (
 
   /** The first key must not wait for the drawing. */
   const warm = () => {
-    const audio = !wanted() || document.hidden ? undefined : open();
-    if (audio) {
-      soundFor(audio);
+    const kind = wanted();
+    const audio = !kind || document.hidden ? undefined : open();
+    if (kind && audio) {
+      soundFor(audio, kind);
     }
     // A loudspeaker just opened starts by itself a moment later; only then can it be let go again.
     ahead = window.setTimeout(() => {
@@ -152,6 +165,8 @@ export const createNavigationSound = (window: AudioWindow, keys: Keys, wanted: (
   ahead = window.setTimeout(warm, WARM_AFTER_MS);
   return {
     moved,
+    /** Heard without a key: the first one of a choice, which he has not moved to. */
+    play: () => play(),
     dispose() {
       window.removeEventListener("keydown", pressed, true);
       window.removeEventListener("keyup", released, true);

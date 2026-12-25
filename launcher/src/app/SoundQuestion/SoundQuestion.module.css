@@ -1,0 +1,107 @@
+.frame {
+  position: fixed;
+  /* Over Home and Settings, under the focus mark (shared/focusMark). */
+  z-index: 130;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: grid;
+  place-items: center;
+  color: var(--sadu-cream);
+  font-family: "Sadu Plex", sans-serif;
+}
+
+.card {
+  position: relative;
+  /* The glass lies under the words and still over Home. */
+  isolation: isolate;
+  box-sizing: border-box;
+  width: 860px;
+  padding: 44px 48px 34px;
+  border-radius: 44px;
+}
+
+.title {
+  margin: 0;
+  font:
+    600 42px "Sadu Kufi",
+    "Sadu Plex",
+    sans-serif;
+
+  /* The kit's uwairjan cut into the glass, as under the title of Settings. */
+  &::after {
+    content: "";
+    display: block;
+    height: 24px;
+    margin: 18px 0 0;
+    background: var(--sadu-cut) center / auto 24px round no-repeat;
+    opacity: 0.85;
+  }
+}
+
+.about {
+  margin: 20px 0 22px;
+  color: var(--sadu-cream-2);
+  font-size: 27px;
+  line-height: 1.5;
+}
+
+.list {
+  position: relative;
+}
+
+.plate {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border-radius: 22px;
+  background: #ffffff29;
+  box-shadow: inset 0 1px 1px #ffffff80;
+  transform-origin: 0 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--motion-duration-feedback) linear;
+
+  &[data-on] {
+    opacity: 1;
+  }
+}
+
+.choice {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  width: 100%;
+  height: 84px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 22px;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+
+  & + & {
+    margin-top: 6px;
+  }
+}
+
+.name {
+  font-size: 33px;
+  font-weight: 600;
+}
+
+.hint {
+  color: var(--sadu-cream-2);
+  font-size: 25px;
+}
+
+.later {
+  margin: 22px 0 0;
+  color: var(--sadu-muted);
+  font-size: 23px;
+}

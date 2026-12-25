@@ -1,4 +1,5 @@
 import type { HomeAppArrangement, HomeLayoutId } from "../shared/homeLayout";
+import type { SoundChoice } from "../shared/navigationSound/tones";
 import type { Store } from "../shared/state/createStore";
 
 import type { SduUpdateMode } from "./updates";
@@ -71,8 +72,8 @@ export interface SettingsValues {
   saduShowPrayer: boolean;
   /** Sleep timer: when the TV turns off (epoch ms) and the minutes chosen; null when off. */
   saduSleep: { at: number; minutes: number } | null;
-  /** A soft touch with every key of the remote (shared/navigationSound). */
-  saduSound: boolean;
+  /** What the remote's keys sound like (shared/navigationSound); null until the owner has been asked. */
+  saduSound: SoundChoice | null;
   saduSourcePins: Record<string, boolean>;
   saduTeams: SaduTeam[];
   saduUpdateMode: SduUpdateMode;

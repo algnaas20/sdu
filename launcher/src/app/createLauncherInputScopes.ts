@@ -5,11 +5,13 @@ interface KeyTargets {
   fireplace: RemoteKeyHandler;
   home: Pick<HomeBridge, "inputScope">;
   inputs: RemoteKeyHandler;
+  /** Asked over everything else (mountSoundQuestion). */
+  question: RemoteKeyHandler;
   settings: Pick<SettingsBridge, "inputScope">;
 }
 
 // Existing screen controllers remain adapters while their controls adopt scoped actions.
-export const createLauncherInputScopes = ({ fireplace, home, inputs, settings }: KeyTargets) => {
+export const createLauncherInputScopes = ({ fireplace, home, inputs, question, settings }: KeyTargets) => {
   const overlay = (handler: RemoteKeyHandler) =>
     createInputScope({
       isActive: handler.isActive,
@@ -21,5 +23,5 @@ export const createLauncherInputScopes = ({ fireplace, home, inputs, settings }:
         return "native";
       },
     });
-  return [overlay(fireplace), overlay(inputs), settings.inputScope, home.inputScope];
+  return [overlay(question), overlay(fireplace), overlay(inputs), settings.inputScope, home.inputScope];
 };

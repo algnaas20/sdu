@@ -2,6 +2,7 @@ import { bindLauncherKeys } from "./app/bindLauncherKeys";
 import { createLauncherApp } from "./app/createLauncherApp";
 import { createLauncherInputScopes } from "./app/createLauncherInputScopes";
 import { launcherRuntime as runtime } from "./app/initializeLauncherRuntime";
+import { mountSoundQuestion } from "./app/mountSoundQuestion";
 import { mountToast } from "./app/mountToast";
 import { startLauncherBoot } from "./app/startLauncherBoot";
 import type { AppsService } from "./contracts/apps";
@@ -213,7 +214,16 @@ Object.assign(runtime, toast.bridge);
 const disposeInputPlayback = mountInputPlayback(inputPlaybackHost, { inputs });
 const navigationSound = createNavigationSound(window, runtime.config.KEY, () => settings.getSnapshot().saduSound);
 const stopFocusMark = startFocusMark(document, navigationSound.moved);
+const soundQuestion = mountSoundQuestion(document, {
+  focusHome: () => runtime.homeScreen?.focus(),
+  keys: runtime.config.KEY,
+  play: navigationSound.play,
+  settings,
+  toast: (message) => runtime.toast(message),
+  translate: (key, values) => runtime.translate(key, values),
+});
 const dispose = () => {
+  soundQuestion.dispose();
   stopFocusMark();
   navigationSound.dispose();
   disposeInputPlayback();
@@ -251,6 +261,7 @@ try {
     fireplace: createFireplaceKeyHandler(runtime.config.KEY, fireplace.bridge),
     home: app.home,
     inputs: createInputPlaybackKeyHandler(runtime.config.KEY, inputs),
+    question: soundQuestion.handler,
     settings: app.settings,
   });
   unbindKeys = bindLauncherKeys(document, runtime.config.KEY, inputScopes);

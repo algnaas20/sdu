@@ -1,11 +1,12 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { createNavigationSound } from "./createNavigationSound";
+import { type SoundChoice } from "./tones";
 
 const KEYS = { LEFT: 37, UP: 38, RIGHT: 39, DOWN: 40, ENTER: 13, BACK: 10009, ESC: 27 };
 const heard: { level: number; rate: number; seconds: number }[] = [];
 let state = "running";
-let wanted = true;
+let chosen: SoundChoice | null = "harp";
 let sound: ReturnType<typeof createNavigationSound>;
 
 class Loudspeaker {
@@ -37,8 +38,8 @@ beforeEach(() => {
   vi.stubGlobal("AudioContext", Loudspeaker);
   heard.length = 0;
   state = "running";
-  wanted = true;
-  sound = createNavigationSound(window, KEYS, () => wanted);
+  chosen = "harp";
+  sound = createNavigationSound(window, KEYS, () => chosen);
 });
 afterEach(() => {
   sound.dispose();
@@ -81,15 +82,42 @@ test("OK is one touch however long it is held, and what opens adds no second one
 });
 
 test("silent when turned off, and over the idle card", () => {
-  wanted = false;
+  chosen = "off";
   key(KEYS.ENTER);
   vi.advanceTimersByTime(20);
   key(KEYS.ENTER, "keyup");
-  wanted = true;
+  chosen = "star";
   document.body.append(Object.assign(document.createElement("div"), { id: "fireplace" }));
   key(KEYS.ENTER);
   vi.advanceTimersByTime(20);
   expect(heard).toHaveLength(0);
+});
+
+test("silent until he has been asked, but each choice is heard where the remote stands on it", () => {
+  chosen = null;
+  const choice = (name: string) => {
+    const button = Object.assign(document.createElement("button"), { textContent: name });
+    button.setAttribute("data-key", "sadu-sound:" + name);
+    document.body.append(button);
+    return button;
+  };
+  const [star, off] = [choice("star"), choice("off")];
+  const step = (to: HTMLElement) => {
+    key(KEYS.DOWN);
+    to.focus();
+    sound.moved();
+    vi.advanceTimersByTime(300);
+  };
+  key(KEYS.DOWN);
+  sound.moved();
+  expect(heard).toHaveLength(0);
+  step(star);
+  expect(heard).toHaveLength(1);
+  step(off);
+  expect(heard).toHaveLength(1);
+  star.focus();
+  sound.play();
+  expect(heard).toHaveLength(2);
 });
 
 test("the loudspeaker opened ahead is let go again before the first key", () => {

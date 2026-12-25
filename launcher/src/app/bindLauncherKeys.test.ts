@@ -27,6 +27,7 @@ const createHarness = (onTestFinished: TestContext["onTestFinished"]) => {
   const fireplace = { isActive: vi.fn(() => false), keydown: vi.fn() };
   const settings = { isOpen: vi.fn(() => false), keydown: vi.fn() };
   const inputs = { isActive: vi.fn(() => false), keydown: vi.fn() };
+  const question = { isActive: vi.fn(() => false), keydown: vi.fn() };
   const inputScope = createInputScope({
     isActive: settings.isOpen,
     handle(event) {
@@ -36,7 +37,7 @@ const createHarness = (onTestFinished: TestContext["onTestFinished"]) => {
       return "native";
     },
   });
-  const targets = { home, fireplace, settings: { ...settings, inputScope }, inputs };
+  const targets = { home, fireplace, settings: { ...settings, inputScope }, inputs, question };
   const dispose = bindLauncherKeys(document, KEY, createLauncherInputScopes(targets));
   onTestFinished(dispose);
   const dispatch = (type: "keydown" | "keyup", code: number) => {
@@ -136,6 +137,18 @@ test("exiting input playback cannot send its release to Home", ({ onTestFinished
   expect(h.inputs.keydown).toHaveBeenCalledOnce();
   expect(h.home.keydown).not.toHaveBeenCalled();
   expect(h.home.keyup).not.toHaveBeenCalled();
+});
+
+test("the question of the first start has the remote before everything else", ({ onTestFinished }) => {
+  const h = createHarness(onTestFinished);
+  h.question.isActive.mockReturnValue(true);
+  h.fireplace.isActive.mockReturnValue(true);
+  h.settings.isOpen.mockReturnValue(true);
+  const event = h.dispatch("keydown", KEY.DOWN);
+  expect(h.question.keydown).toHaveBeenCalledExactlyOnceWith(KEY.DOWN, event);
+  expect(h.fireplace.keydown).not.toHaveBeenCalled();
+  expect(h.settings.keydown).not.toHaveBeenCalled();
+  expect(h.home.keydown).not.toHaveBeenCalled();
 });
 
 test("disposal removes both listeners and rebinding delivers each event once", ({ onTestFinished }) => {

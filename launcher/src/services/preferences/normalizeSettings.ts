@@ -1,5 +1,6 @@
 import type { SaduTeam, SettingsDefaults, SettingsPreferences, WeatherLocation } from "../../contracts/preferences";
 import { HOME_LAYOUT_IDS } from "../../shared/homeLayout";
+import { SOUND_CHOICES } from "../../shared/navigationSound/tones";
 
 import { normalizeColour, normalizeGradient } from "./storedBackground";
 
@@ -166,7 +167,8 @@ export const normalizeSettings = (
     saduHijriShift: data.saduHijriShift === 1 || data.saduHijriShift === -1 ? data.saduHijriShift : 0,
     saduSleep: normalizeSleep(data.saduSleep),
     saduDockCustomized: boolean(data.saduDockCustomized, false),
-    saduSound: boolean(data.saduSound, defaults.saduSound),
+    // SDU 1.2.6 knew only on and off, one sound: such an owner is asked as well.
+    saduSound: SOUND_CHOICES.find((sound) => sound === data.saduSound) ?? defaults.saduSound,
     saduSourcePins: dictionary<boolean>(data.saduSourcePins, "boolean"),
     saduCity: normalizeWeatherLocation(data.saduCity),
     saduShowMatches: boolean(data.saduShowMatches, defaults.saduShowMatches),

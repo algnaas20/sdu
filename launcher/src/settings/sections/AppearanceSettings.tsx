@@ -1,4 +1,5 @@
 import { useTranslation } from "../../shared/i18n/useTranslation";
+import { SOUND_KEY } from "../../shared/navigationSound/createNavigationSound";
 import { GLASS_CLARITY } from "../../shared/turaif/turaifPainter";
 import { ChoiceGroup } from "../components/ChoiceGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
@@ -25,6 +26,15 @@ const TEAM_COUNTS = [
   { value: "2", labelKey: "sadu.teamsTwo" },
   { value: "3", labelKey: "sadu.teamsThree" },
   { value: "4", labelKey: "sadu.teamsFour" },
+] as const;
+
+/** Each is heard as soon as the remote stands on it (shared/navigationSound). */
+const SOUNDS = [
+  { value: "pearl", labelKey: "sadu.soundPearl" },
+  { value: "harp", labelKey: "sadu.soundHarp" },
+  { value: "crystal", labelKey: "sadu.soundCrystal" },
+  { value: "star", labelKey: "sadu.soundStar" },
+  { value: "off", labelKey: "sadu.soundOff" },
 ] as const;
 
 /** Numbers alone: the same in every language. */
@@ -70,11 +80,12 @@ export const AppearanceSettings = ({ settings, actions, active }: SettingsSectio
         />
       </SettingsField>
       <SettingsField title={t("sadu.sound")} description={t("sadu.soundHint")}>
-        <SettingsToggle
-          focusKey="sadu-sound"
+        <ChoiceGroup
+          id={SOUND_KEY}
           label={t("sadu.sound")}
-          checked={settings.saduSound}
-          onChange={(saduSound) => environment.settings.update({ saduSound })}
+          value={settings.saduSound ?? "off"}
+          options={SOUNDS}
+          onSelect={(saduSound) => environment.settings.update({ saduSound })}
         />
       </SettingsField>
       <SettingsField title={t("sadu.hijriShift")} description={t("sadu.hijriShiftHint")}>
