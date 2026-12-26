@@ -37,23 +37,24 @@ export const SettingsContent = memo(({ active }: { active: boolean }) => {
   return (
     <>
       <SettingsDrawer
+        active={active}
         panes={{
-          appearance: <AppearanceSettings settings={settings} actions={actions} active={active} />,
-          apps: (
+          appearance: (live) => <AppearanceSettings settings={settings} actions={actions} active={live} />,
+          apps: (live) => (
             <HomeAppsSettings
               home={dock.apps}
               slotsUsed={slotsUsed}
               apps={apps}
               actions={actions}
-              active={active}
+              active={live}
               describeApp={services.describeApp}
               fireplaceId={services.config.FIREPLACE_ID}
             />
           ),
-          system: <SystemSettings settings={settings} actions={actions} active={active} />,
-          about: <AboutSettings active={active} />,
-          idle: <IdleSettings settings={settings} actions={actions} />,
-          sources: (
+          system: (live) => <SystemSettings settings={settings} actions={actions} active={live} />,
+          about: (live) => <AboutSettings active={live} />,
+          idle: () => <IdleSettings settings={settings} actions={actions} />,
+          sources: (live) => (
             <>
               <InputSettings
                 settings={settings}
@@ -62,7 +63,7 @@ export const SettingsContent = memo(({ active }: { active: boolean }) => {
                 selectedPorts={dock.ports}
                 slotsUsed={slotsUsed}
               />
-              <CastingSettings active={active} />
+              <CastingSettings active={live} />
             </>
           ),
         }}

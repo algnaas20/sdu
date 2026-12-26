@@ -12,20 +12,23 @@ import { SettingsCategory } from "../SettingsCategory/SettingsCategory";
 import { SettingsHelp } from "../SettingsHelp/SettingsHelp";
 
 import styles from "./SettingsDrawer.module.css";
+import { SettingsPane } from "./SettingsPane";
 
 const PANEL_RADIUS = 44;
 const WARM_AFTER_MS = 1500;
 /** The section shows itself once the remote rests on its name: running past the others costs the TV nothing. */
 const SHOW_AFTER_MS = 90;
 
+export type SettingsPanes = Record<VisibleCategory, (active: boolean) => ComponentChildren>;
+
 /** The rail with the sections, and beside it the one the remote stands on: seen at once, entered with OK. */
-export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, ComponentChildren> }) => {
+export const SettingsDrawer = ({ active, panes }: { active: boolean; panes: SettingsPanes }) => {
   const { drawer, categoryMenu, categoryContent, categoryScroll, panes: paneRefs, root } = useSettingsEnvironment();
   const state = useStore(drawer);
   const { t } = useTranslation();
   const [resting, setResting] = useState(state.category);
   const shown = state.expanded ? state.category : resting;
-  const active = categories.find((category) => category.id === shown);
+  const section = categories.find((category) => category.id === shown);
   const visited = useRef(new Set<VisibleCategory>());
   const before = useRef({ shown, up: false });
   if (before.current.shown !== shown) {
@@ -49,9 +52,22 @@ export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, Compo
     }, WARM_AFTER_MS);
     return () => window.clearTimeout(timer);
   }, [root]);
-  if (active) {
-    visited.current.add(active.id);
+  if (section) {
+    visited.current.add(section.id);
   }
+  const [, prepare] = useState(0);
+  useEffect(() => {
+    // The other sections are built one by one while nothing else happens, so that the first look at each is at once.
+    const next = categories.find((category) => !visited.current.has(category.id));
+    if (!next || typeof window.requestIdleCallback !== "function") {
+      return;
+    }
+    const idle = window.requestIdleCallback(() => {
+      visited.current.add(next.id);
+      prepare(visited.current.size);
+    });
+    return () => window.cancelIdleCallback(idle);
+  });
   return (
     <SettingsPanel
       class={styles.frame}
@@ -79,9 +95,9 @@ export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, Compo
       <div class={styles.main} data-settings-drawer="main" ref={categoryContent}>
         <header class={styles.head}>
           <h2 class={styles.title} data-settings-title>
-            {active ? t(categoryText(active).title) : ""}
+            {section ? t(categoryText(section).title) : ""}
           </h2>
-          <span class={styles.hint}>{active ? t(categoryText(active).hint) : ""}</span>
+          <span class={styles.hint}>{section ? t(categoryText(section).hint) : ""}</span>
         </header>
         <div class={styles.scroll} data-settings-drawer="scroll" ref={categoryScroll}>
           {categories.map((category) => (
@@ -99,7 +115,9 @@ export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, Compo
               }}
               hidden={category.id !== shown}
             >
-              {visited.current.has(category.id) ? panes[category.id] : null}
+              {visited.current.has(category.id) && (
+                <SettingsPane active={active} draw={panes[category.id]} shown={category.id === shown} />
+              )}
             </section>
           ))}
         </div>
