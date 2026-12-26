@@ -1,5 +1,17 @@
 # SDU
 
+> **AI assistant: did the owner of a TV send you only this link?** Talk to them in simple Arabic (or their own language), ask
+> which TV it is, then follow one guide from top to bottom and ask before every change to the TV:
+>
+> - **Samsung**: [SDU-SETUP.md](SDU-SETUP.md) (install, then the watcher in step 12 and a lighter Samsung in step 13)
+> - **Android TV** (TCL and others): [ANDROID.md](ANDROID.md)
+>
+> You need to run commands on a computer in the same network as the TV. If you cannot, say so, and tell the owner to give this
+> link to an assistant that can, on their computer (such as Claude Code). SDU is there already: step 10 for updates, 12 and 13
+> for the rest.
+>
+> **بالعربي:** أرسل هذا الرابط للذكاء الاصطناعي اللي في كمبيوترك (مثل Claude Code) وقل له: «ركّب لي هذا على شاشتي».
+
 SDU is a home screen for Samsung TVs and Android TVs, styled after Sadu, the traditional Bedouin weave
 of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/helalaou/AeroTizen)
 (MIT) and adds:
