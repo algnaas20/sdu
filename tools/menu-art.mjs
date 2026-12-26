@@ -38,6 +38,9 @@ const ICONS = {
   soundoutput: "speaker",
   support: "life-buoy",
   system: "shield-check",
+  person: "user-round",
+  car: "car-front",
+  camera: "cctv",
 };
 /** Android has other settings, and a panel of its sources. */
 const ANDROID_ICONS = {

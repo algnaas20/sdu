@@ -82,6 +82,11 @@ final class PowerPlan {
         look();
     }
 
+    /** The notice before the TV goes off stands at the corner. */
+    boolean noticed() {
+        return shown;
+    }
+
     /** The idle card, or another screen saver, is on the screen. */
     boolean dreaming() {
         return dreaming;

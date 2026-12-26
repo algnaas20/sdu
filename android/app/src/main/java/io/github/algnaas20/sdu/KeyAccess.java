@@ -81,7 +81,8 @@ final class KeyAccess {
         GlassChoice choice = GlassChoice.read(context);
         Exception failed = null;
         try {
-            service(context, adb, choice.anything() || RemoteKeys.home(context));
+            service(context, adb, choice.anything() || RemoteKeys.home(context)
+                    || CamStore.object(CamStore.read(context, CamStore.CHOICE)).optBoolean("on"));
         } catch (Exception error) {
             failed = error;
         }

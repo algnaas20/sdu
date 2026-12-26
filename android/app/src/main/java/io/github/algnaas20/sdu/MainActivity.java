@@ -95,6 +95,11 @@ public final class MainActivity extends Activity {
 
     /** The Home key, where KeyService answers it. */
     static final String HOME_KEY = "home-key";
+    /** The camera a notice was answered for (CamNotice). */
+    static final String CAMERA = "camera";
+
+    private android.widget.FrameLayout root;
+    private CamPage cameras;
 
     private WebView web;
     private boolean resumed;
@@ -126,6 +131,10 @@ public final class MainActivity extends Activity {
         }
         current = this;
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
+        root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(Color.BLACK);
+        setContentView(root);
+        cameras = new CamPage(this, root);
         adb = new LocalAdb(this);
         screensaver = new Screensaver(this, adb);
         android.content.IntentFilter packages = new android.content.IntentFilter(Intent.ACTION_PACKAGE_ADDED);
@@ -136,6 +145,15 @@ public final class MainActivity extends Activity {
         forgetFinishedUpdate();
         setUpAfterUpdate();
         createWebView();
+        openCamera(getIntent());
+    }
+
+    private void openCamera(Intent intent) {
+        int channel = intent == null ? 0 : intent.getIntExtra(CAMERA, 0);
+        if (channel > 0) {
+            intent.removeExtra(CAMERA);
+            cameras.open(channel);
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -146,7 +164,8 @@ public final class MainActivity extends Activity {
         }
         if (WebEngine.tooOld(this)) {
             // An empty window would be all he sees of his Home. He comes back from the store, and it is asked again.
-            setContentView(WebEngine.notice(this));
+            root.removeAllViews();
+            root.addView(WebEngine.notice(this));
             return;
         }
         web = new WebView(this);
@@ -181,7 +200,9 @@ public final class MainActivity extends Activity {
                 return true;
             }
         });
-        setContentView(web);
+        root.removeAllViews();
+        root.addView(web);
+        cameras.page(web);
         web.loadUrl(START_URL);
         web.requestFocus(View.FOCUS_DOWN);
     }
@@ -209,6 +230,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        openCamera(intent);
         if (web != null && (intent.hasCategory(Intent.CATEGORY_HOME) || intent.getBooleanExtra(HOME_KEY, false))) {
             web.evaluateJavascript("window.dispatchEvent(new Event('sdu-home'))", null);
         }
@@ -225,6 +247,7 @@ public final class MainActivity extends Activity {
         if (web != null) {
             web.onResume();
         }
+        cameras.resumed();
         adbWorker.execute(() -> {
             adb.renew();
             applyWantedIdle();
@@ -237,6 +260,7 @@ public final class MainActivity extends Activity {
         resumed = false;
         leftAt = android.os.SystemClock.elapsedRealtime();
         // The page sees document.hidden, like Home on the Samsung TV when an app is in front.
+        cameras.hideAll();
         if (web != null) {
             web.onPause();
         }
@@ -245,6 +269,7 @@ public final class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        cameras.close();
         healthReader.shutdownNow();
         adbWorker.shutdownNow();
         unregisterReceiver(packageChanges);
@@ -303,6 +328,7 @@ public final class MainActivity extends Activity {
         }
         view.destroy();
         web = null;
+        cameras.page(null);
     }
 
     /** The icon at the finest density the app ships: the usual call returns a launcher-size one, soft on a TV tile. */
@@ -975,6 +1001,57 @@ public final class MainActivity extends Activity {
             if (GlassChoice.write(MainActivity.this, choice)) {
                 adbWorker.execute(MainActivity.this::applyKeys);
             }
+        }
+
+        /** What is known of the owner's recorder: JSON { status, address?, model?, cameras, phone? }. */
+        @JavascriptInterface
+        public String cameras() {
+            return cameras.state();
+        }
+
+        /** What the cameras saw, the newest first: JSON [{ channel, kind, from, to }]. */
+        @JavascriptInterface
+        public String cameraEvents() {
+            String events = CamStore.read(MainActivity.this, CamStore.EVENTS);
+            return events.isEmpty() ? "[]" : events;
+        }
+
+        /** The owner's choice: JSON { on, alerts, names, hidden }. */
+        @JavascriptInterface
+        public void cameraChoice(String choice) {
+            cameras.choose(choice);
+            adbWorker.execute(MainActivity.this::applyKeys);
+        }
+
+        /** Typed with the remote: JSON { address, user, password }. It is never handed back to the page. */
+        @JavascriptInterface
+        public void cameraLink(String typed) {
+            cameras.link(typed);
+        }
+
+        @JavascriptInterface
+        public void cameraUnlink() {
+            cameras.unlink();
+        }
+
+        @JavascriptInterface
+        public void cameraPhone(boolean on) {
+            cameras.phone(on);
+        }
+
+        @JavascriptInterface
+        public void cameraShow(String views) {
+            cameras.show(views);
+        }
+
+        @JavascriptInterface
+        public int cameraWanted() {
+            return cameras.wanted();
+        }
+
+        @JavascriptInterface
+        public void cameraBack() {
+            cameras.back();
         }
 
         /** True while the TV's screen saver is SDU's idle screen, so the page does not run its own. */

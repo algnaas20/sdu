@@ -39,6 +39,13 @@ public final class KeyService extends AccessibilityService {
     private GlassMenu menu;
     private GlassVolume volume;
     private SettingsSkin skin;
+    private CamNotice notice;
+    private CamWatch cameras;
+    private final Runnable chooseCameras = () -> {
+        if (cameras != null) {
+            cameras.choose();
+        }
+    };
     private FileObserver watch;
     private String front = "";
     /** A settings page that was opened from the maker's own Home. */
@@ -73,8 +80,23 @@ public final class KeyService extends AccessibilityService {
         volume = new GlassVolume(this);
         skin = new SettingsSkin(this, power, next -> front = next);
         menu.skin(skin);
+        notice = new CamNotice(this, this::openCamera);
+        cameras = new CamWatch(this, (seen, name, picture) -> {
+            // Not over SDU itself, which shows the cameras, nor in the dark.
+            if (power == null || !getSystemService(android.os.PowerManager.class).isInteractive() || power.dreaming()) {
+                return;
+            }
+            int showing = notice.show(seen.channel, name, seen.kind.equals(CamEvents.PERSON), power.noticed());
+            if (showing > 0) {
+                new Thread(() -> {
+                    byte[] still = picture.get();
+                    main.post(() -> notice.picture(showing, still));
+                }, "sdu-camera-still").start();
+            }
+        });
         power.start();
         choose();
+        cameras.choose();
         // By its name: Android 8 and 9 do not know the other way.
         watch = new FileObserver(getFilesDir().getPath(), FileObserver.MOVED_TO) {
             @Override
@@ -82,6 +104,9 @@ public final class KeyService extends AccessibilityService {
                 if (GlassChoice.FILE.equals(path)) {
                     main.removeCallbacks(choose);
                     main.post(choose);
+                } else if (CamStore.CHOICE.equals(path) || CamStore.LINK.equals(path)) {
+                    main.removeCallbacks(chooseCameras);
+                    main.postDelayed(chooseCameras, 400);
                 }
             }
         };
@@ -134,6 +159,7 @@ public final class KeyService extends AccessibilityService {
         menu.bodyTint(tint);
         volume.bodyTint(tint);
         power.bodyTint(tint);
+        notice.bodyTint(tint);
         skin.bodyTint(tint);
         volume.want(choice.volume);
         power.away(choice.awayHours);
@@ -151,6 +177,8 @@ public final class KeyService extends AccessibilityService {
             menu.close(null);
             volume.want(false);
             skin.stop();
+            cameras.stop();
+            notice.hide();
             power.stop();
             power = null;
         }
@@ -271,6 +299,15 @@ public final class KeyService extends AccessibilityService {
         return false;
     }
 
+    private void openCamera(int channel) {
+        try {
+            startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.CAMERA, channel)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException refused) {
+            android.util.Log.w("SDU", "Camera: " + refused);
+        }
+    }
+
     private void goHome() {
         try {
             // Not with the category of a Home: Android would open a second SDU beside the one that is there.
@@ -283,6 +320,9 @@ public final class KeyService extends AccessibilityService {
 
     /** What the key does here; null when it is the app's or the maker's. */
     private Runnable does(int code) {
+        if (notice.takes(code) && !menu.shown()) {
+            return () -> notice.down(code);
+        }
         boolean makers = makersHomes.contains(front);
         if (code == KeyEvent.KEYCODE_HOME && home) {
             return () -> {
@@ -323,6 +363,10 @@ public final class KeyService extends AccessibilityService {
         } else if (what.equals("away") && words.length > 1) {
             int seconds = Integer.parseInt(words[1]);
             main.post(() -> power.pretend(seconds));
+        } else if (what.equals("camera") && words.length > 2) {
+            // As if the recorder had said it: camera <channel> <person|car>.
+            int channel = Integer.parseInt(words[1]);
+            main.post(() -> notice.show(channel, "D" + channel, words[2].equals(CamEvents.PERSON), power.noticed()));
         } else if (what.equals("skin")) {
             skin.dump(out);
         } else if (what.equals("page") && words.length > 1) {

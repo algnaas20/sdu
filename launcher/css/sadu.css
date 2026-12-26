@@ -43,6 +43,17 @@
 }
 
 /* Settings dim the header (base.css); in Sadu the gear stays lit, since the panel came out of it. */
+/* The cameras fill the screen: Home under them is not drawn, and where the app itself draws the pictures the page lets
+   them through (home/components/CamerasPage). */
+html[data-cameras] [data-home] {
+  visibility: hidden;
+}
+
+html[data-cameras="outside"],
+html[data-cameras="outside"] body {
+  background: transparent !important;
+}
+
 body.editing [data-home-header][data-sadu-home="true"] {
   opacity: 1;
 }

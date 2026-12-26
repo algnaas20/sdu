@@ -1,0 +1,307 @@
+package io.github.algnaas20.sdu;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.graphics.PixelFormat;
+import android.os.FileObserver;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.webkit.WebView;
+import android.widget.FrameLayout;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Draws the cameras where the page wants them. On Home they lie over the page, in a card that keeps clear of them; a
+ * picture that fills the screen lies under the page, which then shows only its words. Main thread, unless it says so.
+ */
+final class CamPage {
+    private final Activity home;
+    private final FrameLayout root;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    private final Map<String, Screen> screens = new HashMap<>();
+    private final FileObserver watch;
+    private WebView web;
+    private volatile CamStore.Recorder recorder;
+    private volatile CamPhone phone;
+    private int wanted;
+    private boolean fromNotice;
+    private long refreshed;
+
+    private final class Screen implements SurfaceHolder.Callback {
+        final String id;
+        final int channel;
+        final boolean sharp;
+        final boolean below;
+        final long from;
+        final long to;
+        final SurfaceView view;
+        CamPlayer player;
+
+        Screen(String id, JSONObject at) {
+            this.id = id;
+            channel = at.optInt("channel");
+            sharp = at.optBoolean("sharp");
+            below = at.optBoolean("behind");
+            from = at.optLong("from");
+            to = at.optLong("to");
+            view = new SurfaceView(home);
+            view.setFocusable(false);
+            // Whoever fills the screen with a camera watches it; the idle card may still come over Home.
+            view.setKeepScreenOn(below);
+            if (!below) {
+                view.setZOrderOnTop(true);
+                // Nothing to be seen before the first picture.
+                view.getHolder().setFormat(PixelFormat.TRANSLUCENT);
+            }
+            view.getHolder().addCallback(this);
+        }
+
+        void place(JSONObject at) {
+            float unit = root.getWidth() / 1920f;
+            FrameLayout.LayoutParams place = new FrameLayout.LayoutParams(Math.round((float) at.optDouble("w") * unit),
+                    Math.round((float) at.optDouble("h") * unit));
+            place.leftMargin = Math.round((float) at.optDouble("x") * unit);
+            place.topMargin = Math.round((float) at.optDouble("y") * unit);
+            // The page may be laid out from the right; places are always from the left.
+            place.gravity = android.view.Gravity.TOP | android.view.Gravity.LEFT;
+            if (view.getParent() == null) {
+                root.addView(view, below ? 0 : -1, place);
+            } else {
+                view.setLayoutParams(place);
+            }
+        }
+
+        @Override
+        public void surfaceCreated(SurfaceHolder holder) {
+            start();
+        }
+
+        /** Once there is something to draw on and somebody to ask, whichever comes last. */
+        void start() {
+            CamStore.Recorder at = recorder;
+            SurfaceHolder holder = view.getHolder();
+            if (at != null && player == null && holder.getSurface() != null && holder.getSurface().isValid()) {
+                player = new CamPlayer(at, channel, sharp, from, to, holder.getSurface(), state -> main.post(() -> {
+                    if (screens.get(id) == this) {
+                        tell("sdu-camera-picture", id, state.name().toLowerCase(java.util.Locale.ROOT));
+                    }
+                }));
+            }
+        }
+
+        @Override
+        public void surfaceChanged(SurfaceHolder holder, int format, int width, int height) {}
+
+        @Override
+        public void surfaceDestroyed(SurfaceHolder holder) {
+            if (player != null) {
+                player.close();
+                player = null;
+            }
+        }
+    }
+
+    CamPage(Activity home, FrameLayout root) {
+        this.home = home;
+        this.root = root;
+        watch = new FileObserver(home.getFilesDir().getPath(), FileObserver.MOVED_TO) {
+            @Override
+            public void onEvent(int event, String path) {
+                if (CamStore.LINK.equals(path)) {
+                    know();
+                }
+                if (CamStore.FACTS.equals(path) || CamStore.EVENTS.equals(path) || CamStore.LINK.equals(path)) {
+                    main.post(() -> tell("sdu-cameras", "", ""));
+                }
+            }
+        };
+        watch.startWatching();
+    }
+
+    void page(WebView shown) {
+        web = shown;
+        hideAll();
+    }
+
+    private void tell(String event, String id, String state) {
+        if (web != null) {
+            web.evaluateJavascript("window.dispatchEvent(new CustomEvent(" + JSONObject.quote(event) + ",{detail:{id:"
+                    + JSONObject.quote(id) + ",state:" + JSONObject.quote(state) + "}}))", null);
+        }
+    }
+
+    // ---- For the page (its own thread) ------------------------------------------------------------------------------------
+
+    String state() {
+        JSONObject facts = CamStore.object(CamStore.read(home, CamStore.FACTS));
+        CamPhone open = phone;
+        try {
+            if (facts.optString("status").isEmpty()) {
+                facts.put("status", "none");
+            }
+            if (open != null && !open.over()) {
+                facts.put("phone", open.url());
+            }
+        } catch (JSONException never) {
+            return "{}";
+        }
+        return facts.toString();
+    }
+
+    void choose(String choice) {
+        if (!choice.equals(CamStore.read(home, CamStore.CHOICE))) {
+            CamStore.write(home, CamStore.CHOICE, choice);
+        }
+        worker.execute(() -> {
+            if (recorder == null) {
+                know();
+            }
+            refresh();
+        });
+    }
+
+    /** Opens what is kept of the recorder; the pictures that waited for it begin. */
+    private void know() {
+        recorder = CamStore.recorder(home);
+        main.post(() -> {
+            for (Screen screen : screens.values()) {
+                screen.start();
+            }
+        });
+    }
+
+    private void refresh() {
+        long now = android.os.SystemClock.elapsedRealtime();
+        if (recorder != null && CamStore.object(CamStore.read(home, CamStore.CHOICE)).optBoolean("on")
+                && (refreshed == 0 || now - refreshed > 5 * 60_000)) {
+            refreshed = now;
+            CamLink.refresh(home);
+        }
+    }
+
+    void link(String typed) {
+        JSONObject recorderTyped = CamStore.object(typed);
+        worker.execute(() -> CamLink.link(home, recorderTyped.optString("address"), recorderTyped.optString("user"),
+                recorderTyped.optString("password")));
+    }
+
+    void unlink() {
+        worker.execute(() -> {
+            recorder = null;
+            refreshed = 0;
+            CamStore.unlink(home);
+        });
+    }
+
+    void phone(boolean on) {
+        worker.execute(() -> {
+            CamPhone open = phone;
+            if (on && (open == null || open.over())) {
+                phone = CamPhone.open(home);
+            } else if (!on && open != null) {
+                open.close();
+                phone = null;
+            }
+            main.post(() -> tell("sdu-cameras", "", ""));
+        });
+    }
+
+    /** JSON [{ id, channel, sharp, behind, x, y, w, h }], in pixels of a page 1920 wide: these and no others. */
+    void show(String views) {
+        JSONArray list = CamStore.list(views);
+        main.post(() -> {
+            Set<String> stay = new HashSet<>();
+            boolean below = false;
+            for (int index = 0; index < list.length(); index++) {
+                JSONObject at = list.optJSONObject(index);
+                if (at == null || root.getWidth() == 0) {
+                    continue;
+                }
+                String id = at.optString("id");
+                Screen screen = screens.get(id);
+                if (screen == null) {
+                    screen = new Screen(id, at);
+                    screens.put(id, screen);
+                }
+                screen.place(at);
+                stay.add(id);
+                below |= screen.below;
+            }
+            for (String id : new HashSet<>(screens.keySet())) {
+                if (!stay.contains(id)) {
+                    remove(id);
+                }
+            }
+            if (web != null) {
+                web.setBackgroundColor(below ? Color.TRANSPARENT : Color.BLACK);
+            }
+        });
+    }
+
+    /** The camera a notice was answered for, once; 0 when there is none. */
+    int wanted() {
+        int channel = wanted;
+        wanted = 0;
+        return channel;
+    }
+
+    /** Back from a camera that was opened over an app: that app goes on where it was. */
+    void back() {
+        main.post(() -> {
+            if (fromNotice) {
+                fromNotice = false;
+                home.moveTaskToBack(true);
+            }
+        });
+    }
+
+    // ---- For the activity -------------------------------------------------------------------------------------------------
+
+    void open(int channel) {
+        wanted = channel;
+        fromNotice = true;
+        tell("sdu-camera-open", String.valueOf(channel), "");
+    }
+
+    void resumed() {
+        worker.execute(this::refresh);
+    }
+
+    private void remove(String id) {
+        Screen screen = screens.remove(id);
+        if (screen != null) {
+            screen.view.setVisibility(View.GONE);
+            root.removeView(screen.view);
+        }
+    }
+
+    void hideAll() {
+        for (String id : new HashSet<>(screens.keySet())) {
+            remove(id);
+        }
+    }
+
+    void close() {
+        watch.stopWatching();
+        hideAll();
+        worker.shutdownNow();
+        CamPhone open = phone;
+        if (open != null) {
+            open.close();
+        }
+    }
+}

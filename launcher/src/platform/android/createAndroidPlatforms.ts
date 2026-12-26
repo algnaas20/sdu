@@ -4,11 +4,12 @@ import type { Translate } from "../../shared/i18n/createTranslations";
 import { brandArabicName, type CastingState, type CastKind, type TvHealth, type TvSystem } from "../../shared/tvSystem";
 
 import { ANDROID_ICON_ORIGIN } from "./androidIconOrigin";
+import { type AndroidCameraBridge, createAndroidCameras } from "./createAndroidCameras";
 import { type AndroidUpdateBridge, createAndroidUpdates } from "./createAndroidUpdates";
 
 // The Android TV shell (`android/`, MainActivity) puts this object on the page. Every method is synchronous on the
 // Java side and returns at once; lists come back as JSON text.
-export interface SduAndroidBridge extends AndroidUpdateBridge {
+export interface SduAndroidBridge extends AndroidCameraBridge, AndroidUpdateBridge {
   /** Shows the TV's own question whether SDU may use its ADB service, then sets up what waited for it. */
   allow(): void;
   /** True once the owner has said yes to it. */
@@ -201,6 +202,7 @@ export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
     resting: () => bridge.resting(),
     readHealth: () => Promise.resolve(readAndroidHealth(bridge)),
     updates: createAndroidUpdates(bridge),
+    cameras: createAndroidCameras(bridge),
     casting: {
       open: (kind) => bridge.openCasting(kind),
       read: () => readAndroidCasting(bridge),

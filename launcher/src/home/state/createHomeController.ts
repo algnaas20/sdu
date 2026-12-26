@@ -6,6 +6,7 @@ import { createInputScope } from "../../shared/input/createInputScope";
 import { focusControl } from "../../shared/navigation/focusControl";
 import { createStore } from "../../shared/state/createStore";
 import { tvSystem } from "../../shared/tvSystem";
+import { cameraOfKey } from "../components/CamerasCard/cameraKeys";
 import { TEAM_KEYS } from "../components/SaduDashboard/teamKeys";
 import { ADD_APPS_KEY } from "../homeControls";
 import {
@@ -20,6 +21,7 @@ import {
 } from "../saduApps";
 import type { HomeEnvironment, HomeMenuChoice, HomeState, Page } from "../types";
 
+import { cameraStep, type Stop } from "./cameraStep";
 import { revealHorizontalItem } from "./horizontalScroll";
 
 const HEADER_KEYS = ["gear", "samsung-home-shortcut"] as const;
@@ -176,6 +178,36 @@ export const createHomeController = (
       ...(preferences.saduShowMatches ? TEAM_KEYS.slice(0, preferences.saduTeams.length) : []),
     ];
   };
+  const stops = (keys: readonly string[]) =>
+    keys.reduce<Stop[]>((found, key) => {
+      const rect = nodes.get(key)?.getBoundingClientRect();
+      return rect ? [...found, { key, left: rect.left, right: rect.right }] : found;
+    }, []);
+  const cameraKeys = () => [...nodes.keys()].filter((key) => cameraOfKey(key) !== undefined);
+  const stepOverCameras = (code: number, selected: string) => {
+    const keys = cameraKeys();
+    const K = runtime.config.KEY;
+    const arrow = ([
+      [K.LEFT, "left"],
+      [K.RIGHT, "right"],
+      [K.UP, "up"],
+      [K.DOWN, "down"],
+    ] as const).find(([known]) => known === code)?.[1];
+    if (!keys.length || !arrow) {
+      return undefined;
+    }
+    const preferences = settings.getSnapshot();
+    return cameraStep({
+      arrow,
+      selected,
+      cameras: stops(keys),
+      place: preferences.saduCameraPlace,
+      prayer: preferences.saduShowPrayer ? "sadu-prayer" : undefined,
+      weather: preferences.showWeather ? "sadu-weather" : undefined,
+      matches: rightCards().filter((key) => key !== "sadu-weather"),
+      dock: stops(dockKeys()),
+    });
+  };
   let prayerReturn = "sadu-weather";
   const cancelPress = () => {
     if (timer !== undefined) {
@@ -251,7 +283,12 @@ export const createHomeController = (
     // Weather first in both languages: it stands above the matches, so the way up from them ends on it. Sideways the
     // places themselves decide.
     const saduRows = [
-      [...(preferences.showWeather ? ["sadu-weather"] : []), ...(preferences.saduShowPrayer ? ["sadu-prayer"] : [])],
+      // Where the cameras lead to and are reached from is cameraStep's.
+      [
+        ...(preferences.showWeather ? ["sadu-weather"] : []),
+        ...cameraKeys(),
+        ...(preferences.saduShowPrayer ? ["sadu-prayer"] : []),
+      ],
       ...(preferences.saduShowMatches ? TEAM_KEYS.slice(0, preferences.saduTeams.length).map((key) => [key]) : []),
     ].filter((row) => row.length > 0);
     allRows.push(...saduRows);
@@ -586,6 +623,11 @@ export const createHomeController = (
       const row = all.findIndex((items) => items.includes(current.selected));
       if (row < 0) {
         focus();
+        return;
+      }
+      const camera = current.page === "home" ? stepOverCameras(code, current.selected) : undefined;
+      if (camera) {
+        select(camera, code === K.LEFT || code === K.RIGHT);
         return;
       }
       if (code === K.LEFT && PRAYER_LEFT_SOURCES.has(current.selected) && settings.getSnapshot().saduShowPrayer) {

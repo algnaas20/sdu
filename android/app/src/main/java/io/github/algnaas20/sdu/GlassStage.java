@@ -439,6 +439,19 @@ final class GlassStage {
         });
     }
 
+    /** A picture that is not of the kit: a camera's. */
+    Mark still(Sheet sheet, Bitmap still, double x, double y, double wide, double high) {
+        Mark mark = new Mark(sheet);
+        mark.picture = still;
+        mark.x = x;
+        mark.y = y;
+        mark.width = wide;
+        mark.height = high;
+        sheet.marks.add(mark);
+        sheet.changed();
+        return mark;
+    }
+
     /** Seen for a few seconds and here all day: the pictures are read again the next time. */
     static void dropPictures() {
         PICTURES.clear();

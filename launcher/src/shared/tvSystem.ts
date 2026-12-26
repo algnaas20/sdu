@@ -1,5 +1,7 @@
 import type { SduReleaseSource, SduUpdateInstaller } from "../contracts/updates";
 
+import type { TvCameras } from "./cameras/cameras";
+
 // What differs between the TVs SDU runs on: the maker's name in the interface, the app store, the settings only the
 // Samsung build can apply, and where the system status comes from. Samsung is the default; the Android shell
 // replaces it before the launcher starts (launcher/src/android/installAndroidPlatform.ts).
@@ -48,6 +50,8 @@ export interface TvSystem {
   readonly brand: string;
   /** Maker as Arabic text shows it, e.g. «سامسونج», "TCL". */
   readonly brandArabic: string;
+  /** The way to the owner's recorder, where the app around the page can reach one. */
+  readonly cameras?: TvCameras;
   /** Phone and iPhone casting switches, where SDU can turn them on and off. */
   readonly casting?: TvCasting;
   /** Hands the owner's idle choice to the TV's own screen saver, where SDU is one (Android). */

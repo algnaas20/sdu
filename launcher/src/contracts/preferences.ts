@@ -1,3 +1,4 @@
+import type { CameraPlace } from "../shared/cameras/cameras";
 import type { HomeAppArrangement, HomeLayoutId } from "../shared/homeLayout";
 import type { SoundChoice } from "../shared/navigationSound/tones";
 import type { Store } from "../shared/state/createStore";
@@ -55,6 +56,14 @@ export interface SettingsValues {
   /** After how many hours without the remote the TV is turned off, with a notice first; 0 is never. */
   saduAwayHours: number;
   saduBackgroundCloseHours: number;
+  /** A notice over any app when a camera sees a person or a car. */
+  saduCameraAlerts: boolean;
+  /** Cameras he does not want to see, by channel. */
+  saduCameraHidden: Record<string, boolean>;
+  saduCameraNames: Record<string, string>;
+  saduCameraPlace: CameraPlace;
+  /** The owner's security cameras on Home; off until he turns them on and links his recorder (shared/cameras). */
+  saduCameras: boolean;
   /** Prayer, weather and clock city of the Sadu home; null keeps Riyadh. */
   saduCity: WeatherLocation | null;
   saduDockCustomized: boolean;

@@ -35,6 +35,8 @@ interface Props extends TextInputValue {
   onSubmit?(): void;
   placeholder?: string;
   prefix?: string;
+  /** Dots instead of what he types. */
+  secret?: boolean;
 }
 
 export const SettingsTextInput = ({
@@ -50,6 +52,7 @@ export const SettingsTextInput = ({
   onValueChange,
   placeholder,
   prefix,
+  secret = false,
   value,
 }: Props) => {
   const input = useRef<HTMLInputElement>(null);
@@ -100,7 +103,7 @@ export const SettingsTextInput = ({
         {...draft}
         ref={input}
         class={styles.field}
-        type="text"
+        type={secret ? "password" : "text"}
         name={name}
         autoComplete="off"
         enterKeyHint={enterKeyHint}

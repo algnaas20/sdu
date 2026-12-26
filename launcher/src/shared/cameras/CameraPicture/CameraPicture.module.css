@@ -1,0 +1,41 @@
+.picture {
+  position: relative;
+  display: block;
+  overflow: hidden;
+  width: 100%;
+  padding-top: 56.25%;
+  border-radius: 14px;
+  background: #0b0909;
+}
+
+.box,
+.note {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+}
+
+.box > * {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: fill;
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #e9ceb5;
+  font-size: 22px;
+}
+
+/* The picture itself lies behind the page: this only keeps its place. */
+.picture[data-behind] {
+  height: 100%;
+  padding-top: 0;
+  border-radius: 0;
+  background: none;
+}

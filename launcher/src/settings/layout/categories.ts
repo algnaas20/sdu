@@ -1,4 +1,4 @@
-import { AppWindow, Cable, Gauge, Info, LayoutDashboard, MoonStar } from "lucide-preact";
+import { AppWindow, Cable, Cctv, Gauge, Info, LayoutDashboard, MoonStar } from "lucide-preact";
 
 import { tvSystem } from "../../shared/tvSystem";
 // Only the sections that drive the Sadu home. Older panes (themes, wallpapers, header clock, weather city,
@@ -7,6 +7,7 @@ export const categories = [
   { id: "appearance", title: "sadu.homeSettings", hint: "sadu.homeSettingsHint", icon: LayoutDashboard },
   { id: "apps", title: "settings.apps.title", hint: "settings.apps.hint", icon: AppWindow },
   { id: "sources", title: "common.inputs", hint: "settings.sources.hint", icon: Cable },
+  { id: "cameras", title: "cameras.title", hint: "cameras.settingsHint", icon: Cctv },
   { id: "idle", title: "sadu.idleTitle", hint: "sadu.idleSectionHint", icon: MoonStar },
   { id: "system", title: "sadu.systemSettings", hint: "sadu.systemSettingsHint", icon: Gauge },
   { id: "about", title: "settings.about.title", hint: "settings.about.hint", icon: Info },

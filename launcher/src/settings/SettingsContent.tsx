@@ -9,6 +9,7 @@ import { SettingsDrawer } from "./layout/SettingsDrawer/SettingsDrawer";
 import { AboutSettings } from "./sections/AboutSettings/AboutSettings";
 import { AppearanceSettings } from "./sections/AppearanceSettings";
 import { HomeAppsSettings } from "./sections/apps/HomeAppsSettings/HomeAppsSettings";
+import { CameraSettings } from "./sections/cameras/CameraSettings";
 import { IdleSettings } from "./sections/IdleSettings";
 import { CastingSettings } from "./sections/inputs/CastingSettings";
 import { InputSettings } from "./sections/inputs/InputSettings";
@@ -53,6 +54,7 @@ export const SettingsContent = memo(({ active }: { active: boolean }) => {
           ),
           system: (live) => <SystemSettings settings={settings} actions={actions} active={live} />,
           about: (live) => <AboutSettings active={live} />,
+          cameras: (live) => <CameraSettings settings={settings} active={live} />,
           idle: () => <IdleSettings settings={settings} actions={actions} />,
           sources: (live) => (
             <>

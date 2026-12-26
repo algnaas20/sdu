@@ -1,0 +1,85 @@
+/* The places are measured from the dashboard's corner; the prayer card, the right column and the app row stay where
+   they are in all of them. */
+.card {
+  position: absolute;
+  isolation: isolate;
+  display: flex;
+  box-sizing: border-box;
+  align-items: flex-start;
+  padding: 20px 20px 12px;
+  border-radius: 34px;
+  box-shadow: 0 16px 38px #06050f4d;
+  direction: rtl;
+}
+
+.camera {
+  flex: none;
+  border-radius: 18px;
+}
+
+.camera + .camera {
+  margin-right: 14px;
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  height: 42px;
+  padding: 0 8px;
+  color: #fff1dc;
+  font-size: 23px;
+  text-shadow: 0 1px 4px #2a120899;
+}
+
+.live {
+  flex: none;
+  width: 11px;
+  height: 11px;
+  margin-left: 10px;
+  border-radius: 50%;
+  background: #e2574a;
+}
+
+/* In the sky between the two columns. */
+.card[data-place="sky"] {
+  top: 2px;
+  left: 508px;
+}
+
+.card[data-place="sky"] .camera {
+  width: 340px;
+}
+
+/* Under the prayer card, and as wide as two small windows. */
+.card[data-place="side"] {
+  top: 356px;
+  left: 42px;
+}
+
+.card[data-place="side"] .camera {
+  width: 312px;
+}
+
+/* Larger; the name of the app the remote stands on stays free below it. */
+.card[data-place="wide"] {
+  top: 356px;
+  left: 42px;
+}
+
+.card[data-place="wide"] .camera {
+  width: 416px;
+}
+
+/* One large, the others small beside it. */
+.card[data-place="pair"] {
+  top: 356px;
+  left: 42px;
+}
+
+.card[data-place="pair"] .camera {
+  width: 416px;
+}
+
+.card[data-place="pair"] .camera + .camera {
+  width: 190px;
+}

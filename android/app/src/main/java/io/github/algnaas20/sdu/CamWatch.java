@@ -1,0 +1,170 @@
+package io.github.algnaas20.sdu;
+
+import android.content.Context;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+
+import org.json.JSONObject;
+
+import java.io.EOFException;
+import java.io.IOException;
+import java.io.InputStream;
+import java.net.Socket;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.Map;
+
+/**
+ * Listens to what the recorder says it sees, over one quiet connection, while the owner has the cameras on. The recorder
+ * itself tells people and cars apart (AcuSense); nothing of that is done here. Lives in the process of KeyService.
+ */
+final class CamWatch {
+    interface Seer {
+        /** Main thread: a new person or car, and its picture a moment later or null. */
+        void seen(CamEvents.Seen seen, String name, Later picture);
+    }
+
+    interface Later {
+        /** Off the main thread; may take a few seconds. */
+        byte[] get();
+    }
+
+    /** The recorder says something at least every few seconds. */
+    private static final int SILENT_MS = 90_000;
+    private static final int[] AGAIN_MS = {2000, 5000, 15_000, 30_000, 60_000};
+    /** One notice for one kind at one camera in this time; the log has them all. */
+    private static final long QUIET_MS = 60_000;
+    private static final String END = "</EventNotificationAlert>";
+
+    private final Context context;
+    private final Seer seer;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Map<String, Long> told = new HashMap<>();
+    private Thread thread;
+    private volatile Socket line;
+    private volatile int turn;
+    private JSONObject choice = new JSONObject();
+
+    CamWatch(Context context, Seer seer) {
+        this.context = context;
+        this.seer = seer;
+    }
+
+    /** Reads the owner's choice and the link again; main thread. */
+    void choose() {
+        choice = CamStore.object(CamStore.read(context, CamStore.CHOICE));
+        stop();
+        if (choice.optBoolean("on") && !CamStore.read(context, CamStore.LINK).isEmpty()) {
+            int mine = turn;
+            thread = new Thread(() -> run(mine), "sdu-camera-events");
+            thread.start();
+        }
+    }
+
+    void stop() {
+        turn++;
+        Socket open = line;
+        if (open != null) {
+            try {
+                open.close();
+            } catch (IOException gone) {
+                // It is.
+            }
+        }
+        if (thread != null) {
+            thread.interrupt();
+            thread = null;
+        }
+    }
+
+    private void run(int mine) {
+        CamStore.Recorder recorder = CamStore.recorder(context);
+        if (recorder == null) {
+            return;
+        }
+        CamEvents events = new CamEvents(context);
+        for (int tries = 0; mine == turn; tries++) {
+            CamRecorder asks = new CamRecorder(recorder);
+            try {
+                listen(asks, events, mine);
+                tries = 0;
+            } catch (CamRecorder.Again now) {
+                tries--;
+                continue;
+            } catch (CamStream.Refused no) {
+                Log.w("SDU", "Camera events: " + no.getMessage());
+                return;
+            } catch (IOException | RuntimeException gone) {
+                Log.i("SDU", "Camera events: " + gone);
+            }
+            if (mine != turn) {
+                return;
+            }
+            if (tries == 3) {
+                recorder = CamLink.moved(context, recorder);
+            }
+            try {
+                Thread.sleep(AGAIN_MS[Math.max(0, Math.min(tries, AGAIN_MS.length - 1))]);
+            } catch (InterruptedException end) {
+                return;
+            }
+        }
+    }
+
+    private void listen(CamRecorder asks, CamEvents events, int mine) throws IOException {
+        try (Socket socket = new Socket()) {
+            line = socket;
+            CamRecorder.Answer answer = asks.open(socket, "/ISAPI/Event/notification/alertStream", SILENT_MS);
+            if (answer.status == 401 || answer.status == 403) {
+                throw new CamStream.Refused();
+            }
+            if (answer.status != 200) {
+                throw new IOException("Events " + answer.status);
+            }
+            StringBuilder text = new StringBuilder();
+            byte[] part = new byte[8192];
+            InputStream in = answer.body;
+            while (mine == turn) {
+                int more = in.read(part);
+                if (more < 0) {
+                    throw new EOFException("The recorder ended its events");
+                }
+                text.append(new String(part, 0, more, StandardCharsets.UTF_8));
+                int end;
+                while ((end = text.indexOf(END)) >= 0) {
+                    int from = text.indexOf("<EventNotificationAlert");
+                    if (from >= 0 && from < end) {
+                        heard(CamEvents.read(text.substring(from, end + END.length())), asks, events);
+                    }
+                    text.delete(0, end + END.length());
+                }
+                if (text.length() > 256 * 1024) {
+                    text.setLength(0);
+                }
+            }
+        } finally {
+            line = null;
+        }
+    }
+
+    private void heard(CamEvents.Seen seen, CamRecorder asks, CamEvents events) {
+        long now = System.currentTimeMillis();
+        JSONObject hidden = choice.optJSONObject("hidden");
+        if (seen == null || hidden != null && hidden.optBoolean(String.valueOf(seen.channel))) {
+            return;
+        }
+        boolean fresh = events.add(seen, now);
+        String key = seen.channel + seen.kind;
+        Long last = told.get(key);
+        if (!fresh || !choice.optBoolean("alerts") || seen.kind.equals(CamEvents.MOTION)
+                || last != null && now - last < QUIET_MS) {
+            return;
+        }
+        told.put(key, now);
+        JSONObject names = choice.optJSONObject("names");
+        String name = names == null ? "" : names.optString(String.valueOf(seen.channel)).trim();
+        String shown = name.isEmpty() ? "D" + seen.channel : name;
+        main.post(() -> seer.seen(seen, shown, () -> asks.still(seen.channel)));
+    }
+}

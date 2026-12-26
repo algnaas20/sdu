@@ -1,5 +1,7 @@
 import { launcherRuntime as runtime } from "../app/initializeLauncherRuntime";
+import { setTvSystem, tvSystem } from "../shared/tvSystem";
 
+import { createPreviewCameras } from "./createPreviewCameras";
 import { createPreviewContinueWatching, previewContinueSources } from "./createPreviewContinueWatching";
 import { createPreviewPlatforms } from "./createPreviewPlatforms";
 import { previewAppId } from "./previewApps";
@@ -36,4 +38,5 @@ if (!("tizen" in window) && !runtime.platforms) {
     }),
   };
   runtime.continueWatching = createPreviewContinueWatching(runtime);
+  setTvSystem({ ...tvSystem(), cameras: createPreviewCameras() });
 }

@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#1b100b" />
+    <title>كاميرات SDU</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: linear-gradient(#0d1833, #1b100b 70%);
+        color: #fff1dc;
+        font:
+          17px/1.6 "IBM Plex Sans Arabic",
+          "SF Arabic",
+          "Segoe UI",
+          system-ui,
+          sans-serif;
+      }
+      main {
+        width: min(420px, 100vw - 32px);
+        box-sizing: border-box;
+        margin: 24px 0;
+        padding: 26px 22px 24px;
+        border-radius: 28px;
+        background: linear-gradient(160deg, #6b412bcc, #3a2015e6);
+        box-shadow:
+          inset 0 1px 0 #ffe9cf66,
+          0 16px 40px #0008;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 24px;
+      }
+      p {
+        margin: 0 0 18px;
+        color: #e9ceb5;
+      }
+      label {
+        display: block;
+        margin: 14px 0 6px;
+      }
+      input {
+        width: 100%;
+        box-sizing: border-box;
+        padding: 14px 16px;
+        border: 1px solid #ffe9cf33;
+        border-radius: 16px;
+        background: #0000003d;
+        color: inherit;
+        font: inherit;
+        direction: ltr;
+        text-align: left;
+      }
+      input:focus {
+        outline: 2px solid #ffd69e;
+      }
+      button {
+        width: 100%;
+        margin-top: 22px;
+        padding: 14px;
+        border: 0;
+        border-radius: 16px;
+        background: linear-gradient(#ffe3bb, #e8b273);
+        color: #2a170e;
+        font: inherit;
+        font-weight: 700;
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+      #says {
+        min-height: 1.6em;
+        margin: 16px 0 0;
+        color: #ffd69e;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>ربط الكاميرات</h1>
+      <p>اكتب المستخدم اللي سويته في المسجّل للمشاهدة بس. كلمة السر تروح مشفّرة لشاشتك وتبقى فيها.</p>
+      <form id="form">
+        <label for="user">اسم المستخدم</label>
+        <input id="user" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required />
+        <label for="password">كلمة السر</label>
+        <input id="password" type="password" autocomplete="current-password" required />
+        <label for="address">عنوان المسجّل (اتركه فاضي والشاشة تلقاه)</label>
+        <input id="address" inputmode="decimal" autocapitalize="none" autocorrect="off" placeholder="192.168.…" />
+        <button id="go">اربط</button>
+      </form>
+      <p id="says" role="status"></p>
+    </main>
+    <script>
+      // The key came with the code on the TV's screen, behind the #, which a browser never sends. What is typed here is
+      // locked with it before it leaves the phone (the network at home is not encrypted for a page without a certificate).
+      (function () {
+        function primes(count) {
+          var found = [];
+          for (var n = 2; found.length < count; n++) {
+            if (
+              found.every(function (p) {
+                return n % p;
+              })
+            ) {
+              found.push(n);
+            }
+          }
+          return found;
+        }
+        var P = primes(64);
+        function part(x) {
+          return ((x - Math.floor(x)) * 4294967296) | 0;
+        }
+        var K = P.map(function (p) {
+          return part(Math.cbrt(p));
+        });
+        var H = P.slice(0, 8).map(function (p) {
+          return part(Math.sqrt(p));
+        });
+        function sha256(bytes) {
+          var length = bytes.length;
+          var padded = bytes.concat([128]);
+          while (padded.length % 64 !== 56) {
+            padded.push(0);
+          }
+          var bits = length * 8;
+          for (var i = 7; i >= 0; i--) {
+            padded.push(Math.floor(bits / Math.pow(256, i)) & 255);
+          }
+          var h = H.slice();
+          for (var o = 0; o < padded.length; o += 64) {
+            var w = [];
+            for (var t = 0; t < 64; t++) {
+              if (t < 16) {
+                w[t] =
+                  (padded[o + t * 4] << 24) |
+                  (padded[o + t * 4 + 1] << 16) |
+                  (padded[o + t * 4 + 2] << 8) |
+                  padded[o + t * 4 + 3];
+              } else {
+                var a = w[t - 15];
+                var b = w[t - 2];
+                w[t] =
+                  (((b >>> 17) | (b << 15)) ^ ((b >>> 19) | (b << 13)) ^ (b >>> 10)) +
+                    w[t - 7] +
+                    (((a >>> 7) | (a << 25)) ^ ((a >>> 18) | (a << 14)) ^ (a >>> 3)) +
+                    w[t - 16] | 0;
+              }
+            }
+            var v = h.slice();
+            for (t = 0; t < 64; t++) {
+              var e = v[4];
+              var s1 = ((e >>> 6) | (e << 26)) ^ ((e >>> 11) | (e << 21)) ^ ((e >>> 25) | (e << 7));
+              var one = (v[7] + s1 + ((e & v[5]) ^ (~e & v[6])) + K[t] + w[t]) | 0;
+              var c = v[0];
+              var s0 = ((c >>> 2) | (c << 30)) ^ ((c >>> 13) | (c << 19)) ^ ((c >>> 22) | (c << 10));
+              var two = (s0 + ((c & v[1]) ^ (c & v[2]) ^ (v[1] & v[2]))) | 0;
+              v = [(one + two) | 0, v[0], v[1], v[2], (v[3] + one) | 0, v[4], v[5], v[6]];
+            }
+            h = h.map(function (x, n) {
+              return (x + v[n]) | 0;
+            });
+          }
+          var out = [];
+          h.forEach(function (x) {
+            out.push((x >>> 24) & 255, (x >>> 16) & 255, (x >>> 8) & 255, x & 255);
+          });
+          return out;
+        }
+        function hex(bytes) {
+          return bytes
+            .map(function (b) {
+              return (b + 256).toString(16).slice(1);
+            })
+            .join("");
+        }
+        function utf8(text) {
+          return unescape(encodeURIComponent(text))
+            .split("")
+            .map(function (c) {
+              return c.charCodeAt(0);
+            });
+        }
+        var key = [];
+        var hash = location.hash.slice(1);
+        for (var n = 0; n + 1 < hash.length; n += 2) {
+          key.push(parseInt(hash.slice(n, n + 2), 16));
+        }
+        function lock(text, time) {
+          var data = utf8(text);
+          while (data.length < 320) {
+            data.push(32);
+          }
+          var locked = data.map(function (b) {
+            return b;
+          });
+          for (var o = 0; o < data.length; o += 32) {
+            var stream = sha256(key.concat(utf8("s" + time + "." + o / 32)));
+            for (var i = 0; i < 32 && o + i < data.length; i++) {
+              locked[o + i] = data[o + i] ^ stream[i];
+            }
+          }
+          return hex(locked) + "." + hex(sha256(key.concat(utf8("m" + time + ".")).concat(locked)));
+        }
+        window.sduLock = { sha256: sha256, hex: hex, utf8: utf8, lock: lock };
+        var says = document.getElementById("says");
+        var go = document.getElementById("go");
+        var WORDS = {
+          ready: "تم الربط ✓ شف الشاشة.",
+          refused: "المسجّل رفض الاسم أو كلمة السر. تأكد منها وجرب مرة ثانية.",
+          locked: "المسجّل قفل هذا المستخدم مؤقتًا من كثرة المحاولات. انتظر نص ساعة.",
+          unreachable: "ما لقيت المسجّل في الشبكة. اكتب عنوانه وجرب.",
+          closed: "انتهى وقت الباركود. افتحه من الشاشة من جديد.",
+        };
+        function ask(method, path, body, done) {
+          var r = new XMLHttpRequest();
+          r.open(method, path);
+          r.timeout = 45000;
+          r.onload = function () {
+            try {
+              done(JSON.parse(r.responseText));
+            } catch (e) {
+              done({ status: "closed" });
+            }
+          };
+          r.onerror = r.ontimeout = function () {
+            done({ status: "closed" });
+          };
+          r.send(body);
+        }
+        if (key.length !== 16) {
+          says.textContent = WORDS.closed;
+          go.disabled = true;
+        }
+        document.getElementById("form").addEventListener("submit", function (event) {
+          event.preventDefault();
+          go.disabled = true;
+          says.textContent = "يربط…";
+          ask("GET", "/time", null, function (at) {
+            if (at.status === "closed") {
+              says.textContent = WORDS.closed;
+              return;
+            }
+            var typed = JSON.stringify({
+              address: document.getElementById("address").value.trim(),
+              user: document.getElementById("user").value.trim(),
+              password: document.getElementById("password").value,
+            });
+            ask("POST", "/link", lock(typed, at.time), function (answer) {
+              says.textContent = WORDS[answer.status] || WORDS.closed;
+              go.disabled = answer.status === "ready" || answer.status === "closed";
+              if (answer.status === "ready") {
+                document.getElementById("form").hidden = true;
+              }
+            });
+          });
+        });
+      })();
+    </script>
+  </body>
+</html>

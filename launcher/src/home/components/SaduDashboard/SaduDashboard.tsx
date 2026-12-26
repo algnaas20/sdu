@@ -1,6 +1,6 @@
 import { Fragment } from "preact";
 import { createPortal, memo } from "preact/compat";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { shareSaduIdleChoices } from "../../../platform/tizen/saduIdleChoices";
 import {
@@ -12,12 +12,17 @@ import {
   untilTaken,
 } from "../../../platform/tizen/saduSystem";
 import { setNativeScreensaver } from "../../../platform/tizen/setNativeScreensaver";
+import { shownCameras } from "../../../shared/cameras/cameras";
+import { useCameras } from "../../../shared/cameras/useCameras";
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { isMediaPlaying } from "../../../shared/mediaPlaying";
 import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 import { tvSystem } from "../../../shared/tvSystem";
 import type { HomeEnvironment } from "../../types";
+import { cameraOfKey } from "../CamerasCard/cameraKeys";
+import { CamerasCard } from "../CamerasCard/CamerasCard";
+import { CamerasPage } from "../CamerasPage/CamerasPage";
 import { HomeControl } from "../HomeControl/HomeControl";
 
 import {
@@ -101,8 +106,15 @@ export const SaduDashboard = memo(
     } = useSaduIdle({
       enabled: preferences.saduIdleEnabled,
       minutes: preferences.saduIdleMinutes,
-      mediaPlaying: () => isMediaPlaying(inputPlayback),
+      mediaPlaying: () => camera !== undefined || isMediaPlaying(inputPlayback),
     });
+    const recorder = useCameras();
+    // What may lie over the cameras of Home: the menu of an app, and the first question of all.
+    const covered =
+      useStoreSelector(env.state, (state) => state.menu !== null) || preferences.saduSound === null;
+    const cameras = preferences.saduCameras ? shownCameras(recorder.cameras, preferences.saduCameraHidden) : [];
+    // The camera that fills the screen.
+    const [camera, setCamera] = useState<number>();
     const matchKeys = useRef<(key: string) => boolean>(null);
     // The card whose details are on screen; it outlives `card` while the sheet shrinks back.
     const [shown, setShown] = useState<Card>();
@@ -142,6 +154,48 @@ export const SaduDashboard = memo(
       }
       return key === "sadu-weather" ? t("sadu.weatherOf", { city: saduCityName() }) : teamTitle(teamSlot(key));
     };
+    useEffect(() => {
+      const press = (event: Event) => setCamera((shownNow) => cameraOfKey((event as CustomEvent<string>).detail) ?? shownNow);
+      // A notice over an app was answered, now or while the page was still starting.
+      const notice = () => {
+        const wanted = tvSystem().cameras?.wanted?.();
+        if (wanted) {
+          setCamera(wanted);
+        }
+      };
+      notice();
+      window.addEventListener("sadu-card", press);
+      window.addEventListener("sdu-camera-open", notice);
+      return () => {
+        window.removeEventListener("sadu-card", press);
+        window.removeEventListener("sdu-camera-open", notice);
+      };
+    }, []);
+    const closeCamera = useCallback(() => {
+      setCamera(undefined);
+      tvSystem().cameras?.back?.();
+      window.requestAnimationFrame(() => env.bridge.focus());
+    }, [env]);
+    useEffect(() => {
+      if (camera === undefined) {
+        return;
+      }
+      window.addEventListener("sdu-home", closeCamera);
+      return () => window.removeEventListener("sdu-home", closeCamera);
+    }, [camera, closeCamera]);
+    useEffect(() => {
+      tvSystem().cameras?.configure({
+        on: preferences.saduCameras,
+        alerts: preferences.saduCameraAlerts,
+        hidden: preferences.saduCameraHidden,
+        names: preferences.saduCameraNames,
+      });
+    }, [
+      preferences.saduCameraAlerts,
+      preferences.saduCameraHidden,
+      preferences.saduCameraNames,
+      preferences.saduCameras,
+    ]);
     useEffect(() => {
       const update = () => setPageVisible(!document.hidden);
       document.addEventListener("visibilitychange", update);
@@ -351,6 +405,16 @@ export const SaduDashboard = memo(
               </HomeControl>
             )}
           </div>
+          {cameras.length > 0 && (
+            <CamerasCard
+              env={env}
+              cameras={cameras}
+              names={preferences.saduCameraNames}
+              place={preferences.saduCameraPlace}
+              visible={visible}
+              active={visible && pageVisible && !idle && !card && camera === undefined && !covered}
+            />
+          )}
           <div class={styles.right}>
             {preferences.showWeather && (
               <HomeControl
@@ -475,6 +539,15 @@ export const SaduDashboard = memo(
             </div>
           </div>
         </section>
+        {camera !== undefined && cameras.length > 0 && (
+          <CamerasPage
+            cameras={cameras}
+            names={preferences.saduCameraNames}
+            first={camera}
+            now={now}
+            onClose={closeCamera}
+          />
+        )}
         <DetailSheet
           open={Boolean(card)}
           kind={shown}

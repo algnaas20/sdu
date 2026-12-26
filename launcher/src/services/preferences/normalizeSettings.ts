@@ -1,4 +1,5 @@
 import type { SaduTeam, SettingsDefaults, SettingsPreferences, WeatherLocation } from "../../contracts/preferences";
+import { CAMERA_PLACES } from "../../shared/cameras/cameras";
 import { HOME_LAYOUT_IDS } from "../../shared/homeLayout";
 import { SOUND_CHOICES } from "../../shared/navigationSound/tones";
 
@@ -161,6 +162,11 @@ export const normalizeSettings = (
       SADU_CLOSE_HOURS.includes(data.saduBackgroundCloseHours as (typeof SADU_CLOSE_HOURS)[number])
         ? data.saduBackgroundCloseHours
         : defaults.saduBackgroundCloseHours,
+    saduCameras: boolean(data.saduCameras, defaults.saduCameras),
+    saduCameraAlerts: boolean(data.saduCameraAlerts, defaults.saduCameraAlerts),
+    saduCameraHidden: dictionary<boolean>(data.saduCameraHidden, "boolean"),
+    saduCameraNames: dictionary<string>(data.saduCameraNames, "string"),
+    saduCameraPlace: choice(data.saduCameraPlace, CAMERA_PLACES, defaults.saduCameraPlace),
     saduIdleOverHdmi: boolean(data.saduIdleOverHdmi, defaults.saduIdleOverHdmi),
     saduRemoteRemap: boolean(data.saduRemoteRemap, defaults.saduRemoteRemap),
     saduSettingsMenu: boolean(data.saduSettingsMenu, defaults.saduSettingsMenu),

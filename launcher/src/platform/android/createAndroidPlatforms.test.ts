@@ -17,6 +17,15 @@ import {
 const keyOnly: Translate = (key) => key;
 
 const bridge = (apps: string, health = "{}"): SduAndroidBridge => ({
+  cameraBack: vi.fn(),
+  cameraChoice: vi.fn(),
+  cameraEvents: () => "[]",
+  cameraLink: vi.fn(),
+  cameraPhone: vi.fn(),
+  cameras: () => "{}",
+  cameraShow: vi.fn(),
+  cameraUnlink: vi.fn(),
+  cameraWanted: () => 0,
   allow: vi.fn(),
   allowed: () => true,
   refused: () => false,

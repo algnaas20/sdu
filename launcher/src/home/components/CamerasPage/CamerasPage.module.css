@@ -1,0 +1,189 @@
+.page {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 60;
+  outline: none;
+  background: #000;
+  color: #fff1dc;
+  direction: rtl;
+  font:
+    26px "Sadu Plex",
+    sans-serif;
+}
+
+.page[data-outside] {
+  background: none;
+}
+
+.pictures {
+  display: flex;
+  height: 100%;
+  flex-wrap: wrap;
+  align-content: center;
+  align-items: center;
+  justify-content: center;
+}
+
+.frame {
+  position: relative;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+}
+
+.pictures[data-count="2"] .frame,
+.pictures[data-count="3"] .frame,
+.pictures[data-count="4"] .frame {
+  width: 960px;
+  height: 540px;
+}
+
+.frame[data-chosen]::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border: 4px solid #ffd69e;
+}
+
+/* Small plates on a picture that moves: solid enough to be read on anything. */
+.name,
+.clock,
+.hints,
+.log {
+  border-radius: 22px;
+  background: linear-gradient(160deg, #5a3522e6, #2a170ee6);
+  box-shadow: inset 0 1px 0 #ffe9cf66;
+}
+
+.name {
+  position: absolute;
+  top: 40px;
+  right: 44px;
+  display: flex;
+  align-items: center;
+  height: 60px;
+  padding: 0 24px;
+  font:
+    600 30px "Sadu Kufi",
+    sans-serif;
+}
+
+.pictures[data-count="2"] .name,
+.pictures[data-count="3"] .name,
+.pictures[data-count="4"] .name {
+  top: 16px;
+  right: 18px;
+  height: 48px;
+  padding: 0 18px;
+  font-size: 23px;
+}
+
+.name small {
+  margin-right: 14px;
+  color: #ffd69e;
+  font:
+    24px "Sadu Plex",
+    sans-serif;
+}
+
+.live {
+  width: 13px;
+  height: 13px;
+  margin-left: 13px;
+  border-radius: 50%;
+  background: #e2574a;
+}
+
+.live[data-recorded] {
+  background: #ffd69e;
+}
+
+.clock {
+  position: absolute;
+  top: 40px;
+  left: 44px;
+  height: 60px;
+  padding: 0 24px;
+  line-height: 60px;
+}
+
+.hints {
+  position: absolute;
+  bottom: 36px;
+  left: 50%;
+  display: flex;
+  height: 56px;
+  margin: 0;
+  padding: 0 14px;
+  align-items: center;
+  white-space: nowrap;
+  color: #e9ceb5;
+  font-size: 23px;
+  transform: translateX(-50%);
+}
+
+.hints span {
+  padding: 0 16px;
+}
+
+.log {
+  position: absolute;
+  top: 120px;
+  left: 44px;
+  width: 560px;
+  min-height: 220px;
+  box-sizing: border-box;
+  padding: 22px 18px 18px;
+}
+
+.log h2 {
+  margin: 0 10px 12px;
+  font:
+    600 30px "Sadu Kufi",
+    sans-serif;
+}
+
+.log p {
+  margin: 0 10px;
+  color: #e9ceb5;
+}
+
+.log ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.log li {
+  display: flex;
+  align-items: center;
+  height: 82px;
+  padding: 0 14px;
+  border-radius: 18px;
+}
+
+.log li[data-chosen] {
+  background: #ffe9cf33;
+  box-shadow: inset 0 0 0 3px #fff1dc;
+}
+
+.log li span {
+  display: flex;
+  flex-direction: column;
+  margin-right: 16px;
+}
+
+.log strong {
+  font-weight: 600;
+}
+
+.log small {
+  color: #e9ceb5;
+  font-size: 21px;
+}

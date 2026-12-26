@@ -64,6 +64,10 @@ const controlOf = (document: Document) => {
       ? undefined
       : Array.from(document.querySelectorAll<HTMLElement>('[data-focused="true"]')).find(isVisible);
   }
+  // A page that says itself where the remote stands (the cameras).
+  if (active.hasAttribute("data-no-mark")) {
+    return undefined;
+  }
   const option = active.getAttribute("aria-activedescendant");
   return (option && document.getElementById(option)) || active.closest<HTMLElement>("[data-key]") || active;
 };
