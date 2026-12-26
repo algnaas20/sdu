@@ -1,5 +1,8 @@
 # Repository agent instructions
 
+Here to put SDU on somebody's TV, not to change its code? Follow [SDU-SETUP.md](SDU-SETUP.md) (Samsung) or
+[ANDROID.md](ANDROID.md) (Android TV) from top to bottom; the rest of this file is for work on the code.
+
 These code quality rules apply across the repository. Follow more specific instructions
 in nested `AGENTS.md` files as well.
 
