@@ -23,11 +23,48 @@ final class Motion {
 
     private Motion() {}
 
+    /** Quick at first and soft at the end: the way of everything that only goes somewhere. */
+    static double out(double part) {
+        double left = 1 - part;
+        return 1 - left * left * left;
+    }
+
+    /** A little too far and back: for what comes up or is pressed. */
+    static double spring(double part) {
+        double left = part - 1;
+        double over = 1.5;
+        return 1 + (over + 1) * left * left * left + over * left * left;
+    }
+
+    /** There and back. */
+    static double swing(double part) {
+        return Math.sin(Math.PI * part);
+    }
+
+    static double within(double part) {
+        return Math.max(0, Math.min(1, part));
+    }
+
+    /** One after the other: the part of its own way the thing at this place has gone. */
+    static double turn(double part, int place, int count, double overlap) {
+        double share = 1 / (1 + (count - 1) * (1 - overlap));
+        return within((part - place * share * (1 - overlap)) / share);
+    }
+
     static void run(String name, double seconds, DoubleConsumer step) {
         run(name, seconds, step, null);
     }
 
     static void run(String name, double seconds, DoubleConsumer step, Runnable done) {
+        time(name, seconds, part -> step.accept(out(part)), done);
+    }
+
+    static void time(String name, double seconds, DoubleConsumer step) {
+        time(name, seconds, step, null);
+    }
+
+    /** The same with the time itself, for a way that is not walked evenly. */
+    static void time(String name, double seconds, DoubleConsumer step, Runnable done) {
         Way way = new Way();
         way.length = seconds;
         way.since = SystemClock.uptimeMillis();
@@ -52,8 +89,7 @@ final class Motion {
                 continue;
             }
             double part = Math.min(1, (SystemClock.uptimeMillis() - way.since) / 1000.0 / way.length);
-            double left = 1 - part;
-            way.step.accept(1 - left * left * left);
+            way.step.accept(part);
             if (part >= 1 && WAYS.get(entry.getKey()) == way) {
                 WAYS.remove(entry.getKey());
                 if (way.done != null) {

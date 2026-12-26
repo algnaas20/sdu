@@ -48,6 +48,10 @@ abstract class GlassScreen {
     private final double[] stand = new double[4];
     private GlassStage.Sheet bubble;
     private String bubbleFor = "";
+    /** How far what lies on the panel is still from its place. */
+    protected double aside;
+    protected static final double SWOLLEN = 1.16;
+    private GlassStage.Mark[] swollen = {};
     private int asked;
 
     GlassScreen(GlassMenu menu) {
@@ -85,8 +89,8 @@ abstract class GlassScreen {
         return sheet;
     }
 
-    /** With a way: further in or back again; without one the whole menu is coming up. */
-    void arrive(boolean way) {
+    /** 1 further in, -1 back again, 0 with the menu itself. */
+    void arrive(int way) {
         if (frame == null) {
             frame = whole(glass.stage);
             body = whole(frame);
@@ -94,15 +98,25 @@ abstract class GlassScreen {
             draw();
         }
         frame.light(1);
-        if (way) {
-            Motion.run("arrive", .17, part -> {
-                if (frame != null) {
-                    frame.light(part);
-                }
-            });
-            look();
+        if (way == 0) {
+            bloom();
+            return;
         }
+        // Further in comes from the side the arrow points to, back again from the other.
+        double from = (glass.rightToLeft() ? -54 : 54) * way;
+        Motion.time("arrive", .24, part -> {
+            if (alive()) {
+                frame.light(part * 2.2);
+                aside = from * (1 - Motion.out(part));
+                body.shift(aside, body.offsetY);
+                over.shift(aside, over.offsetY);
+            }
+        });
+        look();
     }
+
+    /** The first moment of the menu. */
+    protected void bloom() {}
 
     /** Something lies over it; it waits as it is. */
     void rest() {
@@ -117,6 +131,8 @@ abstract class GlassScreen {
         Motion.stop("ring" + mine);
         Motion.stop("scroll" + mine);
         Motion.stop("ground" + mine);
+        Motion.stop("swell" + mine);
+        Motion.stop("dip" + mine);
         if (frame != null) {
             frame.delete();
         }
@@ -185,7 +201,58 @@ abstract class GlassScreen {
         }
     }
 
+    /** What swells while the remote stands on a stop: its icon. */
+    protected GlassStage.Mark swelling(Stop stop) {
+        return null;
+    }
+
+    private boolean isSwollen(GlassStage.Mark mark) {
+        return swollen.length > 0 && swollen[0] == mark;
+    }
+
+    protected void swell(Stop stop, boolean jump) {
+        GlassStage.Mark next = swelling(stop);
+        GlassStage.Mark before = swollen.length == 0 || swollen[0] == next ? null : swollen[0];
+        swollen = next == null ? new GlassStage.Mark[0] : new GlassStage.Mark[] {next};
+        if (jump) {
+            if (before != null) {
+                before.grow(1);
+            }
+            if (next != null) {
+                next.grow(SWOLLEN);
+            }
+            return;
+        }
+        double from = next == null ? 1 : next.grown();
+        double back = before == null ? 1 : before.grown();
+        Motion.time(mine("swell"), .3, part -> {
+            if (next != null) {
+                next.grow(from + (SWOLLEN - from) * Motion.spring(part));
+            }
+            if (before != null) {
+                before.grow(back + (1 - back) * Motion.out(part));
+            }
+        });
+    }
+
+    /** Pressed: it gives way for a moment. */
+    protected void dip(GlassStage.Mark... marks) {
+        Motion.stop(mine("swell"));
+        Motion.time(mine("dip"), .26, part -> {
+            double now = part * 1.6;
+            double given = 1 - .18 * Motion.swing(Math.min(1, now)) + .05 * Motion.swing(Math.max(0, now - .6));
+            for (GlassStage.Mark mark : marks) {
+                mark.grow((isSwollen(mark) ? SWOLLEN : 1) * given);
+            }
+        }, () -> {
+            for (GlassStage.Mark mark : marks) {
+                mark.grow(isSwollen(mark) ? SWOLLEN : 1);
+            }
+        });
+    }
+
     protected void landed(Stop stop) {
+        swell(stop, false);
         hideBubble();
         int turn = ++asked;
         if (!stop.help.isEmpty()) {

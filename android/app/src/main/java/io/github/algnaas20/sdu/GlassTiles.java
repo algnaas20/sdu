@@ -21,6 +21,15 @@ final class GlassTiles extends GlassScreen {
     private List<TvSettings.Setting> tiles = new ArrayList<>();
     private int page;
     private final List<GlassStage.Mark> dots = new ArrayList<>();
+
+    /** What a button of the page is drawn with. */
+    private static final class Look {
+        GlassStage.Mark glass;
+        GlassStage.Mark icon;
+        final List<GlassStage.Mark> words = new ArrayList<>();
+    }
+
+    private final List<Look> looks = new ArrayList<>();
     private final List<Stop> pills = new ArrayList<>();
     private final List<Stop> tabs = new ArrayList<>();
     private GlassStage.Mark label;
@@ -86,6 +95,36 @@ final class GlassTiles extends GlassScreen {
         }
     }
 
+    @Override
+    protected GlassStage.Mark swelling(Stop stop) {
+        int index = stops.indexOf(stop);
+        return index >= 0 && index < looks.size() ? looks.get(index).icon : null;
+    }
+
+    private void pressed() {
+        int index = stops.indexOf(at);
+        if (index >= 0 && index < looks.size()) {
+            dip(looks.get(index).glass, looks.get(index).icon);
+        }
+    }
+
+    /** The buttons come up one after the other, once, when the menu opens. */
+    @Override
+    protected void bloom() {
+        Motion.time("bloom", .46, part -> {
+            for (int index = 0; index < looks.size(); index++) {
+                Look look = looks.get(index);
+                double own = Motion.turn(part, index, looks.size(), .72);
+                double size = .45 + .55 * Motion.spring(own);
+                look.glass.grow(size);
+                look.icon.grow(size * (stops.indexOf(at) == index ? SWOLLEN : 1));
+                for (GlassStage.Mark mark : look.words) {
+                    mark.show(own > .45);
+                }
+            }
+        });
+    }
+
     /** The one that is shown already does nothing. */
     private void tab(String icon, double x, boolean here, Runnable press) {
         glass.picture(frame, "tab", x, 740, 68, 68);
@@ -109,11 +148,15 @@ final class GlassTiles extends GlassScreen {
     }
 
     private void turn(int to, boolean jump) {
+        boolean onward = to > page;
         page = to;
         if (!jump) {
-            Motion.run("page", .18, part -> {
+            double from = (glass.rightToLeft() == onward ? -70 : 70);
+            Motion.stop("bloom");
+            Motion.time("page", .26, part -> {
                 if (alive()) {
-                    body.light(part);
+                    body.light(part * 2);
+                    body.shift(from * (1 - Motion.out(part)), 0);
                 }
             });
         }
@@ -141,28 +184,34 @@ final class GlassTiles extends GlassScreen {
             return;
         }
         int focused = stops.indexOf(at);
+        Motion.stop(mine("dip"));
         body.clear();
         stops.clear();
+        looks.clear();
         dots();
         for (int index = page * 6; index < Math.min(tiles.size(), page * 6 + 6); index++) {
             TvSettings.Setting tile = tiles.get(index);
             double x = column(index);
             double y = row(index);
-            glass.picture(body, tile.on ? "tile-on" : "tile", x - 42, y - 42, 84, 84);
+            Look look = new Look();
+            looks.add(look);
+            look.glass = glass.picture(body, tile.on ? "tile-on" : "tile", x - 42, y - 42, 84, 84);
             int options = tile.options.size();
             boolean several = options > 1 && options < 8;
             GlassStage.Mark icon = glass.picture(body, "icon-" + tile.icon, x - 20, y - 20 - (several ? 5 : 0), 40, 40);
+            look.icon = icon;
             icon.tint(tile.on ? 0xFF3C1C12 : tile.enabled ? 0xFFFFFFFF : 0x66FFFFFF);
             for (int dot = 0; several && dot < options; dot++) {
                 boolean chosen = tile.options.get(dot).equals(tile.value);
                 GlassStage.Mark mark = glass.picture(body, chosen ? "dot-on" : "dot-off",
                         x + (options - 1) * 4.5 - dot * 9 - 3, y + 24, 6, 6);
+                look.words.add(mark);
                 if (tile.on) {
                     mark.tint(chosen ? 0xFF2A1510 : 0xFF5A3222);
                 }
             }
-            glass.line(body, tile.name, x, y + 67, 23, tile.enabled ? GlassStage.CREAM : GlassStage.FAINT, 196, false,
-                    GlassStage.Side.MIDDLE);
+            look.words.add(glass.line(body, tile.name, x, y + 67, 23, tile.enabled ? GlassStage.CREAM : GlassStage.FAINT,
+                    196, false, GlassStage.Side.MIDDLE));
             Stop stop = new Stop(x - 46, y - 46, 92, 92);
             stop.ring = "round";
             stop.id = tile.id;
@@ -173,6 +222,7 @@ final class GlassTiles extends GlassScreen {
         if (focused >= 0 && !stops.isEmpty()) {
             at = stops.get(Math.min(focused, stops.size() - 1));
             value();
+            swell(at, true);
         }
     }
 
@@ -185,6 +235,7 @@ final class GlassTiles extends GlassScreen {
             // Shown at once; the TV is told behind it.
             tile.next();
             repaint();
+            pressed();
             writing++;
             menu.work(() -> {
                 tile.write();
@@ -196,6 +247,7 @@ final class GlassTiles extends GlassScreen {
             });
             return;
         }
+        pressed();
         menu.open(tile);
     }
 
@@ -299,6 +351,7 @@ final class GlassTiles extends GlassScreen {
                 repaint();
                 if (empty && !stops.isEmpty()) {
                     focus(stops.get(0), true);
+                    bloom();
                 }
             });
         });
@@ -308,6 +361,7 @@ final class GlassTiles extends GlassScreen {
     void leave() {
         super.leave();
         dots.clear();
+        looks.clear();
         pills.clear();
         tabs.clear();
         value = null;

@@ -65,6 +65,7 @@ final class GlassStage {
         private StaticLayout block;
         private int colour = 0xFFFFFFFF;
         private boolean visible = true;
+        private double grown = 1;
 
         private Mark(Sheet sheet) {
             this.sheet = sheet;
@@ -79,6 +80,16 @@ final class GlassStage {
         void resize(double wide, double high) {
             width = wide;
             height = high;
+            sheet.changed();
+        }
+
+        double grown() {
+            return grown;
+        }
+
+        /** A picture larger or smaller than it lies there, about its own middle. */
+        void grow(double times) {
+            grown = times;
             sheet.changed();
         }
 
@@ -108,7 +119,14 @@ final class GlassStage {
             if (picture != null) {
                 paint.setAlpha(alpha);
                 paint.setColorFilter((colour & 0xFFFFFF) == 0xFFFFFF ? null : new LightingColorFilter(colour, 0));
-                stretch(canvas, left, top, paint);
+                if (grown == 1) {
+                    stretch(canvas, left, top, paint);
+                } else {
+                    canvas.save();
+                    canvas.scale((float) grown, (float) grown, left + (float) width / 2, top + (float) height / 2);
+                    stretch(canvas, left, top, paint);
+                    canvas.restore();
+                }
                 return;
             }
             if (radius > 0) {

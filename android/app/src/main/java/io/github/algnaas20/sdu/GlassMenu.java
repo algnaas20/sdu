@@ -98,6 +98,8 @@ final class GlassMenu {
     // ---- A page of the TV's own, drawn anew (SettingsSkin): the keys are not ours then. ------------------------------------
 
     private boolean reflecting;
+    /** The TV's own pages he came through, by their titles. */
+    private final List<String> trail = new ArrayList<>();
 
     void veil(boolean behind) {
         if (shown) {
@@ -133,7 +135,13 @@ final class GlassMenu {
         clear();
         GlassList page = new GlassList(this, title == null ? say("تأكيد", "Please confirm") : title, groups, focus);
         open.add(page);
-        page.arrive(true);
+        // Back on a page he came through: it comes from the other side.
+        int known = trail.indexOf(title);
+        if (known >= 0) {
+            trail.subList(known, trail.size()).clear();
+        }
+        trail.add(title);
+        page.arrive(known >= 0 ? -1 : 1);
     }
 
     // ---- Opening and closing ----------------------------------------------------------------------------------------------
@@ -196,7 +204,7 @@ final class GlassMenu {
         }
         GlassScreen first = new GlassTiles(this, wantsSources);
         open.add(first);
-        first.arrive(false);
+        first.arrive(0);
         first.look();
         Motion.run("stage", .2, part -> glass.stage.light(from + (1 - from) * part));
     }
@@ -226,6 +234,7 @@ final class GlassMenu {
         if (shown) {
             shown = false;
             held = 0;
+            trail.clear();
             if (skin != null) {
                 skin.veil(false);
             }
@@ -247,7 +256,7 @@ final class GlassMenu {
     void go(GlassScreen screen) {
         open.get(open.size() - 1).rest();
         open.add(screen);
-        screen.arrive(true);
+        screen.arrive(1);
     }
 
     void back() {
@@ -256,7 +265,7 @@ final class GlassMenu {
             return;
         }
         open.remove(open.size() - 1).leave();
-        open.get(open.size() - 1).arrive(true);
+        open.get(open.size() - 1).arrive(-1);
     }
 
     boolean top(GlassScreen screen) {

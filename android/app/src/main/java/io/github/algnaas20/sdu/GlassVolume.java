@@ -58,8 +58,13 @@ final class GlassVolume {
     private boolean shown;
     private double drawn;
     private double slide;
+    private double lift;
+    /** The light on the last thread that was woven, going out. */
+    private double glow;
+    private GlassStage.Mark crest;
     private int level = -1;
     private boolean silent;
+    private boolean wasSilent;
     /** What was read last, and the way it went since without us: the TV's own answer to the press on its way here. */
     private int known = -1;
     private int went;
@@ -70,6 +75,8 @@ final class GlassVolume {
     private final Runnable hide = this::hide;
 
     private GlassStage mark;
+    /** Its glass, the light on it, and the crossed loudspeaker. */
+    private GlassStage.Mark[] drop;
     private boolean marked;
     private int markTurn;
     private int markAt = -1000;
@@ -191,6 +198,12 @@ final class GlassVolume {
     private void first(int code) {
         int way = code == KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1;
         look();
+        if (known == (way > 0 ? audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC) : 0) && went == 0) {
+            open();
+            say();
+            bump(way);
+            return;
+        }
         if (went == way && SystemClock.uptimeMillis() - wentAt < BY_ITSELF_MS * 2) {
             went = 0;
             quiet = 0;
@@ -249,6 +262,8 @@ final class GlassVolume {
         woven = bar.sheet(stage);
         bar.picture(woven, "volume-weave", ROOM + 14, ROOM + BAND_TOP, 30, BAND_HEIGHT);
         number = bar.line(stage, "0", ROOM + WIDTH / 2.0, ROOM + 42, 28, GlassStage.CREAM, WIDTH, false, GlassStage.Side.MIDDLE);
+        crest = bar.picture(stage, "volume-crest", ROOM + 14, ROOM, 30, 40);
+        crest.tint(0x00FFFFFF);
         icon = bar.picture(stage, "volume-on", ROOM + 15, ROOM + 374, 28, 28);
     }
 
@@ -264,12 +279,11 @@ final class GlassVolume {
         level = -1;
         mark(false);
         double from = bar.stage.light();
-        Motion.run("volume-stage", .16, part -> {
-            bar.stage.light(from + (1 - from) * part);
-            slide = -14 * (1 - bar.stage.light());
-            bar.stage.shift(slide, 0);
-            woven.shift(slide, 0);
-            weave(drawn);
+        lift = 0;
+        Motion.time("volume-stage", .3, part -> {
+            bar.stage.light(from + (1 - from) * Math.min(1, part * 2));
+            slide = -40 * (1 - from) * (1 - Motion.spring(part));
+            lie();
         });
     }
 
@@ -298,25 +312,69 @@ final class GlassVolume {
             return;
         }
         boolean first = level < 0;
+        boolean turned = silent != wasSilent;
+        int way = Integer.compare(now, level);
         level = now;
+        wasSilent = silent;
         if (!number.text.equals(String.valueOf(now))) {
             bar.write(number, String.valueOf(now), ROOM + WIDTH / 2.0, ROOM + 42, WIDTH, GlassStage.Side.MIDDLE);
         }
         number.tint(silent ? GlassStage.FAINT : GlassStage.CREAM);
-        bar.change(icon, silent ? "volume-off" : "volume-on");
+        int most = Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        bar.change(icon, silent ? "volume-off" : now * 3 < most ? "volume-low" : "volume-on");
         double from = drawn;
-        double to = silent ? 0 : now / (double) Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        double to = silent ? 0 : now / (double) most;
         if (first) {
             weave(to);
-        } else {
-            Motion.run("volume-band", .14, part -> weave(from + (to - from) * part));
+            return;
         }
+        if (turned) {
+            // Off and on again: it unravels, and is woven anew.
+            boolean off = silent;
+            Motion.time("volume-band", off ? .3 : .42,
+                    part -> weave(from + (to - from) * (off ? Motion.out(part) : Motion.spring(part))));
+            Motion.time("volume-icon", .32, part -> icon.grow(.4 + .6 * Motion.spring(part)));
+            if (off) {
+                return;
+            }
+        } else if (way == 0) {
+            return;
+        } else {
+            // A step is quick, so that a held key runs on without a stop.
+            Motion.run("volume-band", .16, part -> weave(from + (to - from) * part));
+            Motion.time("volume-icon", .2, part -> icon.grow(1 + (way > 0 ? .24 : -.18) * Motion.swing(part)));
+            // The figure rolls in from below when it gets louder, from above when it gets softer.
+            double rest = ROOM + 42 - number.height / 2;
+            Motion.run("volume-number", .15, part -> number.moveTo(number.x, rest + way * 13 * (1 - part)));
+        }
+        Motion.time("volume-crest", .6, part -> {
+            glow = 1 - part;
+            lie();
+        });
     }
 
     private void weave(double part) {
         drawn = part;
-        double high = Math.round(BAND_HEIGHT * part);
-        woven.cut(ROOM + slide, ROOM + BAND_TOP + BAND_HEIGHT - high, WIDTH, high);
+        lie();
+    }
+
+    /** At the end of the way it gives a little and comes back: he feels that there is no more. */
+    private void bump(int way) {
+        Motion.time("volume-bump", .24, part -> {
+            lift = -way * 9 * Motion.swing(part) * (1 - part * .4);
+            lie();
+        });
+    }
+
+    /** Everything at its place: the bar on its way in or at its end, the band as high as it is woven, its last thread. */
+    private void lie() {
+        double high = Math.round(BAND_HEIGHT * Motion.within(drawn));
+        double top = ROOM + BAND_TOP + BAND_HEIGHT - high;
+        bar.stage.shift(slide, lift);
+        woven.shift(slide, lift);
+        woven.cut(ROOM + slide, top + lift, WIDTH, high);
+        crest.moveTo(crest.x, top - 20);
+        crest.tint((int) (high > 0 && high < BAND_HEIGHT ? glow * 230 : 0) << 24 | 0xFFFFFF);
     }
 
     // ---- While the sound is off: it fades and comes back at another height, so that nothing burns into the panel. -------
@@ -331,9 +389,11 @@ final class GlassVolume {
             if (mark == null) {
                 mark = new GlassStage(context, "SDU mute", true, MARK_LEFT - ROOM, MARK_TOP - ROOM, MARK + ROOM * 2,
                         MARK + ROOM * 2);
-                mark.picture(mark.stage, "mute-body", 0, 0, MARK + ROOM * 2, MARK + ROOM * 2).tint(bodyTint);
-                mark.picture(mark.stage, "mute-light", ROOM, ROOM, MARK, MARK);
-                mark.picture(mark.stage, "volume-off", ROOM + (MARK - 28) / 2.0, ROOM + (MARK - 28) / 2.0, 28, 28);
+                drop = new GlassStage.Mark[] {
+                        mark.picture(mark.stage, "mute-body", 0, 0, MARK + ROOM * 2, MARK + ROOM * 2),
+                        mark.picture(mark.stage, "mute-light", ROOM, ROOM, MARK, MARK),
+                        mark.picture(mark.stage, "volume-off", ROOM + (MARK - 28) / 2.0, ROOM + (MARK - 28) / 2.0, 28, 28)};
+                drop[0].tint(bodyTint);
                 mark.stage.light(0);
             }
             come(mine);
@@ -364,7 +424,14 @@ final class GlassVolume {
         if (!mark.show()) {
             return;
         }
-        Motion.run("mute", FADE, part -> mark.stage.light(part));
+        // A drop that forms: glass first, the loudspeaker a moment later.
+        Motion.time("mute", FADE, part -> {
+            mark.stage.light(part * 1.8);
+            double size = .6 + .4 * Motion.spring(Math.min(1, part * 1.25));
+            drop[0].grow(size);
+            drop[1].grow(size);
+            drop[2].grow(.3 + .7 * Motion.spring(Motion.within(part * 1.4 - .4)));
+        });
         main.postDelayed(() -> {
             if (mine == markTurn) {
                 Motion.run("mute", FADE, part -> mark.stage.light(1 - part), () -> {
