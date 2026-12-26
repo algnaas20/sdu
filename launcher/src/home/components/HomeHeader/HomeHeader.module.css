@@ -265,7 +265,16 @@
 
 /* While settings are open the gear glows and turns: the panel has just dropped out of it. */
 .shortcut > svg {
-  transition: transform var(--motion-duration-sadu-grow) var(--motion-easing-sadu-grow);
+  transition: transform var(--motion-duration-sadu-pop) var(--motion-easing-sadu-pop);
+}
+
+/* Under the remote the gear turns a notch and the house swells. */
+.shortcut[data-focused="true"] > svg {
+  transform: rotate(45deg) scale(1.08);
+}
+
+.nativeShortcut[data-focused="true"] > svg {
+  transform: scale(1.2);
 }
 
 .shortcut[data-settings-open="true"] {
@@ -276,7 +285,7 @@
 }
 
 .shortcut[data-settings-open="true"] > svg {
-  transform: rotate(60deg);
+  transform: rotate(120deg) scale(1.08);
 }
 
 /* Sadu clock: the header's top-left corner, its left edge in line with the prayer card below (x 106). */

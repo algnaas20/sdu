@@ -29,6 +29,14 @@
   }
 }
 
+.icon > svg {
+  transition: transform var(--motion-duration-sadu-pop) var(--motion-easing-sadu-pop);
+}
+
+.card[data-focused="true"] > .icon > svg {
+  transform: scale(1.16);
+}
+
 .icon {
   display: flex;
   flex: 0 0 72px;

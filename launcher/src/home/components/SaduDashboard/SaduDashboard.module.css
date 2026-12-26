@@ -262,6 +262,30 @@ html[dir="ltr"] .weave i {
   transform: perspective(1100px) rotateX(1.5deg) rotateY(-2deg);
 }
 
+/* What a card is about greets the remote: the sun or cloud, the badges one after the other, the prayer that comes next.
+   Small pictures and transform alone, so that nothing else of the card is drawn anew. */
+.weatherNow svg,
+.teamBadge,
+.prayerSteps span {
+  transition: transform var(--motion-duration-sadu-pop) var(--motion-easing-sadu-pop);
+}
+
+.card[data-focused="true"] .weatherNow svg {
+  transform: rotate(-10deg) scale(1.2);
+}
+
+.match[data-focused="true"] .teamBadge {
+  transform: scale(1.14);
+}
+
+.match[data-focused="true"] [data-match-team]:last-of-type .teamBadge {
+  transition-delay: 0.07s;
+}
+
+.card[data-focused="true"] .prayerSteps span[data-state="next"] {
+  transform: translateY(-2px) scale(1.12);
+}
+
 html[data-performance-mode="true"] .left .card,
 html[data-performance-mode="true"] .right .card,
 html[data-performance-mode="true"] .scoreboard .match {

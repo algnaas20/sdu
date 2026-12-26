@@ -304,6 +304,23 @@
   top: 18px;
 }
 
+/* Under the remote the app comes a step nearer inside its glass; the tile itself keeps its place, and the mark round it. */
+.localLogo img,
+.libraryTile [data-app-artwork],
+.dockTile [data-app-artwork],
+.libraryMark {
+  transition: transform var(--motion-duration-sadu-pop) var(--motion-easing-sadu-pop);
+}
+
+.libraryTile[data-focused="true"] .localLogo img,
+.dockTile[data-focused="true"] .localLogo img,
+.libraryTile[data-focused="true"] [data-app-artwork],
+.dockTile[data-focused="true"] [data-app-artwork],
+.libraryTile[data-focused="true"] .libraryMark,
+.dockTile[data-focused="true"] .libraryMark {
+  transform: scale(1.09);
+}
+
 [data-page="apps"] .libraryTile,
 [data-page="apps"] .libraryTile[data-focused="true"],
 [data-page="home"] .dockTile {
