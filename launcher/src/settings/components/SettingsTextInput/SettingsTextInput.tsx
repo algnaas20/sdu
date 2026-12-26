@@ -81,7 +81,7 @@ export const SettingsTextInput = ({
   useLayoutEffect(() => {
     const scroll = categoryScroll.current;
     const field = input.current?.closest("[data-key]");
-    if (!own || !writing || !scroll || !(field instanceof HTMLElement)) {
+    if (!writing || !scroll || !(field instanceof HTMLElement)) {
       return;
     }
     // What he writes in, and what is suggested under it, stay in sight above the keys.
@@ -92,7 +92,7 @@ export const SettingsTextInput = ({
       scroll.querySelector("[data-section-pane]:not([hidden])"),
     );
     return () => scroll.removeAttribute("data-over-keyboard");
-  }, [categoryScroll, own, writing]);
+  }, [categoryScroll, writing]);
   return (
     <SettingsControl class={styles.control} focusKey={focusKey} onClick={() => input.current?.focus()}>
       {prefix ? <span class={styles.prefix}>{prefix}</span> : null}

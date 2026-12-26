@@ -20,12 +20,16 @@ of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/h
   with English available.
 - Home cards for prayer times (computed on the TV for any of the built-in cities), weather and
   football matches for one to four teams you pick (with line-ups, table, cup rounds and scorers). Each card grows into its details.
-- A settings panel that drops from the gear and widens smoothly.
+- A settings panel that drops from the gear: a rail of round glass, and beside it the section it stands on, at once.
 - A screen-saver app (`SaduIdle`) that drifts a calm card around the screen.
 - An optional native watcher that remembers picture settings per app, separately for SDR and
   HDR, and handles motion-based idle detection.
-- On Samsung TVs with that watcher: SDU's own menu on the remote's Settings key, over any app or film, with the
-  same settings as Samsung's in the look of the home screen; a volume bar and a mute mark in the same look.
+- SDU's own menu on the remote's Settings key, over any app or film, with the TV's own settings in the look of the home
+  screen; a volume bar and a mute mark in the same look. On Samsung TVs with that watcher, and on Android TVs.
+- On Android TVs also: the sources on the source key, the TV's own settings pages drawn anew in SDU's glass, and a
+  keyboard for the remote with the figures always above the letters. On Samsung the keyboard serves SDU's own pages.
+- The TV turns itself off after four hours without the remote (never, 2, 4 or 6), with a notice that counts down two
+  minutes; any key keeps it on.
 - A soft sound with every key of the remote (the first start asks: one of four, or none), and one focus mark that travels from any place to the next.
 
 It was built and tested on two TVs: a Samsung S90C (Tizen 9) and a TCL Google TV (Android 14).
@@ -98,12 +102,13 @@ rest of SDU works normally.
   ```powershell
   csc -nostdlib -noconfig -target:exe -optimize+ -langversion:10 -out:sdu/watcher/bin/SaduMotionIdle.dll `
       -r:<each reference .dll> sdu/watcher/SaduMotionIdle.cs sdu/watcher/SaduAppProfiles.cs sdu/watcher/SaduNativePicture.cs sdu/watcher/SaduShell.cs sdu/watcher/SaduIdleHost.cs `
-      sdu/watcher/SaduMenuHost.cs sdu/watcher/SaduRemote.cs sdu/watcher/SaduVolumeApp.cs sdu/watcher/SaduLeftApps.cs sdu/watcher/menu/*.cs `
+      sdu/watcher/SaduMenuHost.cs sdu/watcher/SaduRemote.cs sdu/watcher/SaduVolumeApp.cs sdu/watcher/SaduLeftApps.cs sdu/watcher/SaduAway.cs sdu/watcher/menu/*.cs `
       -resource:<each file of sdu/watcher/menu/art and android/app/src/main/assets/idle/*.ttf>,<its file name>
   ```
 
   The tests (`sdu/watcher/tests/*.cs`, compiled the same way together with
-  `SaduAppProfiles.cs`, `SaduNativePicture.cs`, `SaduShell.cs`, `SaduIdleHost.cs` and `SaduMenuHost.cs`) run on a PC with any .NET 6+ runtime
+  `SaduAppProfiles.cs`, `SaduNativePicture.cs`, `SaduShell.cs`, `SaduIdleHost.cs`, `SaduMenuHost.cs`, `SaduLeftApps.cs`
+  and `SaduAway.cs`) run on a PC with any .NET 6+ runtime
   (`DOTNET_ROLL_FORWARD=Major`). `SaduMotionIdle.csproj` is provided but the tested path is the
   `csc` command above.
 - First install (once, through the root shell): [SDU-SETUP.md](SDU-SETUP.md), step 12, takes the built file out of the
@@ -125,14 +130,20 @@ rest of SDU works normally.
 - From SDU 1.2.6 the watcher also runs SDU's own menu on the remote's Settings key (`sdu/watcher/menu`), a separate
   process of the same file (`SaduMotionIdle.dll menu <language>`, about 20 MB at rest). It reads and writes every setting
   through the library Samsung's menu uses (`libsettings-datafw.so`), with the TV's own names and texts, and takes the
-  layout from `/usr/share/menu/fulljson/menu-tv.json`; what can only be done on Samsung's page (network, Bluetooth, PIN,
-  resets, updates, calibration) opens that page at the right entry. It takes the key only after it has read the TV; if it
+  layout from `/usr/share/menu/fulljson/menu-tv.json`. Resets, balance, equalizer, date, network state and what the TV is
+  are drawn here too (`SettingsExtras.cs`); what can only be done on Samsung's page (joining a network, Bluetooth, PIN,
+  updates, calibration) says «صفحة سامسونج» under its name and opens that page at the right entry. It takes the key only after it has read the TV; if it
   ever stops or hangs, or a firmware lacks one of the functions it needs, the key is Samsung's again. While Samsung's own
   Home is on the screen (the button at the top) the key stays Samsung's as well. Switch it off in Settings «الأداء والصورة», «قائمة زر الإعدادات». Its pictures are drawn by
   `node tools/menu-art.mjs`. For a trial without changing anything on the TV, start it with `SADU_MENU_DRY=1`.
 - The same process draws the volume bar and the mute mark. Samsung's `org.tizen.volume-app` still changes the volume; it is
   only asked, with its own `disable` command, not to show its bars, and asked back whenever ours is not there (`SaduVolumeApp.cs`).
   With headphones, a soundbar, a receiver or the voice guide Samsung's bar stays. Off: Settings, «الأداء والصورة», «شريط الصوت».
+- After four hours without a key of the remote the watcher turns the TV off (`SaduAway.cs`; Settings «السكون»,
+  «إطفاء الشاشة إذا ما فيه أحد»). Two minutes before, a small notice counts down (`menu/AwayNotice.cs`); any key ends it. On
+  an HDMI source whose picture moves it waits two hours more. Samsung's own auto power off is moved to eight hours while this
+  is on, as the safety net, and put back when it is turned off (the value before is in
+  `/opt/usr/share/sadu-home/auto-power-off-before`). Status: `/tmp/sadu-away-status`.
 - Apps left in the background for 12 hours are closed to free memory (never Home, the screen saver
   or services); one that has been running for more than a day goes two hours after it was left and opens fresh. The hours
   the TV spends in standby count. Choose never, 4, 8, 12 or 24 hours in Settings «الأداء والصورة», which opens with the

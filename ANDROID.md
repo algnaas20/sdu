@@ -43,7 +43,7 @@ Everything here can be undone, and each step says how.
 4. Open it beside the current Home first, so the owner can try it:
    `adb shell am start -n io.github.algnaas20.sdu/.MainActivity`
    The first start asks which sound goes with the remote: one of four, or none (later in Settings «الرئيسية»).
-5. SDU's own settings menu, volume bar and mute mark are for Samsung TVs only; here those stay the TV's.
+5. SDU's menu on the remote's keys, its volume bar and its keyboard come with C5; until then those stay the TV's.
 
 ## C. Make SDU the Home screen
 
@@ -57,11 +57,35 @@ Everything here can be undone, and each step says how.
 3. Only if the owner asks to remove the previous launcher: copy it first
    (`adb shell pm path <package>`, then `adb pull <path> <folder on the owner's computer>`), then
    `adb uninstall <package>`. Undo: `adb install <the saved apk>`.
-4. The remote's settings key opens the TV settings (picture under «العرض والصوت»); on TCL it sends
-   key 83 or 4077, depending on the model, and SDU handles both.
+4. The remote's settings key opens SDU's menu once C5 is done, and the TV settings before that; on TCL
+   it sends key 83 or 4077, depending on the model, and SDU handles both.
 5. Allow SDU once: SDU → gear → «السكون» → «اسمح الآن», then «Always allow» on the question the TV
-   shows. With it SDU's idle card becomes the TV's screen saver, over other apps too, and casting and
-   updates work. Undo: Developer options → «Revoke USB debugging authorisations».
+   shows. With it SDU's idle card becomes the TV's screen saver, over other apps too, casting and
+   updates work, and part K below starts by itself. Undo: Developer options → «Revoke USB debugging
+   authorisations».
+
+## K. The remote's keys, the volume and the keyboard in SDU's look (from 1.2.9)
+
+After step C5 SDU gives itself, through the TV's own ADB service, `WRITE_SECURE_SETTINGS` and
+`WRITE_SETTINGS`, and turns on:
+
+| What | Switch in SDU's Settings | How it works | Off again |
+|---|---|---|---|
+| Menu on the Settings key, sources on the source key | «الأداء», «قائمة زر الإعدادات» | `KeyService`, an accessibility service: the one way an app may hear the remote over other apps. It asks for the keys and the name of the app in front, and reads a page only while the TV's settings app is there | the switch; the keys are the TV's again at once |
+| The TV's own settings pages in SDU's glass | with the menu | The TV's page stays on the screen and gets the keys; what it says is drawn anew over it (`PageReader`, `SettingsSkin`). Google's sign-in page keeps its own look | with the menu |
+| Volume bar and mute mark | «الأداء», «شريط الصوت» | On TCL's Android 11 the TV shows its bar before any app hears the key; SDU takes that window's right away: `appops set com.android.systemui SYSTEM_ALERT_WINDOW ignore` (`default` when switched off) | the switch |
+| Keyboard | «الأداء», «كيبورد SDU» | `SduKeyboard`, an input method, made the TV's default once; the one before is kept and comes back. YouTube and a few others draw their own. Words are kept on the TV only, never from password, address or number fields | the switch |
+| Off after hours without the remote | «السكون», «إطفاء الشاشة إذا ما فيه أحد» (4 hours at first) | A notice counts down two minutes, any key ends it; two hours more on an HDMI input. Android's own `attentive_timeout` moves to eight hours while this is on, and back afterwards | choose «مطفأ» |
+
+On the maker's own Home (the button at the top) all keys stay the maker's. If the TV shows Android's
+accessibility warning for SDU, tell the owner what the table says; nothing is recorded or sent.
+
+By hand, if C5 is not wanted: `adb shell pm grant io.github.algnaas20.sdu
+android.permission.WRITE_SECURE_SETTINGS`, `adb shell appops set io.github.algnaas20.sdu
+WRITE_SETTINGS allow`, then open SDU once. To take everything back at once: turn the switches off in
+SDU, or `adb shell settings delete secure enabled_accessibility_services`, `adb shell ime reset`,
+`adb shell appops set com.android.systemui SYSTEM_ALERT_WINDOW default` and
+`adb shell pm revoke io.github.algnaas20.sdu android.permission.WRITE_SECURE_SETTINGS`.
 
 ## D. A lighter Android (list first, then the owner's choice)
 
@@ -106,5 +130,7 @@ uninstall first (`adb uninstall io.github.algnaas20.sdu`), and the owner's SDU s
   (through `adb shell`): note the numbers for the owner.
 - Left alone, the TV shows SDU's idle card: `adb shell settings get secure screensaver_components`
   names `io.github.algnaas20.sdu/.SaduDream`.
+- After C5: the Settings key opens SDU's menu over an app; `adb shell settings get secure
+  default_input_method` names `io.github.algnaas20.sdu/.SduKeyboard`; the volume keys show one bar, not two.
 - If the screen stays black after SDU starts: `adb logcat -d | grep -A20 AndroidRuntime` and
   report it; undo with step C2.

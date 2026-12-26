@@ -223,6 +223,9 @@ With the root shell and the watcher installed (SDU-SETUP.md, step 12: install it
 - draws the volume bar and the mute mark in its own look (switch «شريط الصوت», same page). Samsung's `volume-app` still does the
   work and is only asked to hide its bar: never turn it off. With headphones, a soundbar, a receiver or the voice guide
   Samsung's bar stays. For half a minute after a start from no power or an update, both keys are Samsung's;
+- turns the TV off after four hours without the remote (never, 2, 4 or 6 hours; Settings «السكون»), with a notice that counts
+  down two minutes and goes with any key; on HDMI with a moving picture two hours later. While it is on, Samsung's own auto
+  power off stands at eight hours; its earlier value comes back when the owner turns ours off;
 - has a sleep timer, and can move the remote's Prime Video and Disney+ keys to Emby and YouTube
   (off by default).
 

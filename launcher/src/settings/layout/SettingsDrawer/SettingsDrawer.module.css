@@ -108,13 +108,13 @@
 
 .title {
   margin: 0;
-  -webkit-margin-end: 20px;
   font-family: "Sadu Kufi", "Sadu Plex", sans-serif;
   font-size: 36px;
   font-weight: 600;
 }
 
 .hint {
+  margin: 0 20px;
   color: var(--settings-muted);
   font-size: 21px;
 }
