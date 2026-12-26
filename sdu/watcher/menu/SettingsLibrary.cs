@@ -7,9 +7,11 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 
-public enum SettingKind { Page, Switch, Choice, Slider, Time, Facts, Away }
+public enum SettingKind { Page, Switch, Choice, Slider, Time, Date, Reset, Facts, Away }
 public sealed class Setting {
  public string Id="",Name="",Value="",Shown="",Ui="";
+ /** What is asked before a reset, in the TV's own words. */
+ public string Question="";
  public SettingKind Kind;
  public bool Enabled;
  public double Min,Max,Step;
@@ -41,6 +43,9 @@ public sealed class SettingsLibrary {
  [DllImport(Lib)] static extern byte CSharpSetItemValue(string id,string value,int preview);
  [DllImport(Lib)] static extern void CSharpGetTime(string id,int day24,out int hour,out int minute,out int half);
  [DllImport(Lib)] static extern void CSharpSetTime(string id,int day24,int hour,int minute,int half);
+ [DllImport(Lib)] static extern void CSharpGetDate(string id,out int month,out int day,out int year);
+ [DllImport(Lib)] static extern void CSharpSetDate(string id,int month,int day,int year);
+ [DllImport(Lib)] static extern byte CSharpGetMessageBoxInfoByPlugIn(string id,byte[] text,byte[] yes,byte[] no,out int buttons);
  [DllImport("libeina.so.1")] static extern int eina_init();
  [DllImport("libc.so.6")] static extern IntPtr setlocale(int category,string locale);
  [DllImport("libc.so.6")] static extern void free(IntPtr text);
@@ -49,6 +54,8 @@ public sealed class SettingsLibrary {
  readonly Dictionary<string,string[][]> pages=new();
  /** What an entry of its own app is started with: the app, then key and value in turn. */
  public readonly Dictionary<string,string[]> Apps=new();
+ /** What Samsung asks before it resets something, and what the TV asks before a change of its own: the entry's words for it. */
+ readonly Dictionary<string,string> questions=new();readonly HashSet<string> askedByTv=new();
  // The library fills buffers whose size it is never told; its own menu hands it a few hundred characters.
  readonly byte[] first=new byte[16384],second=new byte[16384];
 
@@ -73,6 +80,10 @@ public sealed class SettingsLibrary {
    pages[page.Name]=groups.Where(group=>group.Length>0).ToArray();
   }
   foreach(var item in description.RootElement.GetProperty("menuitems").EnumerateObject()){
+   if(item.Value.TryGetProperty("setting-ui",out var asks)&&asks.TryGetProperty("args",out var words1)&&words1.ValueKind==JsonValueKind.Object){
+    if(words1.TryGetProperty("content",out var question)&&question.ValueKind==JsonValueKind.String)questions[item.Name]=question.GetString();
+    if(words1.TryGetProperty("after-uistyle",out var after)&&after.ToString()=="popup.message")askedByTv.Add(item.Name);
+   }
    if(!item.Value.TryGetProperty("setting-ui",out var opens)||!opens.TryGetProperty("style",out var style)||style.GetString()!="application"||!opens.TryGetProperty("name",out var app)||app.GetString()=="")continue;
    var words=new List<string>{app.GetString()};
    if(opens.TryGetProperty("args",out var arguments)&&arguments.ValueKind==JsonValueKind.Object)foreach(var argument in arguments.EnumerateObject()){words.Add(argument.Name);words.Add(argument.Value.ToString());}
@@ -100,12 +111,17 @@ public sealed class SettingsLibrary {
    case "slider":return SettingKind.Slider;
    case "spin.time":return SettingKind.Time;
    case "information":case "slider.information":return SettingKind.Facts;
+   case "spin.date":return SettingKind.Date;
+   // The TV's own memory of everything goes only through Samsung's page.
+   case "popup.reset":return id!="self-diagnosis-reset"&&questions.ContainsKey(id)?SettingKind.Reset:SettingKind.Away;
    case "":case "page.inputsignalplus":return pages.ContainsKey(id)?SettingKind.Page:SettingKind.Away;
-   default:return ui.EndsWith("optionlist")?SettingKind.Choice:SettingKind.Away;
+   default:return ui.EndsWith("optionlist")?SettingKind.Choice:SettingsExtras.Knows(id)?SettingKind.Page:SettingKind.Away;
   }
  }
  // Drawn by Samsung's menu inside the entry before it (the days of an off timer), not an entry of its own.
  static readonly HashSet<string> Inner=new(){"offtimer1-weekcheckbox"};
+ /** Under an entry that still leads out of this menu, so that nobody is surprised by another look. */
+ public static string SamsungsPage=>SettingsMenu.Say("صفحة سامسونج","Samsung's page");
  /** Null when the TV does not show it. */
  public Setting Read(string id){
   if(Inner.Contains(id)||!Visible(id))return null;
@@ -117,6 +133,8 @@ public sealed class SettingsLibrary {
    setting.Min=CSharpGetItemMinValue(id);setting.Max=CSharpGetItemMaxValue(id);setting.Step=Math.Max(0.0001,CSharpGetItemStepValue(id));
    if(setting.Max<=setting.Min)setting.Enabled=false;
   }
+  if(setting.Kind==SettingKind.Away&&setting.Shown=="")setting.Shown=SamsungsPage;
+  if(setting.Kind==SettingKind.Reset){setting.Shown="";setting.Question=Translate(questions[id]);}
   return setting;
  }
  public const string Speakers="soundoutput";
@@ -138,6 +156,7 @@ public sealed class SettingsLibrary {
   return options;
  }
  public List<List<Setting>> Page(string id){
+  if(SettingsExtras.Knows(id))return SettingsExtras.Page(id,Enabled(id));
   var page=new List<List<Setting>>();
   if(pages.TryGetValue(id,out var groups))foreach(var group in groups){var list=group.Select(Read).Where(setting=>setting!=null&&setting.Name!="").ToList();if(list.Count>0)page.Add(list);}
   return page;
@@ -148,10 +167,22 @@ public sealed class SettingsLibrary {
  public static readonly bool Dry=Environment.GetEnvironmentVariable("SADU_MENU_DRY")!=null;
  /** False when Samsung's own page has to make this change. */
  public bool Set(string id,string value){
+  if(SettingsExtras.Set(id,value))return true;
   first[0]=second[0]=0;string now=CSharpGetItemValue(id,first,second)!=0?Text(second):"";
   if(Asks(id,now)||Asks(id,value))return false;
   if(!Dry)CSharpSetItemValue(id,value,0);return true;
  }
+ /** What the TV asks before it makes a change, with its words for yes and no; null when it asks on a page of its own. */
+ public (string Text,string Yes,string No)? Question(string id){
+  if(!askedByTv.Contains(id))return null;
+  var no=new byte[16384];first[0]=second[0]=0;
+  var text=new byte[16384];if(CSharpGetMessageBoxInfoByPlugIn(id,text,first,no,out int buttons)==0||Text(text)=="")return null;
+  return (Text(text),Text(first),buttons>1?Text(no):"");
+ }
+ /** He has said yes to it. */
+ public void Force(string id,string value){if(!Dry&&!SettingsExtras.Set(id,value))CSharpSetItemValue(id,value,0);}
+ public (int Day,int Month,int Year) Date(string id){CSharpGetDate(id,out int month,out int day,out int year);return (Math.Clamp(day,1,31),Math.Clamp(month,1,12),Math.Clamp(year,2001,2099));}
+ public void SetDate(string id,int day,int month,int year){if(!Dry)CSharpSetDate(id,month,day,year);}
  public (int Hour,int Minute) Time(string id){CSharpGetTime(id,1,out int hour,out int minute,out _);return (Math.Clamp(hour,0,23),Math.Clamp(minute,0,59));}
  public void SetTime(string id,int hour,int minute){if(!Dry)CSharpSetTime(id,1,hour,minute,hour<12?0:1);}
 }

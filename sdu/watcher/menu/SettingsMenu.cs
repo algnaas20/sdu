@@ -137,8 +137,16 @@ public static class SettingsMenu {
   if(SettingsLibrary.Dry){Close();return;}
   Close(()=>Work(()=>Commands.Run(new[]{"app_launcher","-s"}.Concat(words).ToArray())));
  }
- /** Writes a value on the library's thread, then goes on here; what Samsung asks about first is left to its own page. */
- internal static void Set(string id,Func<string> value,Action then)=>Work(()=>{bool done=library.Set(id,value());Efl.Post(()=>{if(done)then();else SamsungPage(id);});});
+ /** Writes a value on the library's thread, then goes on here; what the TV asks about first is asked here too, in its words. */
+ internal static void Set(string id,Func<string> value,Action then)=>Work(()=>{
+  string wanted=value();if(library.Set(id,wanted)){Efl.Post(then);return;}
+  var question=library.Question(id);string name=library.Name(id);
+  Efl.Post(()=>{
+   if(question==null){SamsungPage(id);return;}
+   if(!shown){then();return;}
+   Go(new AskScreen(name,question.Value.Text,question.Value.Yes,question.Value.No,()=>library.Force(id,wanted),then));
+  });
+ });
  internal static void Set(string id,string value,Action then)=>Set(id,()=>value,then);
  internal static void SamsungPage(string id)=>Launch("org.tizen.menu","type","menuitem","menuitem",id);
 }

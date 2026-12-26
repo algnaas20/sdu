@@ -121,20 +121,19 @@ public sealed class QuickScreen:Screen {
  };
  static bool Wired{get{try{return File.ReadAllText("/sys/class/net/eth0/carrier").Trim()=="1";}catch{return false;}}}
  public static IEnumerable<string> Asked=>Tiles().Select(tile=>tile.Id).Where(id=>id!="");
- public sealed class Answers{public readonly Dictionary<string,(Setting Setting,List<(string,string)> Options)> Tiles=new();public bool Guides;public string[] Names;}
+ public sealed class Answers{public readonly Dictionary<string,(Setting Setting,List<(string,string)> Options)> Tiles=new();}
  /** What the panel shows, read in one go on the library's thread. */
  public static Answers Ask(SettingsLibrary library){
   var answers=new Answers();
   foreach(var tile in Tiles())if(tile.Id!=""){var setting=library.Read(tile.Id);answers.Tiles[tile.Id]=(setting,setting!=null&&tile.Press==Cycle?library.Options(tile.Id):new());}
-  answers.Guides=library.Read("settings-menu-guide")?.Value=="1";answers.Names=Guides.Select(id=>library.Visible(id)?library.Name(id):"").ToArray();return answers;
+  return answers;
  }
  /** For the next time it opens, which is at once: nothing is asked before it is on the screen. */
- public static void Keep(Answers answers){foreach(var pair in answers.Tiles)kept[pair.Key]=pair.Value;guides=answers.Guides;guideNames=answers.Names;}
+ public static void Keep(Answers answers){foreach(var pair in answers.Tiles)kept[pair.Key]=pair.Value;}
  static readonly Dictionary<string,(Setting Setting,List<(string,string)> Options)> kept=new();
- static bool guides=true;static readonly string[] Guides={"remote-key-guide","e-manual","connection-guide"};static string[] guideNames;
 
  readonly Tile[] tiles=Tiles();int page=0;int Pages=>(tiles.Length+5)/6;
- readonly List<Mark> dots=new();readonly List<Stop> guideStops=new(),tabStops=new();Mark label;
+ readonly List<Mark> dots=new();readonly List<Stop> tabStops=new();Mark label;
  public override int RestMs=>20000;
  protected override double Edge=>PanelX;
  protected override void Draw(){
@@ -147,17 +146,7 @@ public sealed class QuickScreen:Screen {
    tabStops.Add(new Stop{X=x,Y=740,Width=68,Height=68,Ring="tab",Press=press});
   }
   label=MenuView.Shade(View.Line(Frame,SettingsMenu.Say("الإعدادات","Settings"),797,826,21,Tone.Cream,220,false,Side.Middle));
-  if(guides&&guideNames!=null)DrawGuides();
   Turn(0,true);
- }
- void DrawGuides(){
-  double end=PanelX+PanelWidth;
-  for(int index=0;index<Guides.Length;index++){
-   if(guideNames[index]=="")continue;string id=Guides[index];
-   var words=View.Line(Frame,guideNames[index],0,121,22,Tone.Cream,250);double width=words.Width+50,x=end-width;words.Delete();
-   View.Picture(Frame,"pill",x,92,width,58,28);View.Line(Frame,guideNames[index],end-25,121,22,Tone.Cream,250);
-   guideStops.Add(new Stop{X=x,Y=92,Width=width,Height=58,Ring="pill",Press=()=>{if(Library.Apps.TryGetValue(id,out var words))SettingsMenu.Launch(words);}});end=x-12;
-  }
  }
  static double Column(int index)=>index%2==0?1732-930:1532-930;
  static double Row(int index)=>476-234+index%6/2*168;
@@ -193,7 +182,7 @@ public sealed class QuickScreen:Screen {
  }
  protected override void Landed(Stop stop){HideBubble();Value();View.Write(label,stop==(tabStops.Count>0?tabStops[0]:null)?SettingsMenu.Say("لوحة الأرقام","Numbers"):SettingsMenu.Say("الإعدادات","Settings"),stop==tabStops[0]?878:797,826,220,Side.Middle);}
  public override void Step(int across,int down,int times){
-  if(At==null)return;int index=Stops.IndexOf(At),guide=guideStops.IndexOf(At),tab=tabStops.IndexOf(At);
+  if(At==null)return;int index=Stops.IndexOf(At),tab=tabStops.IndexOf(At);
   // Further on is to the left in Arabic.
   int on=SettingsMenu.View.Onward=="arrow-left"?-across:across;
   if(index>=0){
@@ -203,9 +192,9 @@ public sealed class QuickScreen:Screen {
     else if(on<0&&index%2==1)Focus(Stops[next]);
     else if(on>0&&page<Pages-1&&times==0){int row=index/2*2;Turn(page+1,false);Focus(Stops[Math.Min(row,Stops.Count-1)]);}
     else if(on<0&&page>0&&times==0){int row=index/2*2+1;Turn(page-1,false);Focus(Stops[row]);}
-   }else if(down<0){if(index>=2)Focus(Stops[index-2]);else if(guideStops.Count>0)Focus(Nearest(guideStops,At.X+46));}
+   }else if(down<0){if(index>=2)Focus(Stops[index-2]);}
    else if(down>0){if(index+2<Stops.Count)Focus(Stops[index+2]);else if(index/2<(Stops.Count-1)/2)Focus(Stops[^1]);else Focus(tabStops[1]);}
-  }else if(guide>=0){if(down>0)Focus(Nearest(Stops.Take(2),At.X+At.Width/2));else if(guide+on>=0&&guide+on<guideStops.Count&&on!=0)Focus(guideStops[guide+on]);}
+  }
   else if(tab>=0){if(down<0)Focus(Nearest(Stops.Skip((Stops.Count-1)/2*2),At.X+34));else if(tab+on>=0&&tab+on<tabStops.Count&&on!=0)Focus(tabStops[tab+on]);}
  }
  bool looking=false;int writing=0;
@@ -215,13 +204,13 @@ public sealed class QuickScreen:Screen {
    var read=Ask(Library);
    Efl.Post(()=>{
     // Read before his last press: it would jump back under his thumb.
-    looking=false;if(writing>0)return;bool changed=false,late=guideNames==null;Keep(read);
+    looking=false;if(writing>0)return;bool changed=false;Keep(read);
     foreach(var tile in tiles)if(tile.Id!=""){var (setting,options)=read.Tiles[tile.Id];if(setting==null?tile.Setting!=null:!setting.Same(tile.Setting)||options.Count!=tile.Options.Count){tile.Setting=setting;tile.Options=options;changed=true;}}
-    if(!Alive)return;if(late&&guides)DrawGuides();if(changed)Repaint();
+    if(!Alive)return;if(changed)Repaint();
    });
   });
  }
- public override void Leave(){base.Leave();dots.Clear();guideStops.Clear();tabStops.Clear();value=label=null;}
+ public override void Leave(){base.Leave();dots.Clear();tabStops.Clear();value=label=null;}
 }
 
 /** The tall panel: a title, the weave, and a list that glides under them. */
@@ -330,13 +319,15 @@ public sealed class ListScreen:TallScreen {
   if(plain){setting.Shown=text;View.Write(row.Marks[4],text,EndX,row.Y+84,90,Side.Left);}
   HideBubble();Send(setting,text);return true;
  }
- protected override bool Opens(Stop stop){var row=rows.Find(one=>one.Stop==stop);return row==null||row.Setting.Kind is SettingKind.Page or SettingKind.Choice or SettingKind.Time;}
+ protected override bool Opens(Stop stop){var row=rows.Find(one=>one.Stop==stop);return row==null||row.Setting.Kind is SettingKind.Page or SettingKind.Choice or SettingKind.Time or SettingKind.Date or SettingKind.Reset;}
  void Press(Row row){
   var setting=row.Setting;if(!setting.Enabled){Refuse(row.Stop);return;}
   switch(setting.Kind){
    case SettingKind.Page:Keep("#"+setting.Id,new(){new(){setting}});SettingsMenu.Go(new ListScreen(setting.Id));break;
    case SettingKind.Choice:SettingsMenu.Go(new ChoiceScreen(setting.Id,setting.Name));break;
    case SettingKind.Time:SettingsMenu.Go(new TimeScreen(setting.Id,setting.Name));break;
+   case SettingKind.Date:SettingsMenu.Go(new DateScreen(setting.Id,setting.Name));break;
+   case SettingKind.Reset:SettingsMenu.Go(new AskScreen(setting.Name,setting.Question,"","",()=>Library.Force(setting.Id,"0"),Look));break;
    case SettingKind.Switch:setting.Value=setting.On?"0":"1";Paint(row);Send(setting,setting.Value);break;
    case SettingKind.Away:if(setting.Ui=="application"&&Library.Apps.TryGetValue(setting.Id,out var words))SettingsMenu.Launch(words);else SettingsMenu.SamsungPage(setting.Id);break;
   }
@@ -380,6 +371,51 @@ public sealed class ChoiceScreen:TallScreen {
  }
  void Round(){for(int index=0;index<rounds.Count;index++)if(id!=SettingsLibrary.Speakers||!SettingsLibrary.SpeakerPages.ContainsKey(options[index].Value))View.Change(rounds[index],options[index].Value==value?"choice-on":"choice-off");}
  public override void Leave(){base.Leave();rounds.Clear();}
+}
+
+/** A question before something that cannot be taken back. The remote stands on no: two quick presses change nothing. */
+public sealed class AskScreen:TallScreen {
+ readonly string title,question,yes,no;readonly Action does;Action after;
+ /** Afterwards: whatever he said, the page under it looks again. */
+ public AskScreen(string title,string question,string yes,string no,Action does,Action after){this.title=title;this.question=question;this.does=does;this.after=after;this.yes=yes!=""?yes:SettingsMenu.Say("إيه","Yes");this.no=no!=""?no:SettingsMenu.Say("لا","No");}
+ protected override void Draw(){
+  Head(title,false);var words=View.Paragraph(Body,question,CardX+24,6,CardWidth-48,27);double y=words.Height+34;const double height=80;
+  View.Picture(Body,"card",CardX,y,CardWidth,height*2,25);View.Picture(Body,"line",CardX+18,y+height,CardWidth-36,2);
+  foreach(var (text,at,press) in new (string,double,Action)[]{(yes,y,()=>{SettingsMenu.Work(does);SettingsMenu.Back();}),(no,y+height,SettingsMenu.Back)}){
+   View.Line(Body,text,TextX,at+height/2,26,Tone.Cream,CardWidth-60);Stops.Add(new Stop{X=CardX,Y=at,Width=CardWidth,Height=height,Press=press});
+  }
+  Tall=0;Stand(Stops[1],true);
+ }
+ public override void Leave(){base.Leave();var then=after;after=null;if(then!=null)SettingsMenu.Work(()=>Efl.Post(then));}
+}
+
+/** Day, month and year: up and down change them, left and right go from one to the other, OK keeps them. */
+public sealed class DateScreen:TallScreen {
+ static readonly (double X,double Width)[] Places={(-215,120),(-75,120),(65,150)};
+ readonly string id,title;readonly int[] date=new int[3];bool known=false;readonly Mark[] figures=new Mark[3];
+ public DateScreen(string id,string title){this.id=id;this.title=title;}
+ protected override void Draw(){
+  Head(title,false);
+  for(int index=0;index<3;index++){
+   var (from,wide)=Places[index];double x=PanelX+PanelWidth/2+from;var place=View.Mirror((x,150,wide,130));double middle=place.X+wide/2;
+   View.Picture(Body,"card",place.X,150,wide,130,25,false);View.Picture(Body,"arrow-up",middle-14,112,28,28,0,false);View.Picture(Body,"arrow-down",middle-14,290,28,28,0,false);
+   figures[index]=View.Line(Body,"00",0,0,48,Tone.Cream,wide);Stops.Add(new Stop{X=x,Y=150,Width=wide,Height=130,Press=Keep});
+  }
+  View.Line(Body,SettingsMenu.Say("\u200fOK للحفظ، والرجوع بدون حفظ","OK keeps it, Back leaves it as it was"),PanelX+PanelWidth/2,380,22,Tone.Soft,CardWidth,false,Side.Middle);
+  Tall=0;Stand(Stops[0],true);SettingsMenu.Work(()=>{var now=Library.Date(id);Efl.Post(()=>{if(!Alive)return;(date[0],date[1],date[2])=now;known=true;Show();});});
+ }
+ void Show(){
+  date[0]=Math.Min(date[0],DateTime.DaysInMonth(date[2],date[1]));
+  for(int index=0;index<3;index++){var (from,wide)=Places[index];var place=View.Mirror((PanelX+PanelWidth/2+from,0,wide,0));Efl.SetText(figures[index].Item,date[index].ToString("00"));Efl.evas_object_geometry_get(figures[index].Item,out _,out _,out int width,out int height);figures[index].MoveTo(place.X+(wide-width)/2.0,215-height/2.0);}
+ }
+ void Keep(){if(!known)return;var (day,month,year)=(date[0],date[1],date[2]);SettingsMenu.Work(()=>Library.SetDate(id,day,month,year));SettingsMenu.Back();}
+ public override void Step(int across,int down,int times){
+  int at=Stops.IndexOf(At);bool mirrored=View.Onward!="arrow-left";
+  if(across!=0){int next=Math.Clamp(at+(mirrored?-across:across),0,2);if(next!=at)Stand(Stops[next]);return;}
+  if(!known)return;
+  if(at==0){int days=DateTime.DaysInMonth(date[2],date[1]);date[0]=(date[0]-1-down+days)%days+1;}else if(at==1)date[1]=(date[1]-1-down+12)%12+1;else date[2]=Math.Clamp(date[2]-down,2001,2099);
+  Show();
+ }
 }
 
 /** Hours and minutes: up and down change them, left and right go from one to the other, OK keeps them. */
