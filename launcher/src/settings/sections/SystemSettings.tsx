@@ -12,6 +12,7 @@ import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../types";
 
+import { IdlePermission } from "./IdlePermission";
 import styles from "./SystemSettings.module.css";
 
 type Freeing = "idle" | "busy" | { closed: number; freedMb: number };
@@ -124,18 +125,22 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
           onChange={actions.setPerformanceMode}
         />
       </SettingsField>
-      {/* Picture per app, remote keys and background close run in the Samsung watcher. */}
       {tvSystem().samsungFeatures && (
+        <SettingsField title={t("sadu.appProfiles")} description={t("sadu.appProfilesHint")}>
+          <SettingsToggle
+            focusKey="app-profiles"
+            label={t("sadu.appProfiles")}
+            checked={settings.saduAppProfilesEnabled}
+            onChange={actions.setSaduAppProfilesEnabled}
+          />
+        </SettingsField>
+      )}
+      {(tvSystem().samsungFeatures || tvSystem().configureRemote) && (
         <>
-          <SettingsField title={t("sadu.appProfiles")} description={t("sadu.appProfilesHint")}>
-            <SettingsToggle
-              focusKey="app-profiles"
-              label={t("sadu.appProfiles")}
-              checked={settings.saduAppProfilesEnabled}
-              onChange={actions.setSaduAppProfilesEnabled}
-            />
-          </SettingsField>
-          <SettingsField title={t("sadu.settingsMenu")} description={t("sadu.settingsMenuHint")}>
+          <SettingsField
+            title={t("sadu.settingsMenu")}
+            description={t(tvSystem().samsungFeatures ? "sadu.settingsMenuHint" : "sadu.settingsMenuHintAndroid")}
+          >
             <SettingsToggle
               focusKey="sadu-settings-menu"
               label={t("sadu.settingsMenu")}
@@ -151,6 +156,13 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
               onChange={(saduVolumeBar) => environment.settings.update({ saduVolumeBar })}
             />
           </SettingsField>
+          {/* Android lets SDU hear these keys only once the owner has allowed it. */}
+          <IdlePermission titleKey="sadu.keysAllow" />
+        </>
+      )}
+      {/* The remote's app keys and the closing of left apps run in the Samsung watcher. */}
+      {tvSystem().samsungFeatures && (
+        <>
           <SettingsField title={t("sadu.remoteRemap")} description={t("sadu.remoteRemapHint")}>
             <SettingsToggle
               focusKey="sadu-remote-remap"

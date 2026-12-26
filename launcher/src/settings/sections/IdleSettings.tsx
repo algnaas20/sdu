@@ -1,5 +1,5 @@
 import { formatTime } from "../../home/components/SaduDashboard/dashboardData";
-import { SADU_SLEEP_MINUTES } from "../../services/preferences/normalizeSettings";
+import { SADU_AWAY_HOURS, SADU_SLEEP_MINUTES } from "../../services/preferences/normalizeSettings";
 import { useTranslation } from "../../shared/i18n/useTranslation";
 import { tvSystem } from "../../shared/tvSystem";
 import { ChoiceGroup } from "../components/ChoiceGroup";
@@ -16,6 +16,8 @@ const DURATIONS = [
   { value: "5", labelKey: "sadu.idleFiveMinutes" },
   { value: "10", labelKey: "sadu.idleTenMinutes" },
 ] as const;
+
+const AWAY = SADU_AWAY_HOURS.map((hours) => ({ value: String(hours), labelKey: `sadu.away${hours}` as const }));
 
 export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
   const { t } = useTranslation();
@@ -46,6 +48,19 @@ export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
       </SettingsField>
       {/* Turning it off needs the same permission as long as SDU's card is still the TV's screen saver. */}
       {(settings.saduIdleEnabled || tvSystem().systemIdle?.()) && <IdlePermission />}
+      <SettingsField
+        title={t("sadu.away")}
+        description={t(tvSystem().samsungFeatures ? "sadu.awayHintSamsung" : "sadu.awayHint")}
+        topAligned
+      >
+        <ChoiceGroup
+          id="sadu-away-hours"
+          label={t("sadu.away")}
+          value={String(settings.saduAwayHours)}
+          options={AWAY}
+          onSelect={(hours) => environment.settings.update({ saduAwayHours: Number(hours) })}
+        />
+      </SettingsField>
       {/* Idle over HDMI and the sleep timer run in the Samsung watcher. */}
       {tvSystem().samsungFeatures && (
         <>

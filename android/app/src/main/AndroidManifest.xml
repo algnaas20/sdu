@@ -6,6 +6,10 @@
     <!-- Both granted once over adb (ANDROID.md) so the system status can list the apps left in the background. -->
     <uses-permission android:name="android.permission.DUMP" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <!-- Given the same way: to turn on KeyService as the owner chose, and the few settings its menu changes itself. -->
+    <uses-permission android:name="android.permission.WRITE_SECURE_SETTINGS" />
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
 
     <uses-feature android:name="android.software.leanback" android:required="false" />
     <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
@@ -18,6 +22,12 @@
         <package android:name="com.realtek.airplay2" />
         <package android:name="com.mediatek.AirplayAPK" />
         <package android:name="com.tcl.airplay2" />
+        <!-- The settings pages TCL offers to the TV's own settings app, and that app itself (KeyService). -->
+        <provider android:authorities="com.tcl.settings.slice" />
+        <package android:name="com.android.tv.settings" />
+        <package android:name="com.tcl.settings" />
+        <package android:name="com.tcl.suspension" />
+        <package android:name="com.tcl.tv" />
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
@@ -68,6 +78,21 @@
                 <action android:name="android.service.dreams.DreamService" />
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
+        </service>
+        <!-- The remote's Settings, Source and volume keys in SDU's look, over every app (KeyService). A process of its own,
+             so that a full page of Home never makes a key wait and Home can still be closed when a film needs its memory. -->
+        <service
+            android:name=".KeyService"
+            android:exported="false"
+            android:label="SDU"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE"
+            android:process=":glass">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/key_service" />
         </service>
     </application>
 </manifest>

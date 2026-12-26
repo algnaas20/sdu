@@ -8,8 +8,11 @@ import { SettingsField } from "../components/SettingsField/SettingsField";
 
 const ALLOWED_LOOK_MS = 1500;
 
-/** Android shows SDU's idle screen over other apps only once the owner has allowed SDU: the page says so and asks. */
-export const IdlePermission = () => {
+/**
+ * Android shows SDU's idle screen over other apps, and lets it hear the remote's keys there, only once the owner has
+ * allowed SDU: the page says so and asks.
+ */
+export const IdlePermission = ({ titleKey = "sadu.idleAllow" }: { titleKey?: "sadu.idleAllow" | "sadu.keysAllow" }) => {
   const { t } = useTranslation();
   const permission = tvSystem().permission;
   const [allowed, setAllowed] = useState(() => permission?.allowed() ?? true);
@@ -28,7 +31,7 @@ export const IdlePermission = () => {
     return null;
   }
   return (
-    <SettingsField title={t("sadu.idleAllow")} description={t(refused ? "sadu.castNotAllowed" : "sadu.idleAllowHint")}>
+    <SettingsField title={t(titleKey)} description={t(refused ? "sadu.castNotAllowed" : "sadu.idleAllowHint")}>
       <ControlGroup id="idle-permission">
         <ChoiceOption id="idle:allow" fill inline onSelect={() => permission.ask()}>
           {t("sadu.idleAllowPress")}

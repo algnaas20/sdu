@@ -25,6 +25,8 @@ export interface SduAndroidBridge extends AndroidUpdateBridge {
   idle(feed: string): void;
   /** HDMI inputs in port order: JSON `[{ "id", "number", "name"?, "connected" }]`. */
   inputs(): string;
+  /** What the remote's keys do over other apps: JSON `{ menu, volume, away (hours), clarity }`. */
+  keys(choice: string): void;
   /** Opens an installed app by package name; false when Android has no way to open it. */
   launch(id: string): boolean;
   /** Opens the screen a phone connects to, turning the receiver on first. */
@@ -189,6 +191,8 @@ export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
     store: "Google Play",
     samsungFeatures: false,
     configureIdle: (enabled, minutes) => bridge.setScreensaver(enabled, minutes),
+    configureRemote: ({ awayHours, glassClarity, settingsMenu, volumeBar }) =>
+      bridge.keys(JSON.stringify({ menu: settingsMenu, volume: volumeBar, away: awayHours, clarity: glassClarity })),
     systemIdle: () => bridge.screensaver(),
     showIdle: (feed) => bridge.idle(feed),
     permission: { allowed: () => bridge.allowed(), ask: () => bridge.allow(), refused: () => bridge.refused() },

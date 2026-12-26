@@ -25,6 +25,7 @@ const bridge = (apps: string, health = "{}"): SduAndroidBridge => ({
   casting: () => JSON.stringify({ phone: { installed: true, on: false }, iphone: { installed: false }, busy: "phone" }),
   health: () => health,
   idle: vi.fn(),
+  keys: vi.fn(),
   resting: () => false,
   inputs: () =>
     JSON.stringify([
@@ -73,7 +74,10 @@ describe("SDU Android platform", () => {
   });
 
   it("names the TV maker and its store, and keeps Samsung-only settings off", () => {
-    const system = createAndroidSystem(bridge("[]"));
+    const shell = bridge("[]");
+    const system = createAndroidSystem(shell);
+    system.configureRemote?.({ awayHours: 4, glassClarity: 60, settingsMenu: true, volumeBar: false });
+    expect(shell.keys).toHaveBeenCalledWith('{"menu":true,"volume":false,"away":4,"clarity":60}');
     expect(system).toMatchObject({ brand: "TCL", brandArabic: "TCL", store: "Google Play", samsungFeatures: false });
   });
 

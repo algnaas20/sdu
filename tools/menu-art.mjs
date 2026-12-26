@@ -1,5 +1,5 @@
-// Draws the pictures of SDU's own settings menu on Samsung (sdu/watcher/menu), out of the same glass, weave and icons as
-// the launcher. Run it again after a change here: `node tools/menu-art.mjs` (CHROMIUM names a browser when Playwright has none of its own). The pictures are built into the watcher.
+// Draws the pictures of SDU's own settings menu (sdu/watcher/menu on Samsung, GlassStage.java on Android), out of the same
+// glass, weave and icons as the launcher. Run it again after a change here: `node tools/menu-art.mjs` (CHROMIUM names a browser when Playwright has none of its own). The pictures are built into the watcher and into the Android app; what only Android shows lies in the app itself.
 import { chromium } from "@playwright/test";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -8,7 +8,9 @@ import { glassLight } from "../launcher/src/shared/turaif/glassLight.ts";
 
 const at = (path) => fileURLToPath(new URL(path, import.meta.url));
 const out = at("../sdu/watcher/menu/art/");
+const androidOut = at("../android/app/src/main/assets/glass/");
 mkdirSync(out, { recursive: true });
+mkdirSync(androidOut, { recursive: true });
 
 const CREAM = "#fff1dc";
 /** Name of the picture: the icon of the kit it is drawn from. */
@@ -37,6 +39,18 @@ const ICONS = {
   support: "life-buoy",
   system: "shield-check",
 };
+/** Android has other settings, and a panel of its sources. */
+const ANDROID_ICONS = {
+  apps: "layout-grid",
+  disc: "disc-3",
+  hdmi: "hdmi-port",
+  keyboard: "keyboard",
+  power: "power",
+  receiver: "router",
+  smart: "sparkles",
+  source: "monitor-up",
+  tv: "tv",
+};
 const svg = async (name, size, colour = CREAM, stroke = 1.75) => {
   const { __iconData } = await import(`../node_modules/lucide-preact/dist/esm/icons/${name}.mjs`);
   const parts = __iconData.node.map(
@@ -50,10 +64,10 @@ const svg = async (name, size, colour = CREAM, stroke = 1.75) => {
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM || undefined });
 const page = await browser.newPage({ viewport: { width: 1200, height: 1000 } });
-const save = async (name, width, height, html) => {
+const save = async (name, width, height, html, folder = out) => {
   await page.setContent(`<body style="margin:0;background:transparent">${html}</body>`);
   const picture = await page.screenshot({ omitBackground: true, clip: { x: 0, y: 0, width, height } });
-  writeFileSync(`${out}${name}.png`, picture);
+  writeFileSync(`${folder}${name}.png`, picture);
 };
 /** The light on a drop of glass, exactly as the launcher works it out. */
 const light = (shape) => {
@@ -209,6 +223,30 @@ await save(
   `<div style="padding:${ROOM}px">${box(MUTE.width, MUTE.height, `border-radius:${MUTE.radius}px;${BODY};box-shadow:0 10px 26px #00000073`)}</div>`,
 );
 await save("mute-light", MUTE.width, MUTE.height, box(MUTE.width, MUTE.height, "", light(MUTE)));
+// The notice before the TV is turned off: its glass, and the band that grows shorter with the time that is left.
+const AWAY = { width: 600, height: 148, radius: 46 };
+await save(
+  "away-body",
+  AWAY.width + ROOM * 2,
+  AWAY.height + ROOM * 2,
+  `<div style="padding:${ROOM}px">${box(AWAY.width, AWAY.height, `border-radius:${AWAY.radius}px;${BODY};box-shadow:0 10px 26px #00000073`)}</div>`,
+);
+await save("away-light", AWAY.width, AWAY.height, box(AWAY.width, AWAY.height, "", light(AWAY)));
+for (const [name, look] of [
+  ["away-weave", ""],
+  ["away-weave-dim", "opacity:.26;filter:grayscale(.7)"],
+]) {
+  await save(
+    name,
+    544,
+    20,
+    box(
+      544,
+      20,
+      `background:url(data:image/webp;base64,${weave}) center/auto 20px repeat-x;-webkit-mask-image:linear-gradient(90deg,transparent,#000 14px,#000 530px,transparent);${look}`,
+    ),
+  );
+}
 for (const [name, look] of [
   ["volume-weave", ""],
   ["volume-weave-dim", "opacity:.26;filter:grayscale(.7)"],
@@ -228,6 +266,9 @@ for (const [name, icon] of [
 }
 for (const [name, icon] of Object.entries(ICONS)) {
   await save(`icon-${name}`, 40, 40, await svg(icon, 40));
+}
+for (const [name, icon] of Object.entries(ANDROID_ICONS)) {
+  await save(`icon-${name}`, 40, 40, await svg(icon, 40), androidOut);
 }
 for (const [name, icon, size] of [
   ["left", "chevron-left", 28],

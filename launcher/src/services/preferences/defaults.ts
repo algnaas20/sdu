@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS: SettingsDefaults = {
   saduIdleEnabled: true,
   saduIdleMinutes: 1,
   saduAppProfilesEnabled: true,
+  saduAwayHours: 4,
   saduBackgroundCloseHours: 12,
   saduIdleOverHdmi: false,
   saduRemoteRemap: false,

@@ -66,14 +66,41 @@ public static class SaduMotionIdle {
    File.Delete(path);
    // Only a screen that is on gets the power key: in standby the key could turn the TV on instead.
    if(at>0&&now-at<=120&&Shell("enlightenment_info -topvwins").Contains("Display State: On")){
-    // The remote's own power key. A keyboard made up for it would count as a real one, and the TV would hide the one on
-    // its screen from then on; where the remote is not found it is at least taken away again.
-    string remote=SaduRemote.Find(116);
-    if(remote!="")SaduRemote.Press(remote,116);
-    else Shell("enlightenment_info -init_device --type=keyboard >/dev/null 2>&1; enlightenment_info -keygen --name=XF86PowerOff >/dev/null 2>&1; sleep 1; enlightenment_info -deinit_device >/dev/null 2>&1");
+    TurnOff();
     File.WriteAllText("/tmp/sadu-sleep-status","off "+now);
    }
   }catch{}
+ }
+ // The remote's own power key. A keyboard made up for it would count as a real one, and the TV would hide the one on
+ // its screen from then on; where the remote is not found it is at least taken away again.
+ static void TurnOff(){
+  string remote=SaduRemote.Find(116);
+  if(remote!="")SaduRemote.Press(remote,116);
+  else Shell("enlightenment_info -init_device --type=keyboard >/dev/null 2>&1; enlightenment_info -keygen --name=XF86PowerOff >/dev/null 2>&1; sleep 1; enlightenment_info -deinit_device >/dev/null 2>&1");
+ }
+ // Nobody at the remote for the hours of his choice in Settings: SaduAway decides, SDU's menu process shows the notice.
+ static readonly SaduAway away=new();static int awayHours=0;
+ // When a source was last seen to move, and the picture it was compared with. One that cannot be read counts as moving.
+ static double sourceMoved=0;static byte[] sourcePicture=null;
+ static bool OnSource=>lastForeground=="org.tizen.tv-viewer"&&!home.Active;
+ static void CheckAway(int tick,double now,IntPtr request,IntPtr y,IntPtr uv){
+  if(!away.Counting&&tick%20!=0)return;
+  if(OnSource&&(away.Counting||away.Near(now,activity,awayHours))){
+   if(!away.Counting){
+    bool read=Sample(request,y,uv,out var picture);
+    if(!read||sourcePicture==null||Changed(sourcePicture,picture)){sourcePicture=read?picture:null;sourceMoved=now;}
+   }
+  }else{sourcePicture=null;sourceMoved=now;}
+  var step=away.Pass(now,activity,awayHours,OnSource,now-sourceMoved);
+  if(step==SaduAway.Step.None)return;
+  if(step!=SaduAway.Step.Hide&&!Shell("enlightenment_info -topvwins").Contains("Display State: On")){
+   // Dark already, or not to be told: nobody needs a notice, and a power key would turn the TV on.
+   away.Dark(now);menu.Say("stay");return;
+  }
+  // Without a notice to be seen the TV is not turned off under anybody's eyes.
+  if(step==SaduAway.Step.Show){if(!menu.Say("away "+SaduAway.NoticeSeconds)){away.Dark(now);return;}}else menu.Say("stay");
+  if(step==SaduAway.Step.Off)TurnOff();
+  File.WriteAllText("/tmp/sadu-away-status",step+" "+DateTimeOffset.UtcNow.ToUnixTimeSeconds());
  }
  static bool IdleRunning(){try{return idlePid!="" && File.ReadAllText("/proc/"+idlePid+"/comm").Trim()==Idle;}catch{return false;}}
  static string IdlePid(){var match=Regex.Match(Shell("app_launcher -S"),@"(?m)^\s*SaduIdle01\.Idle\s+\((\d+)\)");return match.Success?match.Groups[1].Value:"";}
@@ -154,7 +181,10 @@ public static class SaduMotionIdle {
  static void KeepMenu(){bool settings=Wanted("settings-menu"),volume=Wanted("volume-bar");
   // Asked back once already; a command that stuck leaves the mark, and Samsung's bar must not stay away.
   if(!volume&&File.Exists(SaduVolumeApp.Mark))Shell(SaduVolumeApp.Show);
-  menu.Keep(settings||volume,SaduMenuHost.TvLanguage()+(settings?"":" no-menu")+(volume?"":" no-volume"));}
+  try{awayHours=SaduAway.Hours(File.ReadAllText(Root+"away-hours"));}catch{awayHours=0;}
+  // Without the menu and the bar its process is there for the notice alone, from a moment before it is needed.
+  bool soon=away.Counting||away.Near(Clock.Elapsed.TotalSeconds,activity,awayHours);
+  menu.Keep(settings||volume||soon,SaduMenuHost.TvLanguage()+(settings?"":" no-menu")+(volume?"":" no-volume")+(awayHours>0?" away":""));}
  public static int Main(string[] words){
   if(words.Length>0&&words[0]=="menu")return SettingsMenu.Run(words);
   IntPtr request=Marshal.AllocHGlobal(512),y=Marshal.AllocHGlobal(960*540),uv=Marshal.AllocHGlobal(960*540);
@@ -209,7 +239,7 @@ public static class SaduMotionIdle {
       string profileApp="";
       // With profiles off, the 12 h close and the Vetro check need the foreground only once a minute, not every 2 s.
       string editor="";
-      if((profilesEnabled||tick%240==0)&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible.Contains("Display State: On")){string apps=Shell("app_launcher -S");profileApp=Foreground(visible,apps);if(profilesEnabled)editor=menu.Open?SaduAppProfiles.OwnMenu:Editor(visible,apps);}}
+      if((profilesEnabled||tick%240==0)&&!active){string visible=Shell("enlightenment_info -topvwins");if(visible!=""&&!visible.Contains("Display State: On")){if(away.Counting)menu.Say("stay");away.Dark(now);}if(visible.Contains("Display State: On")){string apps=Shell("app_launcher -S");profileApp=Foreground(visible,apps);if(profilesEnabled)editor=menu.Open?SaduAppProfiles.OwnMenu:Editor(visible,apps);}}
       if(profileApp!="")left.Seen(profileApp,SaduLeftApps.Now());
       // A failed read (screen off, shell timeout) keeps the last app seen and allows no Vetro close this round.
       if(profilesEnabled||tick%240==0){foregroundRead=profileApp!="";if(foregroundRead)lastForeground=profileApp;}
@@ -218,6 +248,7 @@ public static class SaduMotionIdle {
       File.WriteAllText("/tmp/sadu-app-profile-status",result);
      }catch{}
     }
+    CheckAway(tick,now,request,y,uv);
     if(tick%20==0){
      CheckSleepTimer();
      KeepMenu();

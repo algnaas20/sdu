@@ -38,28 +38,29 @@ public static class SettingsMenu {
   Directory.CreateDirectory(folder);
   foreach(string name in build.GetManifestResourceNames()){string path=Path.Combine(folder,name);using var from=build.GetManifestResourceStream(name);using var to=File.Create(path);from.CopyTo(to);}
  }
- static bool menu,volume;
+ static bool menu,volume;internal static bool RightToLeft=true;
  public static int Run(string[] words){
   menu=!words.Contains("no-menu")&&SettingsLibrary.Available;volume=!words.Contains("no-volume")&&VolumeBar.Available;
-  // 3: this TV has no such library, so starting again would not help.
-  if(!menu&&!volume)return 3;
+  // 3: this TV has no such library, so starting again would not help. With both left out it is here for the notice alone.
+  if(!menu&&!volume&&!(words.Contains("no-menu")&&words.Contains("no-volume")&&SettingsLibrary.CanDraw))return 3;
   language=words.Length>1?words[1]:"ar_AE.UTF-8";
-  bool rightToLeft=new[]{"ar","fa","he","iw","ur","ckb"}.Any(name=>language.StartsWith(name));
-  if(menu)view=new MenuView(Folder,rightToLeft);else Efl.elm_init(0,IntPtr.Zero);
+  RightToLeft=new[]{"ar","fa","he","iw","ur","ckb"}.Any(name=>language.StartsWith(name));
+  if(menu)view=new MenuView(Folder,RightToLeft);else Efl.elm_init(0,IntPtr.Zero);
   new Thread(()=>{foreach(var job in work.GetConsumingEnumerable())try{job();}catch(Exception error){Console.Error.WriteLine(error.ToString());}}){IsBackground=true}.Start();
-  new Thread(()=>{while(Console.In.Read()>=0){}if(volume)VolumeBar.GiveBack();End(0);}){IsBackground=true}.Start();
-  Efl.Handler pressed=(_,_,info)=>{string key=Efl.KeyName(info);if(VolumeBar.Takes(key)){Efl.Guard(()=>VolumeBar.Down(key));return 1;}down=key;Efl.Guard(()=>Down(key));return 1;},released=(_,_,info)=>{string key=Efl.KeyName(info);if(VolumeBar.Takes(key)){VolumeBar.Up(key);return 1;}if(key==held)held="";if(key==down)down="";if(!shown)Efl.Guard(GiveBack);return 1;};
+  new Thread(()=>{while(Console.In.ReadLine() is string word)Efl.Post(()=>AwayNotice.Hear(word));if(volume)VolumeBar.GiveBack();End(0);}){IsBackground=true}.Start();
+  Efl.Handler pressed=(_,_,info)=>{string key=Efl.KeyName(info);if(VolumeBar.Takes(key)){Efl.Guard(()=>VolumeBar.Down(key));return 1;}if(AwayNotice.Takes(key))return 1;down=key;Efl.Guard(()=>Down(key));return 1;},released=(_,_,info)=>{string key=Efl.KeyName(info);if(VolumeBar.Takes(key)){VolumeBar.Up(key);return 1;}if(key==held)held="";if(key==down)down="";if(!shown)Efl.Guard(GiveBack);return 1;};
   Efl.ecore_event_handler_add(Efl.KeyDown,pressed,IntPtr.Zero);Efl.ecore_event_handler_add(Efl.KeyUp,released,IntPtr.Zero);
   // Heard by the watcher: a menu that hangs while it is open would keep the arrows from the app behind.
   Efl.Every(1,()=>{if(volume)Efl.Guard(VolumeBar.Watch);if(shown){Tell("open");Efl.Guard(()=>{if(open.Count==0||Now-touched>open[^1].RestMs)Close();else if(++seconds%2==0)open[^1].Look();});}else Efl.Guard(Share);return true;});
   // The key is taken from Samsung's menu only once this one has read the TV and has its pictures.
   Work(()=>{
    if(menu)try{var read=new SettingsLibrary(language);library=read;Screen.Warm();Rest();}catch(Exception error){Console.Error.WriteLine(error.ToString());if(!volume)End(3);menu=false;}
+   if(SettingsLibrary.Available)AutoPowerOff.Keep(()=>library??new SettingsLibrary(language),words.Contains("away"));
    Efl.Post(()=>{
     if(menu&&!TakeKey()){Console.Error.WriteLine("the key is taken");End(4);}
     try{Unpack();}catch(Exception error){Console.Error.WriteLine(error.ToString());End(1);}
     if(volume){bool drawn=false;Efl.Guard(()=>drawn=VolumeBar.Start(Folder));volume=drawn;}
-    pictures=menu;Tell("ready");
+    AwayNotice.Prepare(Folder);pictures=menu;Tell("ready");
    });
   });
   Efl.ecore_main_loop_begin();GC.KeepAlive(pressed);GC.KeepAlive(released);return 0;

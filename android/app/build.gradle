@@ -82,6 +82,12 @@ tasks.register("copySduLauncher", Sync) {
     into generated.get().dir("assets/launcher")
 }
 
+// The pictures of SDU's menu, one kit for both TVs (tools/menu-art.mjs).
+tasks.register("copySduGlass", Sync) {
+    from file("../../sdu/watcher/menu/art")
+    into generated.get().dir("assets/glass")
+}
+
 tasks.register("copySduIcon", Copy) {
     from file("../../launcher/icon.png")
     rename { "sdu_icon.png" }
@@ -89,5 +95,5 @@ tasks.register("copySduIcon", Copy) {
 }
 
 tasks.named("preBuild") {
-    dependsOn "copySduLauncher", "copySduIcon"
+    dependsOn "copySduLauncher", "copySduGlass", "copySduIcon"
 }

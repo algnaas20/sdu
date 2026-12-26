@@ -1,0 +1,315 @@
+package io.github.algnaas20.sdu;
+
+import android.content.BroadcastReceiver;
+import android.content.Context;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.SystemClock;
+import android.view.KeyEvent;
+
+import java.util.Random;
+
+/**
+ * The volume in SDU's look, as on the Samsung (sdu/watcher/menu/VolumeBar.cs): a slim drop of glass at the left edge
+ * whose Sadu band is woven higher as it gets louder, and while the sound is off a small mark that says so. With
+ * headphones, a soundbar or a receiver the TV's own bar stays: it knows their names and what they can do.
+ */
+final class GlassVolume {
+    private static final int ROOM = 36;
+    private static final int LEFT = 30;
+    private static final int WIDTH = 58;
+    private static final int HEIGHT = 420;
+    private static final int TOP = (1080 - HEIGHT) / 2;
+    private static final int BAND_TOP = 70;
+    private static final int BAND_HEIGHT = 290;
+    private static final int REST_MS = 2200;
+    private static final int HOLD_MS = 380;
+    private static final int AGAIN_MS = 60;
+
+    private static final int MARK = 68;
+    private static final int MARK_LEFT = 25;
+    private static final int MARK_TOP = 90;
+    private static final int MARK_BOTTOM = 922;
+    private static final int FAR_ENOUGH = 200;
+    private static final int STAY_MS = 4000;
+    private static final double FADE = .5;
+
+    private final Context context;
+    private final AudioManager audio;
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private final Random chance = new Random();
+    private boolean wanted;
+    private int bodyTint = 0xE6FFFFFF;
+
+    private GlassStage bar;
+    private GlassStage.Sheet woven;
+    private GlassStage.Mark number;
+    private GlassStage.Mark icon;
+    private GlassStage.Mark body;
+    private boolean shown;
+    private double drawn;
+    private double slide;
+    private int level = -1;
+    private boolean silent;
+    private int held;
+    private int turn;
+    private final Runnable hide = this::hide;
+
+    private GlassStage mark;
+    private boolean marked;
+    private int markTurn;
+    private int markAt = -1000;
+
+    /** Also turned off or on by something else than the remote. */
+    private final BroadcastReceiver changed = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context from, Intent intent) {
+            say();
+        }
+    };
+
+    GlassVolume(Context context) {
+        this.context = context;
+        audio = context.getSystemService(AudioManager.class);
+    }
+
+    void bodyTint(int argb) {
+        bodyTint = argb;
+        if (body != null) {
+            body.tint(argb);
+        }
+    }
+
+    void want(boolean on) {
+        if (wanted == on) {
+            return;
+        }
+        wanted = on;
+        if (on) {
+            IntentFilter news = new IntentFilter("android.media.VOLUME_CHANGED_ACTION");
+            news.addAction("android.media.STREAM_MUTE_CHANGED_ACTION");
+            context.registerReceiver(changed, news);
+            // Small, and kept: the first press finds it ready.
+            if (bar == null) {
+                draw();
+            }
+            say();
+        } else {
+            context.unregisterReceiver(changed);
+            hide();
+            mark(false);
+        }
+    }
+
+    static boolean knows(int code) {
+        return code == KeyEvent.KEYCODE_VOLUME_UP || code == KeyEvent.KEYCODE_VOLUME_DOWN || code == KeyEvent.KEYCODE_VOLUME_MUTE;
+    }
+
+    /** The TV's own loudspeakers, whose volume is ours to show. */
+    boolean ours() {
+        if (!wanted || audio.isVolumeFixed()) {
+            return false;
+        }
+        for (AudioDeviceInfo device : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+            switch (device.getType()) {
+                case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
+                case AudioDeviceInfo.TYPE_WIRED_HEADPHONES:
+                case AudioDeviceInfo.TYPE_WIRED_HEADSET:
+                case AudioDeviceInfo.TYPE_USB_HEADSET:
+                case AudioDeviceInfo.TYPE_HDMI_ARC:
+                case 26: // TYPE_BLE_HEADSET
+                case 27: // TYPE_BLE_SPEAKER
+                case 29: // TYPE_HDMI_EARC
+                    return false;
+                default:
+                    break;
+            }
+        }
+        return true;
+    }
+
+    void down(int code) {
+        held = code;
+        int mine = ++turn;
+        press(code);
+        if (code != KeyEvent.KEYCODE_VOLUME_MUTE) {
+            main.postDelayed(() -> again(code, mine, SystemClock.uptimeMillis()), HOLD_MS);
+        }
+    }
+
+    void up(int code) {
+        if (held == code) {
+            held = 0;
+            rest();
+        }
+    }
+
+    private void again(int code, int mine, long since) {
+        if (held != code || mine != turn || SystemClock.uptimeMillis() - since > 20_000) {
+            return;
+        }
+        press(code);
+        main.postDelayed(() -> again(code, mine, since), AGAIN_MS);
+    }
+
+    private void press(int code) {
+        int way = code == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE
+                : code == KeyEvent.KEYCODE_VOLUME_DOWN ? AudioManager.ADJUST_LOWER : AudioManager.ADJUST_TOGGLE_MUTE;
+        try {
+            audio.adjustStreamVolume(AudioManager.STREAM_MUSIC, way, 0);
+        } catch (SecurityException refused) {
+            // Not while the TV is set to "do not disturb".
+        }
+        open();
+        say();
+    }
+
+    private void rest() {
+        main.removeCallbacks(hide);
+        if (held == 0) {
+            main.postDelayed(hide, REST_MS);
+        }
+    }
+
+    private void draw() {
+        bar = new GlassStage(context, "SDU volume", true, LEFT - ROOM, TOP - ROOM, WIDTH + ROOM * 2, HEIGHT + ROOM * 2);
+        GlassStage.Sheet stage = bar.stage;
+        stage.light(0);
+        body = bar.picture(stage, "volume-body", 0, 0, WIDTH + ROOM * 2, HEIGHT + ROOM * 2);
+        body.tint(bodyTint);
+        bar.picture(stage, "volume-light", ROOM, ROOM, WIDTH, HEIGHT);
+        bar.picture(stage, "volume-weave-dim", ROOM + 14, ROOM + BAND_TOP, 30, BAND_HEIGHT);
+        woven = bar.sheet(stage);
+        bar.picture(woven, "volume-weave", ROOM + 14, ROOM + BAND_TOP, 30, BAND_HEIGHT);
+        number = bar.line(stage, "0", ROOM + WIDTH / 2.0, ROOM + 42, 28, GlassStage.CREAM, WIDTH, false, GlassStage.Side.MIDDLE);
+        icon = bar.picture(stage, "volume-on", ROOM + 15, ROOM + 374, 28, 28);
+    }
+
+    private void open() {
+        rest();
+        if (shown) {
+            return;
+        }
+        if (!bar.show()) {
+            return;
+        }
+        shown = true;
+        level = -1;
+        mark(false);
+        double from = bar.stage.light();
+        Motion.run("volume-stage", .16, part -> {
+            bar.stage.light(from + (1 - from) * part);
+            slide = -14 * (1 - bar.stage.light());
+            bar.stage.shift(slide, 0);
+            woven.shift(slide, 0);
+            weave(drawn);
+        });
+    }
+
+    private void hide() {
+        main.removeCallbacks(hide);
+        if (!shown) {
+            return;
+        }
+        shown = false;
+        double from = bar.stage.light();
+        Motion.run("volume-stage", .2, part -> bar.stage.light(from * (1 - part)), () -> {
+            if (!shown) {
+                bar.hide();
+                mark(silent);
+            }
+        });
+    }
+
+    /** What the TV says now, on the bar when it is there. */
+    private void say() {
+        int now = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        silent = audio.isStreamMute(AudioManager.STREAM_MUSIC);
+        if (!shown) {
+            mark(silent && wanted && ours());
+            return;
+        }
+        boolean first = level < 0;
+        level = now;
+        if (!number.text.equals(String.valueOf(now))) {
+            bar.write(number, String.valueOf(now), ROOM + WIDTH / 2.0, ROOM + 42, WIDTH, GlassStage.Side.MIDDLE);
+        }
+        number.tint(silent ? GlassStage.FAINT : GlassStage.CREAM);
+        bar.change(icon, silent ? "volume-off" : "volume-on");
+        double from = drawn;
+        double to = silent ? 0 : now / (double) Math.max(1, audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC));
+        if (first) {
+            weave(to);
+        } else {
+            Motion.run("volume-band", .14, part -> weave(from + (to - from) * part));
+        }
+    }
+
+    private void weave(double part) {
+        drawn = part;
+        double high = Math.round(BAND_HEIGHT * part);
+        woven.cut(ROOM + slide, ROOM + BAND_TOP + BAND_HEIGHT - high, WIDTH, high);
+    }
+
+    // ---- While the sound is off: it fades and comes back at another height, so that nothing burns into the panel. -------
+
+    private void mark(boolean on) {
+        if (marked == on) {
+            return;
+        }
+        marked = on;
+        int mine = ++markTurn;
+        if (on) {
+            if (mark == null) {
+                mark = new GlassStage(context, "SDU mute", true, MARK_LEFT - ROOM, MARK_TOP - ROOM, MARK + ROOM * 2,
+                        MARK + ROOM * 2);
+                mark.picture(mark.stage, "mute-body", 0, 0, MARK + ROOM * 2, MARK + ROOM * 2).tint(bodyTint);
+                mark.picture(mark.stage, "mute-light", ROOM, ROOM, MARK, MARK);
+                mark.picture(mark.stage, "volume-off", ROOM + (MARK - 28) / 2.0, ROOM + (MARK - 28) / 2.0, 28, 28);
+                mark.stage.light(0);
+            }
+            come(mine);
+            return;
+        }
+        if (mark != null) {
+            GlassStage gone = mark;
+            double from = gone.stage.light();
+            Motion.run("mute", .15, part -> gone.stage.light(from * (1 - part)), () -> {
+                if (mine == markTurn) {
+                    gone.hide();
+                    mark = null;
+                }
+            });
+        }
+    }
+
+    private void come(int mine) {
+        if (mine != markTurn) {
+            return;
+        }
+        int next;
+        do {
+            next = MARK_TOP + chance.nextInt(MARK_BOTTOM - MARK_TOP);
+        } while (Math.abs(next - markAt) < FAR_ENOUGH);
+        markAt = next;
+        mark.moveTo(MARK_LEFT - ROOM, next - ROOM);
+        if (!mark.show()) {
+            return;
+        }
+        Motion.run("mute", FADE, part -> mark.stage.light(part));
+        main.postDelayed(() -> {
+            if (mine == markTurn) {
+                Motion.run("mute", FADE, part -> mark.stage.light(1 - part), () -> {
+                    if (mine == markTurn) {
+                        mark.hide();
+                        come(mine);
+                    }
+                });
+            }
+        }, (long) (FADE * 1000) + STAY_MS);
+    }
+}

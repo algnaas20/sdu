@@ -73,6 +73,8 @@ export const normalizeSaduTeams = (value: unknown, fallback: readonly SaduTeam[]
 // Validate current-schema values before publishing a snapshot or writing storage.
 /** Background-close limits offered in Settings (hours; 0 = never close). */
 export const SADU_CLOSE_HOURS = [0, 4, 8, 12, 24] as const;
+/** Hours without the remote before the TV is turned off, offered in Settings (0 = never). */
+export const SADU_AWAY_HOURS = [0, 2, 4, 6] as const;
 /** Sleep timer lengths offered in Settings (minutes). */
 export const SADU_SLEEP_MINUTES = [30, 60, 90, 120] as const;
 
@@ -153,6 +155,7 @@ export const normalizeSettings = (
         ? data.saduIdleMinutes
         : defaults.saduIdleMinutes,
     saduAppProfilesEnabled: boolean(data.saduAppProfilesEnabled, defaults.saduAppProfilesEnabled),
+    saduAwayHours: SADU_AWAY_HOURS.find((hours) => hours === data.saduAwayHours) ?? defaults.saduAwayHours,
     saduBackgroundCloseHours:
       typeof data.saduBackgroundCloseHours === "number" &&
       SADU_CLOSE_HOURS.includes(data.saduBackgroundCloseHours as (typeof SADU_CLOSE_HOURS)[number])

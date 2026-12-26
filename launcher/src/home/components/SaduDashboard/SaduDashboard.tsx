@@ -200,31 +200,40 @@ export const SaduDashboard = memo(
     const weatherStale = Boolean(data.weatherAt && now - data.weatherAt > STALE_WEATHER_MS);
 
     useEffect(() => startSamsungHomeCleanup(), []);
-    useEffect(
-      () => untilTaken("App profiles", () => configureSaduAppProfiles(preferences.saduAppProfilesEnabled)),
-      [preferences.saduAppProfilesEnabled],
-    );
-    useEffect(
-      () =>
-        untilTaken("Watcher options", () =>
-          configureSaduWatcherOptions({
-            closeHours: preferences.saduBackgroundCloseHours,
-            glassClarity: preferences.saduGlassClarity,
-            idleOverHdmi: preferences.saduIdleOverHdmi,
-            remoteRemap: preferences.saduRemoteRemap,
-            settingsMenu: preferences.saduSettingsMenu,
-            volumeBar: preferences.saduVolumeBar,
-          }),
-        ),
-      [
-        preferences.saduBackgroundCloseHours,
-        preferences.saduGlassClarity,
-        preferences.saduIdleOverHdmi,
-        preferences.saduRemoteRemap,
-        preferences.saduSettingsMenu,
-        preferences.saduVolumeBar,
-      ],
-    );
+    useEffect(() => {
+      // Only the Samsung watcher keeps a picture for each app.
+      if (tvSystem().samsungFeatures) {
+        return untilTaken("App profiles", () => configureSaduAppProfiles(preferences.saduAppProfilesEnabled));
+      }
+    }, [preferences.saduAppProfilesEnabled]);
+    useEffect(() => {
+      const remote = {
+        awayHours: preferences.saduAwayHours,
+        glassClarity: preferences.saduGlassClarity,
+        settingsMenu: preferences.saduSettingsMenu,
+        volumeBar: preferences.saduVolumeBar,
+      };
+      if (!tvSystem().samsungFeatures) {
+        tvSystem().configureRemote?.(remote);
+        return;
+      }
+      return untilTaken("Watcher options", () =>
+        configureSaduWatcherOptions({
+          ...remote,
+          closeHours: preferences.saduBackgroundCloseHours,
+          idleOverHdmi: preferences.saduIdleOverHdmi,
+          remoteRemap: preferences.saduRemoteRemap,
+        }),
+      );
+    }, [
+      preferences.saduAwayHours,
+      preferences.saduBackgroundCloseHours,
+      preferences.saduGlassClarity,
+      preferences.saduIdleOverHdmi,
+      preferences.saduRemoteRemap,
+      preferences.saduSettingsMenu,
+      preferences.saduVolumeBar,
+    ]);
     const sleepAt = preferences.saduSleep?.at ?? null;
     const sleepSent = useRef<number | null | undefined>(sleepAt);
     useEffect(() => {

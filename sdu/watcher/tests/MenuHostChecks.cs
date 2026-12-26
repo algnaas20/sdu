@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 // SDU's own menu beside the watcher: started once, brought back when it ends, left alone when that does not help.
 public static class MenuHostChecks {
- sealed class Fake:SaduMenuHost.IMenu{public string Language="";public bool Stopped;public bool Ended{get;set;}public int Code{get;set;}public bool Open{get;set;}public bool Hangs{get;set;}public void Stop(){Stopped=true;Ended=true;}}
+ sealed class Fake:SaduMenuHost.IMenu{public string Language="";public bool Stopped;public bool Ended{get;set;}public int Code{get;set;}public bool Open{get;set;}public bool Hangs{get;set;}public string Heard="";public void Say(string word)=>Heard=word;public void Stop(){Stopped=true;Ended=true;}}
  static void Check(bool result,string what){if(!result)throw new Exception("Menu regression: "+what);}
  public static void Run(){
   int gone=0;long clock=1000;var started=new List<Fake>();var host=new SaduMenuHost(language=>{var menu=new Fake{Language=language};started.Add(menu);return menu;},()=>clock,15000,()=>gone++);
@@ -11,6 +11,7 @@ public static class MenuHostChecks {
   Check(started.Count==1&&started[0].Language=="ar_AE.utf8"&&!host.Open,"one menu, in the TV's language");
   started[0].Open=true;Check(host.Open,"open");Pass(5000,true,"en_US.utf8");Check(started.Count==1&&gone==0,"an open menu is not taken away for a new language");
   started[0].Open=false;Pass(5000,true,"en_US.utf8");Check(started[0].Stopped&&started.Count==2&&started[1].Language=="en_US.utf8","started anew in the new language");
+  Check(host.Say("stay")&&started[1].Heard=="stay","what it is told");
   Console.WriteLine("PASS menu: one beside the watcher, in the TV's language");
   clock+=70000;started[1].Open=true;started[1].Ended=true;Check(!host.Open,"what has ended is not open");
   Pass(0,true,"en_US.utf8");Check(started.Count==2,"a moment first");Check(gone==2,"what it left undone is put right each time it goes");Pass(5000,true,"en_US.utf8");Check(started.Count==3,"brought back");

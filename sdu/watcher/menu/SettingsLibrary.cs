@@ -54,6 +54,8 @@ public sealed class SettingsLibrary {
 
  /** Another firmware may lack a function: asked for all of them before the key is taken from Samsung's menu. */
  public static bool Available=>File.Exists(Tree)&&new[]{typeof(SettingsLibrary),typeof(Efl)}.All(Complete);
+ /** Whether anything of ours can be drawn here at all. */
+ public static bool CanDraw=>Complete(typeof(Efl));
  static bool Complete(Type type){
   foreach(var method in type.GetMethods(BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic)){
    var from=method.GetCustomAttribute<DllImportAttribute>();if(from==null)continue;

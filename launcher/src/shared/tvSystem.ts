@@ -32,6 +32,16 @@ export interface TvCasting {
   set(kind: CastKind, on: boolean): void;
 }
 
+/** What the owner chose for the remote's keys over every app, and for a TV nobody is at. */
+export interface RemoteChoice {
+  /** Hours without the remote after which the TV is turned off; 0 is never. */
+  readonly awayHours: number;
+  /** How much of the picture the glass lets through, percent. */
+  readonly glassClarity: number;
+  readonly settingsMenu: boolean;
+  readonly volumeBar: boolean;
+}
+
 export interface TvSystem {
   /** Maker in Latin letters, e.g. "Samsung", "TCL". */
   readonly brand: string;
@@ -41,6 +51,8 @@ export interface TvSystem {
   readonly casting?: TvCasting;
   /** Hands the owner's idle choice to the TV's own screen saver, where SDU is one (Android). */
   readonly configureIdle?: (enabled: boolean, minutes: number) => void;
+  /** Hands over what the remote's keys do over other apps, where the app itself hears them (Android). */
+  readonly configureRemote?: (choice: RemoteChoice) => void;
   /** Closes the given background apps; resolves to how many closed. Missing where the TV does not allow it. */
   freeMemory?(apps: readonly string[]): Promise<number>;
   /** Whether the owner has allowed SDU what needs it once (Android's ADB service), and the way to ask him. */

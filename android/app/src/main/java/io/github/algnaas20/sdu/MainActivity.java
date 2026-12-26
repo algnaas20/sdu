@@ -16,9 +16,6 @@ import android.os.Bundle;
 import android.util.Log;
 import android.webkit.ConsoleMessage;
 import android.webkit.WebChromeClient;
-import android.media.tv.TvContract;
-import android.media.tv.TvInputInfo;
-import android.media.tv.TvInputManager;
 import android.provider.Settings;
 import android.view.KeyEvent;
 import android.view.View;
@@ -78,8 +75,6 @@ public final class MainActivity extends Activity {
     /** Casting receivers, off by default (lightening); SDU turns them on through the TV's own ADB service. */
     private static final String[] PHONE_CAST = {"com.google.android.apps.mediashell", "com.tcl.miracast"};
     private static final String[] IPHONE_CAST = {"com.realtek.airplay2", "com.mediatek.AirplayAPK", "com.tcl.airplay2"};
-    /** The remote's settings key: Android's own, TCL G10 (83), TCL G05 (4077). */
-    private static final int TCL_SETTINGS_KEY = 4077;
     private final ExecutorService adbWorker = Executors.newSingleThreadExecutor();
     private LocalAdb adb;
     private Screensaver screensaver;
@@ -181,10 +176,9 @@ public final class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
-        // The remote's settings key (TCL sends 83) reaches the Home app, which opens the TV settings panel
-        // (picture, sound, network), as the previous launcher did.
-        if (event.getKeyCode() == KeyEvent.KEYCODE_NOTIFICATION || event.getKeyCode() == KeyEvent.KEYCODE_SETTINGS
-                || event.getKeyCode() == TCL_SETTINGS_KEY) {
+        // Where KeyService does not hear it (SDU not allowed yet, or the menu turned off), the remote's settings key
+        // reaches the Home app, which opens the TV's own settings.
+        if (KeyService.isSettingsKey(event.getKeyCode())) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 openSettings();
             }
@@ -219,6 +213,7 @@ public final class MainActivity extends Activity {
         adbWorker.execute(() -> {
             adb.renew();
             applyWantedIdle();
+            applyKeys();
         });
     }
 
@@ -410,12 +405,6 @@ public final class MainActivity extends Activity {
         return found;
     }
 
-    /** Sorts hardware inputs by the number at the end of their id (TCL: .../HW15 is HDMI 1). */
-    private static int portNumber(String id) {
-        Matcher digits = Pattern.compile("(\\d+)$").matcher(id);
-        return digits.find() ? Integer.parseInt(digits.group(1)) : Integer.MAX_VALUE;
-    }
-
     private long[] lastCpu;
 
     /** Processor use since the last reading, from /proc/stat, or dumpsys cpuinfo where the TV allows it. */
@@ -505,14 +494,25 @@ public final class MainActivity extends Activity {
             try {
                 // The last two are TCL's own: without them it may keep the idle screen from starting. Other TVs refuse them.
                 adb.run("pm grant " + me + " android.permission.DUMP; appops set " + me + " GET_USAGE_STATS allow; "
-                        + "appops set " + me + " AUTO_START allow; appops set " + me + " APP_AUTO_START allow"
+                        + "appops set " + me + " AUTO_START allow; appops set " + me + " APP_AUTO_START allow; "
+                        + KeyAccess.grants(me)
                         + (restoreHome ? "; cmd package set-home-activity " + me + "/.MainActivity" : ""), 20000);
                 prefs.edit().putLong("version", version).apply();
             } catch (Exception ignored) {
                 // Next start tries again.
             }
             applyWantedIdle();
+            applyKeys();
         });
+    }
+
+    /** The remote's keys as he chose them; also again after the service that hears them ended by itself. */
+    private void applyKeys() {
+        try {
+            KeyAccess.apply(this, adb);
+        } catch (Exception error) {
+            Log.w("SDU", "Keys: " + error);
+        }
     }
 
     private void applyWantedIdle() {
@@ -830,40 +830,15 @@ public final class MainActivity extends Activity {
         /** HDMI inputs, port order: JSON [{ "id", "number", "name"?, "connected" }]. */
         @JavascriptInterface
         public String inputs() {
-            TvInputManager tv = (TvInputManager) getSystemService(TV_INPUT_SERVICE);
-            if (tv == null) {
-                return "[]";
-            }
-            List<TvInputInfo> all = tv.getTvInputList();
-            List<TvInputInfo> ports = new java.util.ArrayList<>();
-            Map<String, String> devices = new LinkedHashMap<>();
-            for (TvInputInfo info : all) {
-                if (info.getType() != TvInputInfo.TYPE_HDMI) {
-                    continue;
-                }
-                if (info.getParentId() == null) {
-                    ports.add(info);
-                } else {
-                    // A device found over HDMI-CEC (e.g. a console) is a child input whose label names its port.
-                    devices.put(info.getParentId(), String.valueOf(info.loadLabel(MainActivity.this)));
-                }
-            }
-            ports.sort((a, b) -> Integer.compare(portNumber(a.getId()), portNumber(b.getId())));
             JSONArray list = new JSONArray();
             try {
-                for (int i = 0; i < ports.size(); i++) {
-                    TvInputInfo info = ports.get(i);
-                    JSONObject row = new JSONObject()
-                            .put("id", info.getId())
-                            .put("number", i + 1)
-                            // A device on standby (TCL reports most HDMI devices so) is still plugged in.
-                            .put("connected", tv.getInputState(info.getId()) != TvInputManager.INPUT_STATE_DISCONNECTED);
-                    CharSequence custom = info.loadCustomLabel(MainActivity.this);
-                    String name = custom != null && custom.length() > 0 ? custom.toString() : devices.get(info.getId());
-                    if (name != null && !name.isEmpty()) {
-                        row.put("name", name);
+                for (TvInputs.Input input : TvInputs.read(MainActivity.this)) {
+                    if (input.number == 0) {
+                        continue;
                     }
-                    list.put(row);
+                    JSONObject row = new JSONObject().put("id", input.id).put("number", input.number)
+                            .put("connected", input.connected);
+                    list.put(input.name.isEmpty() ? row : row.put("name", input.name));
                 }
             } catch (JSONException | RuntimeException error) {
                 return "[]";
@@ -875,8 +850,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public boolean openInput(String id) {
             try {
-                startActivity(new Intent(Intent.ACTION_VIEW, TvContract.buildChannelUriForPassthroughInput(id))
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                startActivity(TvInputs.show(id));
                 return true;
             } catch (RuntimeException error) {
                 return false;
@@ -955,6 +929,14 @@ public final class MainActivity extends Activity {
                     Log.w("SDU", "Allow: " + error);
                 }
             });
+        }
+
+        /** The remote's keys as chosen in Settings: JSON { menu, volume, away (hours), clarity } (GlassChoice). */
+        @JavascriptInterface
+        public void keys(String choice) {
+            if (GlassChoice.write(MainActivity.this, choice)) {
+                adbWorker.execute(MainActivity.this::applyKeys);
+            }
         }
 
         /** True while the TV's screen saver is SDU's idle screen, so the page does not run its own. */

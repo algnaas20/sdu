@@ -293,6 +293,8 @@ const replaceFile = (name: string, value: string) =>
 const flagFile = (name: string, on: boolean) => (on ? replaceFile(name, "1") : "rm -f " + SADU_ROOT + "/" + name);
 
 export interface SaduWatcherOptions {
+  /** Hours without the remote after which the TV is turned off, with a notice first; 0 = never. */
+  readonly awayHours: number;
   /** How many hours an app may stay in the background; 0 = never closed. */
   readonly closeHours: number;
   /** How much of the picture the glass lets through, in percent; SDU's menu over the apps follows it. */
@@ -309,6 +311,7 @@ export interface SaduWatcherOptions {
 
 /** The watcher and its menu read these files themselves (every 5 s and every minute). */
 export const configureSaduWatcherOptions = ({
+  awayHours,
   closeHours,
   glassClarity,
   idleOverHdmi,
@@ -319,6 +322,8 @@ export const configureSaduWatcherOptions = ({
   requestSaduSystem("/exec", {
     cmd:
       replaceFile("background-close-hours", String(Math.max(0, Math.min(999, Math.round(closeHours))))) +
+      "\n" +
+      replaceFile("away-hours", String(awayHours)) +
       "\n" +
       flagFile("idle-hdmi", idleOverHdmi) +
       "\n" +

@@ -9,13 +9,15 @@ using System.Threading;
 // ending is left alone for ten minutes; a TV that does not have what it needs (code 3) is not asked again. What it leaves
 // undone when it ends by itself (Samsung's volume bar asked away) is put right by `gone`.
 public sealed class SaduMenuHost {
- public interface IMenu { bool Ended{get;} int Code{get;} bool Open{get;} bool Hangs{get;} void Stop(); }
+ public interface IMenu { bool Ended{get;} int Code{get;} bool Open{get;} bool Hangs{get;} void Say(string word); void Stop(); }
  const long SettledMs=60000;static readonly long[] WaitMs={5000,30000,600000};
  readonly Func<string,IMenu> start;readonly Func<long> clock;readonly Action gone;
  IMenu menu;string language="";long startedAt,nextAt;readonly long firstAt;int failures;bool never;
  public SaduMenuHost(Func<string,IMenu> start,Func<long> clock,long firstAfterMs,Action gone=null){this.start=start;this.clock=clock;this.gone=gone;nextAt=firstAt=clock()+firstAfterMs;}
  // While it is open, a change of the picture is the owner's own.
  public bool Open=>menu!=null&&!menu.Ended&&menu.Open;
+ /** One word to the menu's process; false when there is none to hear it. */
+ public bool Say(string word){if(menu==null||menu.Ended)return false;menu.Say(word);return true;}
  /** words: the TV's language, then what is left out ("no-menu", "no-volume"). */
  public void Keep(bool wanted,string words){
   // Another choice of his: what this TV could not do before is asked again.
@@ -59,6 +61,7 @@ public sealed class SaduMenuHost {
   // While it is open it says so every second.
   public bool Hangs=>open&&Environment.TickCount64-Interlocked.Read(ref heard)>8000;
   public bool Open=>open;public bool Ended=>process.HasExited;public int Code=>process.HasExited?process.ExitCode:0;
+  public void Say(string word){try{process.StandardInput.WriteLine(word);process.StandardInput.Flush();}catch{}}
   // The end of its input tells it to go; one that hangs is ended.
   public void Stop(){try{process.StandardInput.Close();if(!process.WaitForExit(1500))process.Kill();}catch{}process.Dispose();}
  }

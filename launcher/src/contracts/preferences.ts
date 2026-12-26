@@ -52,6 +52,8 @@ export interface SettingsValues {
   performanceMode: boolean;
   saduAppProfilesEnabled: boolean;
   /** Apps left in the background longer than this are closed by the watcher; 0 never closes them. */
+  /** After how many hours without the remote the TV is turned off, with a notice first; 0 is never. */
+  saduAwayHours: number;
   saduBackgroundCloseHours: number;
   /** Prayer, weather and clock city of the Sadu home; null keeps Riyadh. */
   saduCity: WeatherLocation | null;
@@ -66,7 +68,8 @@ export interface SettingsValues {
   saduIdleOverHdmi: boolean;
   /** The remote's Prime Video key opens Emby and its Disney+ key opens YouTube (off by default). */
   saduRemoteRemap: boolean;
-  /** The remote's Settings key on a Samsung TV opens SDU's own menu (sdu/watcher/menu), not Samsung's. */
+  /** The remote's Settings key opens SDU's own menu, not the maker's (sdu/watcher/menu; on Android GlassMenu.java, where
+   * the source key opens the inputs in the same look). */
   saduSettingsMenu: boolean;
   saduShowMatches: boolean;
   saduShowPrayer: boolean;
@@ -77,7 +80,7 @@ export interface SettingsValues {
   saduSourcePins: Record<string, boolean>;
   saduTeams: SaduTeam[];
   saduUpdateMode: SduUpdateMode;
-  /** Samsung: the volume bar and the mute mark in SDU's look (sdu/watcher/menu/VolumeBar.cs). */
+  /** The volume bar and the mute mark in SDU's look (sdu/watcher/menu/VolumeBar.cs, GlassVolume.java). */
   saduVolumeBar: boolean;
   showContinueWatchingHeading: boolean;
   showDate: boolean;
