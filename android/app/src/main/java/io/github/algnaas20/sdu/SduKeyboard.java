@@ -17,6 +17,8 @@ import android.view.inputmethod.InputConnection;
 public final class SduKeyboard extends InputMethodService implements GlassKeys.Field {
     private GlassKeys keys;
     private boolean secret;
+    /** A field of a web page: it may show a password openly and not say so, so nothing of it is kept. */
+    private boolean web;
 
     private static String system(android.content.Context context) {
         return context.getResources().getConfiguration().getLocales().get(0).getLanguage();
@@ -63,6 +65,7 @@ public final class SduKeyboard extends InputMethodService implements GlassKeys.F
                 || form == InputType.TYPE_TEXT_VARIATION_WEB_EMAIL_ADDRESS || form == InputType.TYPE_TEXT_VARIATION_URI);
         secret = latin || !text || (info.inputType & InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS) != 0
                 || (info.imeOptions & EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING) != 0;
+        web = text && form == InputType.TYPE_TEXT_VARIATION_WEB_EDIT_TEXT;
         String before = getSharedPreferences("sdu-keyboard", MODE_PRIVATE).getString("language", system(this));
         String language = latin || !text ? "en" : "ar".equals(before) ? "ar" : "en";
         keys.bodyTint(GlassChoice.read(this).bodyTint());
@@ -201,7 +204,7 @@ public final class SduKeyboard extends InputMethodService implements GlassKeys.F
     public void done() {
         InputConnection field = getCurrentInputConnection();
         CharSequence written = field == null ? null : field.getTextBeforeCursor(200, 0);
-        if (written != null) {
+        if (written != null && !web) {
             keys.finished(written.toString());
         }
         if (!sendDefaultEditorAction(true)) {

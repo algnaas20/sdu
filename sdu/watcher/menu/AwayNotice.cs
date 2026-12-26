@@ -53,7 +53,8 @@ static class AwayNotice {
 // Samsung turns the TV off by itself after four hours without a key, with a notice of its own ("auto-power-off"). While
 // ours is on, that one is moved to eight hours: the safety net behind it. What the owner had is kept and comes back.
 static class AutoPowerOff {
- const string Id="auto-power-off",Before="/opt/usr/share/sadu-home/auto-power-off-before";
+ public const string Before="/opt/usr/share/sadu-home/auto-power-off-before";
+ const string Id="auto-power-off";
  public static void Keep(Func<SettingsLibrary> library,bool ours){
   try{
    bool moved=File.Exists(Before);if(!ours&&!moved)return;

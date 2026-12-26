@@ -233,7 +233,8 @@ final class PowerPlan {
             return;
         }
         shown = true;
-        Motion.run("away", .35, part -> glass.stage.light(part));
+        GlassStage notice = glass;
+        Motion.run(notice.fade, .35, notice.stage::light);
         main.postDelayed(this::count, 200);
     }
 
@@ -262,7 +263,7 @@ final class PowerPlan {
         shown = false;
         GlassStage gone = glass;
         double from = gone.stage.light();
-        Motion.run("away", .2, part -> gone.stage.light(from * (1 - part)), () -> {
+        Motion.run(gone.fade, .2, part -> gone.stage.light(from * (1 - part)), () -> {
             gone.hide();
             GlassStage.dropPictures();
         });

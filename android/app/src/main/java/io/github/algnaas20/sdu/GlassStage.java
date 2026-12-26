@@ -298,9 +298,13 @@ final class GlassStage {
         }
     }
 
+    private static int made;
+
     final int width;
     final int height;
     final Sheet stage;
+    /** The name its coming and going has in {@link Motion}: one window never ends the going of another. */
+    final String fade = "fade" + ++made;
     private final Context context;
     private final boolean rightToLeft;
     private final float unit;

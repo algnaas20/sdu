@@ -32,8 +32,11 @@ final class PageReader {
 
     private PageReader() {}
 
-    /** Null when nothing of a page can be made out yet. */
+    /** Null when nothing of a page can be made out yet, or when it shows a code for the phone, which has to be seen. */
     static Page read(AccessibilityNodeInfo root, int screenWidth, boolean wholeScreen) {
+        if (code(root, 0)) {
+            return null;
+        }
         Page page = new Page();
         AccessibilityNodeInfo focused = root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
         if (focused == null) {
@@ -95,6 +98,21 @@ final class PageReader {
             }
         }
         return null;
+    }
+
+    private static boolean code(AccessibilityNodeInfo node, int depth) {
+        if (type(node).endsWith("ImageView") && node.isVisibleToUser()) {
+            String says = (id(node) + " " + node.getContentDescription()).toLowerCase(java.util.Locale.ROOT);
+            Rect place = place(node);
+            return says.contains("qr") && place.width() > 120 && place.height() > 120;
+        }
+        for (int index = 0; depth < DEEPEST && index < node.getChildCount(); index++) {
+            AccessibilityNodeInfo child = node.getChild(index);
+            if (child != null && code(child, depth + 1)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static Rect place(AccessibilityNodeInfo node) {

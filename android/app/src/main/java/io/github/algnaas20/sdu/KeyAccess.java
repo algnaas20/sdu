@@ -16,8 +16,9 @@ import java.util.List;
 
 /**
  * Turns {@link KeyService} on and off as the owner chose. Android calls it an accessibility service: the one way an app
- * may hear the remote's keys over other apps. SDU asks for no more than the keys and the name of the app in front, never
- * for what is on the screen. Other accessibility services on the TV stay as they are.
+ * may hear the remote's keys over other apps. SDU asks for no more than the keys and the name of the app in front, and for
+ * what is on a page only while it is one of the TV's own settings (SettingsSkin). Other accessibility services on the TV
+ * stay as they are.
  */
 final class KeyAccess {
     /** Given once through the TV's own ADB service, after the owner said yes to it there. */
@@ -78,9 +79,29 @@ final class KeyAccess {
     /** Blocks for a moment: call it off the page's thread. */
     static void apply(Context context, LocalAdb adb) throws Exception {
         GlassChoice choice = GlassChoice.read(context);
-        service(context, adb, choice.anything());
-        keyboard(context, choice.keyboard);
-        bar(context, adb, choice.volume && running(context));
+        Exception failed = null;
+        try {
+            service(context, adb, choice.anything());
+        } catch (Exception error) {
+            failed = error;
+        }
+        try {
+            keyboard(context, adb, choice.keyboard);
+        } catch (Exception error) {
+            failed = failed == null ? error : failed;
+        }
+        bar(context, adb, choice.volume && comes(context));
+        if (failed != null) {
+            throw failed;
+        }
+    }
+
+    /** Android binds the service a moment after it was turned on, and anew after every update. */
+    private static boolean comes(Context context) throws InterruptedException {
+        for (int look = 0; look < 25 && may(context) && !running(context); look++) {
+            Thread.sleep(200);
+        }
+        return running(context);
     }
 
     private static void service(Context context, LocalAdb adb, boolean wanted) throws Exception {
@@ -115,40 +136,36 @@ final class KeyAccess {
 
     /**
      * Makes SDU's keyboard the TV's, once for each time he turns it on, and gives the one before it back when he turns it
-     * off. If he chose another in the TV's settings meanwhile, that one stays.
+     * off. If he chose another in the TV's settings meanwhile, that one stays. The TV's own shell does it: from Android 14
+     * an app may not even read which keyboards are on.
      */
-    private static void keyboard(Context context, boolean wanted) {
-        if (!may(context)) {
-            return;
-        }
+    private static void keyboard(Context context, LocalAdb adb, boolean wanted) throws Exception {
         SharedPreferences kept = context.getSharedPreferences("sdu-keys", Context.MODE_PRIVATE);
+        if (wanted == kept.contains(KEYBOARD_BEFORE) || !adb.allowed()) {
+            return;
+        }
         String mine = new ComponentName(context, SduKeyboard.class).flattenToShortString();
-        String now = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
-        String listed = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ENABLED_INPUT_METHODS);
-        List<String> on = new ArrayList<>(listed == null || listed.isEmpty() ? new ArrayList<>()
-                : Arrays.asList(listed.split(":")));
-        boolean chosen = kept.contains(KEYBOARD_BEFORE);
-        if (wanted == chosen) {
-            return;
-        }
+        String before = keyboardNow(context);
         if (wanted) {
-            if (on.stream().noneMatch(one -> one.split(";")[0].equals(mine))) {
-                on.add(mine);
+            adb.run("ime enable " + mine + "; ime set " + mine, 20000);
+            if (mine.equals(keyboardNow(context))) {
+                kept.edit().putString(KEYBOARD_BEFORE, mine.equals(before) ? "" : before).commit();
             }
-            kept.edit().putString(KEYBOARD_BEFORE, now == null ? "" : now).commit();
-            Settings.Secure.putString(context.getContentResolver(), Settings.Secure.ENABLED_INPUT_METHODS, String.join(":", on));
-            Settings.Secure.putString(context.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD, mine);
             return;
         }
-        String before = kept.getString(KEYBOARD_BEFORE, "");
-        if (mine.equals(now) && !before.isEmpty()) {
-            Settings.Secure.putString(context.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD, before);
+        String was = kept.getString(KEYBOARD_BEFORE, "");
+        boolean back = mine.equals(before) && was.matches("[\\w./]+");
+        // Without a name to go back to, Android takes the TV's own as soon as this one is off.
+        adb.run((back ? "ime set " + was + "; " : "") + "ime disable " + mine, 20000);
+        if (!mine.equals(keyboardNow(context))) {
+            kept.edit().remove(KEYBOARD_BEFORE).commit();
+            KeyboardWords.forget(context);
         }
-        on.removeIf(one -> one.split(";")[0].equals(mine));
-        if (!on.isEmpty()) {
-            Settings.Secure.putString(context.getContentResolver(), Settings.Secure.ENABLED_INPUT_METHODS, String.join(":", on));
-        }
-        kept.edit().remove(KEYBOARD_BEFORE).commit();
+    }
+
+    private static String keyboardNow(Context context) {
+        String now = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+        return now == null ? "" : now;
     }
 
     private static void put(Context context, List<String> on) {

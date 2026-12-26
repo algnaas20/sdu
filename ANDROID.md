@@ -53,7 +53,7 @@ Everything here can be undone, and each step says how.
    `adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME`
    must name `io.github.algnaas20.sdu/.MainActivity`.
 2. Undo: the same command with the previous Home (read it first with the role command above), or
-   `adb uninstall io.github.algnaas20.sdu`.
+   `adb uninstall io.github.algnaas20.sdu` (after part K, from 1.2.9).
 3. Only if the owner asks to remove the previous launcher: copy it first
    (`adb shell pm path <package>`, then `adb pull <path> <folder on the owner's computer>`), then
    `adb uninstall <package>`. Undo: `adb install <the saved apk>`.
@@ -74,7 +74,7 @@ After step C5 SDU gives itself, through the TV's own ADB service, `WRITE_SECURE_
 | Menu on the Settings key, sources on the source key | «الأداء», «قائمة زر الإعدادات» | `KeyService`, an accessibility service: the one way an app may hear the remote over other apps. It asks for the keys and the name of the app in front, and reads a page only while the TV's settings app is there | the switch; the keys are the TV's again at once |
 | The TV's own settings pages in SDU's glass | with the menu | The TV's page stays on the screen and gets the keys; what it says is drawn anew over it (`PageReader`, `SettingsSkin`). Google's sign-in page keeps its own look | with the menu |
 | Volume bar and mute mark | «الأداء», «شريط الصوت» | On TCL's Android 11 the TV shows its bar before any app hears the key; SDU takes that window's right away: `appops set com.android.systemui SYSTEM_ALERT_WINDOW ignore` (`default` when switched off) | the switch |
-| Keyboard | «الأداء», «كيبورد SDU» | `SduKeyboard`, an input method, made the TV's default once; the one before is kept and comes back. YouTube and a few others draw their own. Words are kept on the TV only, never from password, address or number fields | the switch |
+| Keyboard | «الأداء», «كيبورد SDU» | `SduKeyboard`, an input method, made the TV's default once; the one before is kept and comes back. YouTube and a few others draw their own. Words are kept on the TV only, never from password, address, number or web page fields | the switch, which also erases the words |
 | Off after hours without the remote | «السكون», «إطفاء الشاشة إذا ما فيه أحد» (4 hours at first) | A notice counts down two minutes, any key ends it; two hours more on an HDMI input. Android's own `attentive_timeout` moves to eight hours while this is on, and back afterwards | choose «مطفأ» |
 
 On the maker's own Home (the button at the top) all keys stay the maker's. If the TV shows Android's
@@ -82,10 +82,13 @@ accessibility warning for SDU, tell the owner what the table says; nothing is re
 
 By hand, if C5 is not wanted: `adb shell pm grant io.github.algnaas20.sdu
 android.permission.WRITE_SECURE_SETTINGS`, `adb shell appops set io.github.algnaas20.sdu
-WRITE_SETTINGS allow`, then open SDU once. To take everything back at once: turn the switches off in
-SDU, or `adb shell settings delete secure enabled_accessibility_services`, `adb shell ime reset`,
-`adb shell appops set com.android.systemui SYSTEM_ALERT_WINDOW default` and
-`adb shell pm revoke io.github.algnaas20.sdu android.permission.WRITE_SECURE_SETTINGS`.
+WRITE_SETTINGS allow`, then open SDU once; the keyboard then needs `adb shell ime enable
+io.github.algnaas20.sdu/.SduKeyboard` and `adb shell ime set` with the same name.
+
+**Before SDU is uninstalled**, turn these switches off in SDU and set the hours to «مطفأ», so that the
+TV gets back its own bar, keyboard and hours. If it is gone already: `adb shell settings delete secure
+enabled_accessibility_services`, `adb shell ime reset`, `adb shell appops set com.android.systemui
+SYSTEM_ALERT_WINDOW default` and `adb shell settings delete secure attentive_timeout`.
 
 ## D. A lighter Android (list first, then the owner's choice)
 
@@ -120,7 +123,7 @@ SDU reads this repository's releases and takes the newest `v<version>` that carr
 `sdu-android-<version>.apk` (Samsung and Android share one version number). The notice shows beside the gear; OK installs it through the
 TV's ADB service (the TV asks to allow SDU the first time). Settings stay. Android releases are
 signed with the maintainer's key; an APK signed with another key cannot update an installed SDU:
-uninstall first (`adb uninstall io.github.algnaas20.sdu`), and the owner's SDU settings are lost.
+uninstall first (part K, then `adb uninstall io.github.algnaas20.sdu`), and the owner's SDU settings are lost.
 
 ## G. Health check after each step
 

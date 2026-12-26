@@ -60,7 +60,7 @@ final class GlassStrip {
             if (fresh) {
                 stand(row, part);
             } else if (part != row.knob) {
-                Motion.run("strip" + index, .12, share -> stand(row, was + (part - was) * share));
+                Motion.run(glass.fade + "row" + index, .12, share -> stand(row, was + (part - was) * share));
             }
             row.knob = part;
         }
@@ -95,7 +95,7 @@ final class GlassStrip {
             rows.add(row);
         }
         stage.show();
-        Motion.run("strip", .18, stage.stage::light);
+        Motion.run(stage.fade, .18, stage.stage::light);
     }
 
     private double bar() {
@@ -115,7 +115,7 @@ final class GlassStrip {
             glass = null;
             rows.clear();
             double light = gone.stage.light();
-            Motion.run("strip-gone", .14, part -> gone.stage.light(light * (1 - part)), gone::hide);
+            Motion.run(gone.fade, .14, part -> gone.stage.light(light * (1 - part)), gone::hide);
         }
     }
 }

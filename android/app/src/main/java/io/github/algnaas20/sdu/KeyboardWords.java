@@ -49,6 +49,11 @@ final class KeyboardWords {
         }
     }
 
+    /** What he wrote goes with the keyboard when he turns it off. */
+    static void forget(Context context) throws IOException {
+        Files.deleteIfExists(new File(context.getFilesDir(), FILE).toPath());
+    }
+
     /** Letters that are written one way and looked for another way count as the same. */
     static String plain(String text) {
         return text.toLowerCase(Locale.ROOT).replaceAll("[أإآ]", "ا").replace('ة', 'ه').replace('ى', 'ي');

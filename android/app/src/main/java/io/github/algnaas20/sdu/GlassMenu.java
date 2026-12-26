@@ -98,13 +98,17 @@ final class GlassMenu {
     // ---- A page of the TV's own, drawn anew (SettingsSkin): the keys are not ours then. ------------------------------------
 
     private boolean reflecting;
+    /** SDU's own menu is open over the page. */
+    private boolean veiled;
     /** The TV's own pages he came through, by their titles. */
     private final List<String> trail = new ArrayList<>();
 
     void veil(boolean behind) {
+        veiled = behind;
         if (shown) {
-            double from = glass.stage.light();
-            Motion.run("veil", .16, part -> glass.stage.light(from + ((behind ? 0 : 1) - from) * part));
+            GlassStage panel = glass;
+            double from = panel.stage.light();
+            Motion.run(panel.fade, .16, part -> panel.stage.light(from + ((behind ? 0 : 1) - from) * part));
         }
     }
 
@@ -126,7 +130,8 @@ final class GlassMenu {
                 return;
             }
             shown = true;
-            Motion.run("reflect", .2, glass.stage::light);
+            GlassStage panel = glass;
+            Motion.run(panel.fade, .2, part -> panel.stage.light(veiled ? 0 : part));
         }
         GlassScreen top = open.isEmpty() ? null : open.get(open.size() - 1);
         if (same && top instanceof GlassList) {
@@ -154,6 +159,15 @@ final class GlassMenu {
         boolean ar = "ar".equals(tv.getLocales().get(0).getLanguage());
         if (glass != null && ar == arabic && rightToLeft == glass.rightToLeft()) {
             return;
+        }
+        if (glass != null) {
+            // He chose another language: what stands there in the old one goes, or its window would stay for good.
+            clear();
+            trail.clear();
+            main.removeCallbacksAndMessages(null);
+            Motion.stop(glass.fade);
+            glass.hide();
+            shown = false;
         }
         arabic = ar;
         glass = new GlassStage(context, "SDU menu", rightToLeft, rightToLeft ? 930 : 60, TOP, GlassScreen.WIDTH,
@@ -207,7 +221,7 @@ final class GlassMenu {
         open.add(first);
         first.arrive(0);
         first.look();
-        Motion.run("stage", .2, part -> glass.stage.light(from + (1 - from) * part));
+        Motion.run(glass.fade, .2, part -> glass.stage.light(from + (1 - from) * part));
     }
 
     private void second() {
@@ -241,7 +255,7 @@ final class GlassMenu {
             }
             main.removeCallbacksAndMessages(null);
             double from = glass.stage.light();
-            Motion.run("stage", .12, part -> glass.stage.light(from * (1 - part)), () -> {
+            Motion.run(glass.fade, .12, part -> glass.stage.light(from * (1 - part)), () -> {
                 if (!shown) {
                     clear();
                     glass.hide();

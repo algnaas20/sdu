@@ -355,7 +355,7 @@
   "sadu.volumeBarHint": "Volume and mute appear in SDU's look over any app. With headphones or a soundbar the {{samsung}} bar stays.",
   "sadu.keyboard": "SDU keyboard",
   "sadu.keyboardHint": "A keyboard in SDU's look for writing with the remote on SDU's pages. Other apps keep the TV's own.",
-  "sadu.keyboardHintAndroid": "A keyboard in SDU's look in every app that uses the TV's keyboard. YouTube and a few others draw their own. Turn it off to get the TV's back.",
+  "sadu.keyboardHintAndroid": "A keyboard in SDU's look in every app that uses the TV's keyboard. YouTube and a few others draw their own. Turn it off to get the TV's back and to erase the words it learned.",
   "sadu.remoteRemap": "Remote app keys",
   "sadu.remoteRemapHint": "The Prime Video key opens Emby and the Disney+ key opens YouTube.",
   "sadu.healthCpu": "Processor {{cpu}}%",

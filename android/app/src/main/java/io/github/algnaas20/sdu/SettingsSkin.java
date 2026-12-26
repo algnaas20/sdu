@@ -34,6 +34,8 @@ final class SettingsSkin {
     /** A page that shows nothing we can read is given up after this long: better the TV's own than none. */
     private static final int BLIND_MS = 2500;
 
+    private static final List<String> ANDROIDS = List.of("android", "com.android.systemui");
+
     private final AccessibilityService service;
     private final GlassMenu mirror;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -164,6 +166,7 @@ final class SettingsSkin {
             return;
         }
         AccessibilityNodeInfo root = null;
+        boolean asks = false;
         int keyboard = 0;
         try {
             for (AccessibilityWindowInfo window : service.getWindows()) {
@@ -175,6 +178,17 @@ final class SettingsSkin {
                 } else if (root == null && top != null && mine.contentEquals(String.valueOf(top.getPackageName()))) {
                     root = top;
                 }
+                asks |= top != null && window.isFocused() && ANDROIDS.contains(String.valueOf(top.getPackageName()));
+            }
+            if (asks) {
+                // Android itself asks something over the page and gets the keys: its question has to be seen.
+                main.post(() -> {
+                    if (mine.equals(app) && (on || cover != null)) {
+                        hide();
+                    }
+                });
+                readIn(TYPING_MS);
+                return;
             }
             if (root == null) {
                 root = service.getRootInActiveWindow();
@@ -201,6 +215,9 @@ final class SettingsSkin {
             int wide = service.getResources().getDisplayMetrics().widthPixels;
             PageReader.Page page = PageReader.read(root, wide, !makers);
             if (page == null) {
+                // Nothing on it that can be read: the page before must not lie over it for long.
+                main.post(() -> blind(mine));
+                readIn(TYPING_MS);
                 return;
             }
             float unit = wide / 1920f;
@@ -270,7 +287,13 @@ final class SettingsSkin {
         if (fresh) {
             cover.show();
             GlassStage shown = cover;
-            Motion.run("skin", .16, shown.stage::light);
+            Motion.run(shown.fade, .16, shown.stage::light);
+        }
+    }
+
+    private void blind(String from) {
+        if (from.equals(app) && on && !main.hasCallbacks(give)) {
+            main.postDelayed(give, BLIND_MS);
         }
     }
 
@@ -353,7 +376,8 @@ final class SettingsSkin {
             cover = null;
             covering = false;
             covered.setEmpty();
-            Motion.run("skin", .16, part -> gone.stage.light(1 - part), gone::hide);
+            double from = gone.stage.light();
+            Motion.run(gone.fade, .16, part -> gone.stage.light(from * (1 - part)), gone::hide);
         }
     }
 }

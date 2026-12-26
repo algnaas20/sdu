@@ -104,7 +104,7 @@ abstract class GlassScreen {
         }
         // Further in comes from the side the arrow points to, back again from the other.
         double from = (glass.rightToLeft() ? -54 : 54) * way;
-        Motion.time("arrive", .24, part -> {
+        Motion.time(mine("arrive"), .24, part -> {
             if (alive()) {
                 frame.light(part * 2.2);
                 aside = from * (1 - Motion.out(part));
@@ -121,6 +121,7 @@ abstract class GlassScreen {
     /** Something lies over it; it waits as it is. */
     void rest() {
         hideBubble();
+        Motion.stop(mine("arrive"));
         if (frame != null) {
             frame.light(0);
         }
@@ -128,6 +129,7 @@ abstract class GlassScreen {
 
     void leave() {
         hideBubble();
+        Motion.stop("arrive" + mine);
         Motion.stop("ring" + mine);
         Motion.stop("scroll" + mine);
         Motion.stop("ground" + mine);
@@ -300,7 +302,7 @@ abstract class GlassScreen {
         back.moveTo(back.x, y);
         words.moveTo(words.x, y + 20);
         GlassStage.Sheet shown = bubble;
-        Motion.run("bubble", .14, shown::light);
+        Motion.run(mine("bubble"), .14, shown::light);
     }
 
     /** Glass of the panel: its brown body, let through as much as the owner likes, and the light on its edge. */

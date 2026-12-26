@@ -184,7 +184,9 @@ public static class SaduMotionIdle {
   try{awayHours=SaduAway.Hours(File.ReadAllText(Root+"away-hours"));}catch{awayHours=0;}
   // Without the menu and the bar its process is there for the notice alone, from a moment before it is needed.
   bool soon=away.Counting||away.Near(Clock.Elapsed.TotalSeconds,activity,awayHours);
-  menu.Keep(settings||volume||soon,SaduMenuHost.TvLanguage()+(settings?"":" no-menu")+(volume?"":" no-volume")+(awayHours>0?" away":""));}
+  // And once more after he turned the hours off, to give Samsung's own switch-off its hours back.
+  bool owes=awayHours==0&&File.Exists(AutoPowerOff.Before);
+  menu.Keep(settings||volume||soon||owes,SaduMenuHost.TvLanguage()+(settings?"":" no-menu")+(volume?"":" no-volume")+(awayHours>0?" away":""));}
  public static int Main(string[] words){
   if(words.Length>0&&words[0]=="menu")return SettingsMenu.Run(words);
   IntPtr request=Marshal.AllocHGlobal(512),y=Marshal.AllocHGlobal(960*540),uv=Marshal.AllocHGlobal(960*540);
