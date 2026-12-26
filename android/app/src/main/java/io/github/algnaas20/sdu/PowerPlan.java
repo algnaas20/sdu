@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
@@ -136,7 +137,21 @@ final class PowerPlan {
     }
 
     void turnOff() {
-        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN);
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN);
+            return;
+        }
+        // Android 8 lets only its own shell do it.
+        new Thread(() -> {
+            try {
+                LocalAdb adb = new LocalAdb(service);
+                if (adb.allowed()) {
+                    adb.run("input keyevent " + KeyEvent.KEYCODE_SLEEP, 15000);
+                }
+            } catch (Exception refused) {
+                android.util.Log.w("SDU", "Turn off: " + refused);
+            }
+        }, "sdu-off").start();
     }
 
     // ---- Hours without the remote -----------------------------------------------------------------------------------------

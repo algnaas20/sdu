@@ -1,7 +1,8 @@
 # SDU for Android TV (guide for the AI assistant)
 
-You are putting SDU on an Android TV (Google TV or Android TV 11 or later) and making the TV lighter,
-the way SDU's maintainer did on his TCL (Android 14, armeabi-v7a, December 2026). Follow this file
+You are putting SDU on an Android TV of any maker (Google TV, or Android TV 8 or later) and making the
+TV lighter, the way SDU's maintainer did on his TCLs (Android 11 and 14, armeabi-v7a, December 2026).
+What another maker's TV or an older one needs besides is in part L: read it before you begin. Follow this file
 from top to bottom, talking to the owner in simple Arabic. After this one-time setup the TV updates
 itself from this repository's Android releases.
 
@@ -52,13 +53,18 @@ Everything here can be undone, and each step says how.
    print `io.github.algnaas20.sdu`. Where that command answers nothing (some Android 11 TVs):
    `adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME`
    must name `io.github.algnaas20.sdu/.MainActivity`.
+   **On most makers' TVs it still names Google's Home** (`com.google.android.tvlauncher` or
+   `com.google.android.apps.tv.launcherx`), although the command said «Success»: that Home puts itself
+   before every other. Then tell SDU, and it answers the Home key itself once C5 is done:
+   `adb shell settings put global sdu_home 1`. The maker's Home stays and opens with the button at the top
+   of SDU. Undo: `adb shell settings delete global sdu_home`.
 2. Undo: the same command with the previous Home (read it first with the role command above), or
    `adb uninstall io.github.algnaas20.sdu` (after part K, from 1.2.9).
 3. Only if the owner asks to remove the previous launcher: copy it first
    (`adb shell pm path <package>`, then `adb pull <path> <folder on the owner's computer>`), then
    `adb uninstall <package>`. Undo: `adb install <the saved apk>`.
-4. The remote's settings key opens SDU's menu once C5 is done, and the TV settings before that; on TCL
-   it sends key 83 or 4077, depending on the model, and SDU handles both.
+4. The remote's settings key opens SDU's menu once C5 is done, and the TV settings before that. SDU knows
+   Android's own settings key and TCL's; for another remote see L3.
 5. Allow SDU once: SDU → gear → «السكون» → «اسمح الآن», then «Always allow» on the question the TV
    shows. With it SDU's idle card becomes the TV's screen saver, over other apps too, casting and
    updates work, and part K below starts by itself. Undo: Developer options → «Revoke USB debugging
@@ -88,7 +94,8 @@ io.github.algnaas20.sdu/.SduKeyboard` and `adb shell ime set` with the same name
 **Before SDU is uninstalled**, turn these switches off in SDU and set the hours to «مطفأ», so that the
 TV gets back its own bar, keyboard and hours. If it is gone already: `adb shell settings delete secure
 enabled_accessibility_services`, `adb shell ime reset`, `adb shell appops set com.android.systemui
-SYSTEM_ALERT_WINDOW default` and `adb shell settings delete secure attentive_timeout`.
+SYSTEM_ALERT_WINDOW default` and `adb shell settings delete secure attentive_timeout`. Where they were
+set: `adb shell settings delete global sdu_home`, and the same with `sdu_settings_key` and `sdu_source_key`.
 
 ## D. A lighter Android (list first, then the owner's choice)
 
@@ -124,6 +131,41 @@ SDU reads this repository's releases and takes the newest `v<version>` that carr
 TV's ADB service (the TV asks to allow SDU the first time). Settings stay. Android releases are
 signed with the maintainer's key; an APK signed with another key cannot update an installed SDU:
 uninstall first (part K, then `adb uninstall io.github.algnaas20.sdu`), and the owner's SDU settings are lost.
+
+## L. Another maker's TV, or an older one
+
+SDU runs on every Android TV with Android 8 or later, whoever made it. Tried by hand: TCL (Android 11 and
+14). Tried on Google's own TV emulators: Android 8, 10 and 14 with Google's Home. TVs sold in the last five
+years are covered by that. Look at these points, in this order, and settle with the owner what differs:
+
+1. **What it is**: `adb shell getprop ro.build.version.release`, `ro.product.manufacturer`,
+   `ro.product.model`, and `adb shell dumpsys package com.google.android.webview | grep versionName`.
+2. **The web engine**. SDU's Home is drawn by «Android System WebView». Below version 63 SDU shows one page
+   that says so, with a button to the store; the newest one the store offers is the right one. A TV without
+   the store: take the WebView its maker offers. Do not install one from a random site.
+3. **The remote**. After C5 press the settings key, then `adb shell dumpsys activity service
+   io.github.algnaas20.sdu/.KeyService`: `heard=<code> s<scan code>` is that key. If SDU's menu did not
+   open: `adb shell settings put global sdu_settings_key <code>` (`s<scan code>` where the code is 0; several
+   with commas). The source key the same way: `sdu_source_key`. It counts from the next app or page that
+   opens. A key the TV itself keeps never arrives and stays the maker's.
+4. **Home**: see C1, `sdu_home`.
+5. **Network debugging**. SDU needs the TV's ADB service on port 5555 for C5, for casting and to update
+   itself. Some TVs have only «Wireless debugging» with a pairing code, or lose the port at every restart
+   (`adb tcpip 5555`): there give the grants by hand (end of part K), and update SDU from the computer with
+   `adb install -r`. Say so to the owner.
+6. **The maker's own settings app**. Android's pages (`com.android.tv.settings`, most makers) are drawn in
+   SDU's look. A maker's own app, such as for the picture, opens in its own look. If a page comes out wrong,
+   turn off «قائمة زر الإعدادات» and tell the owner.
+7. **Two volume bars**: turn off «شريط الصوت».
+8. **Part D** lists TCL's packages. On another maker's TV look at what runs (`adb shell dumpsys meminfo`),
+   look each one up, and offer only what you are sure of.
+
+**Older than five years, or Android 7 and before**: the released file does not install below Android 8.
+You may build one for that TV from this repository: lower `minSdk` in `android/app/build.gradle`, run
+`gradle lintRelease`, and guard or replace every call it names (mostly `java.nio.file`), then try it on that
+TV. It is signed with the owner's own key, so it does not update from here: say so before you start. On an
+old, slow TV also turn on «الوضع الخفيف» in SDU's settings, and leave the menu, the keyboard and the idle
+card off if the TV answers late.
 
 ## G. Health check after each step
 

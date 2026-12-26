@@ -137,6 +137,11 @@ public final class MainActivity extends Activity {
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true);
         }
+        if (WebEngine.tooOld(this)) {
+            // An empty window would be all he sees of his Home. He comes back from the store, and it is asked again.
+            setContentView(WebEngine.notice(this));
+            return;
+        }
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         web.setFocusable(true);
@@ -178,7 +183,7 @@ public final class MainActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent event) {
         // Where KeyService does not hear it (SDU not allowed yet, or the menu turned off), the remote's settings key
         // reaches the Home app, which opens the TV's own settings.
-        if (KeyService.isSettingsKey(event.getKeyCode())) {
+        if (KeyService.isSettingsKey(RemoteKeys.code(event))) {
             if (event.getAction() == KeyEvent.ACTION_UP) {
                 openSettings();
             }
@@ -206,10 +211,13 @@ public final class MainActivity extends Activity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        RemoteKeys.read(this);
         if (web == null) {
             createWebView();
         }
-        web.onResume();
+        if (web != null) {
+            web.onResume();
+        }
         adbWorker.execute(() -> {
             adb.renew();
             applyWantedIdle();
@@ -272,7 +280,9 @@ public final class MainActivity extends Activity {
             dropWebView(view);
             if (resumed) {
                 createWebView();
-                web.onResume();
+                if (web != null) {
+                    web.onResume();
+                }
             }
             return true;
         }
@@ -355,6 +365,25 @@ public final class MainActivity extends Activity {
         } catch (RuntimeException error) {
             return false;
         }
+    }
+
+    /** The Home any other maker's TV came with: Google's on most of them. */
+    private boolean openOtherHome() {
+        Intent home = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME);
+        for (ResolveInfo found : getPackageManager().queryIntentActivities(home, PackageManager.MATCH_ALL)) {
+            // The last one is the settings app's, for a TV without any Home.
+            if (!getPackageName().equals(found.activityInfo.packageName) && found.priority > -1000
+                    && !found.activityInfo.name.endsWith("FallbackHome")) {
+                try {
+                    startActivity(home.setClassName(found.activityInfo.packageName, found.activityInfo.name)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    return true;
+                } catch (RuntimeException refused) {
+                    // The next one.
+                }
+            }
+        }
+        return false;
     }
 
     private void openSettings() {
@@ -471,7 +500,8 @@ public final class MainActivity extends Activity {
         android.content.SharedPreferences prefs = getSharedPreferences("sdu-setup", MODE_PRIVATE);
         long version;
         try {
-            version = getPackageManager().getPackageInfo(getPackageName(), 0).getLongVersionCode();
+            android.content.pm.PackageInfo mine = getPackageManager().getPackageInfo(getPackageName(), 0);
+            version = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? mine.getLongVersionCode() : mine.versionCode;
         } catch (PackageManager.NameNotFoundException error) {
             return;
         }
@@ -684,7 +714,8 @@ public final class MainActivity extends Activity {
             String log = "/data/local/tmp/sdu-update.log";
             // Under the idle screen the TV is woken first: the install ends SDU and so its idle screen, and a TV whose
             // screen saver dies by itself goes to standby. One already switched off stays off.
-            String out = adb.run("setsid -w sh -c \"dumpsys power | grep -q mWakefulness=Dreaming && input keyevent 224; "
+            // Before Android 11 setsid knows no -w and waits by itself.
+            String out = adb.run("W=-w; setsid -w true 2>/dev/null || W=; setsid $W sh -c \"dumpsys power | grep -q mWakefulness=Dreaming && input keyevent 224; "
                     + "cat '" + apk.getAbsolutePath() + "' | pm install -r -S " + apk.length()
                     + " >" + log + " 2>&1; if grep -q Success " + log + "; then "
                     + (getPackageName().equals(currentHome()) ? "cmd package set-home-activity " + home + "; " : "")
@@ -985,12 +1016,15 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public void openTvHome() {
+            RemoteKeys.askForMakersHome(MainActivity.this);
             for (String home : MAKER_HOMES) {
                 if (open(home)) {
                     return;
                 }
             }
-            openSettings();
+            if (!openOtherHome()) {
+                openSettings();
+            }
         }
     }
 }

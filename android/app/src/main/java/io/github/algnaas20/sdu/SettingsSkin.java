@@ -42,6 +42,7 @@ final class SettingsSkin {
     private final Handler reader;
     private final Runnable read = this::read;
     private final Runnable give = this::hide;
+    private boolean waiting;
     private final GlassStrip strip;
     private GlassStage cover;
     private final Rect covered = new Rect();
@@ -96,8 +97,19 @@ final class SettingsSkin {
         } else if (!lastSide.isEmpty()) {
             cover(new Rect(lastSide));
         }
+        waitForPage();
+    }
+
+    /** Better the TV's own page than none: nothing of ours stays over what we cannot read. */
+    private void waitForPage() {
         main.removeCallbacks(give);
+        waiting = true;
         main.postDelayed(give, BLIND_MS);
+    }
+
+    private void noMoreWait() {
+        main.removeCallbacks(give);
+        waiting = false;
     }
 
     /** Another app came to the front, or another page of the same; page is the name of its class where it is known. */
@@ -107,8 +119,7 @@ final class SettingsSkin {
         makers = next.equals("com.tcl.settings") || page.startsWith("com.tcl.");
         listen(ours);
         if (ours) {
-            main.removeCallbacks(give);
-            main.postDelayed(give, BLIND_MS);
+            waitForPage();
             again();
         } else if (on || cover != null) {
             hide();
@@ -235,6 +246,17 @@ final class SettingsSkin {
         }
     }
 
+    /** The app whose window has the keys, asked off the main thread: an app that hangs lets one wait for its answer. */
+    void whoIsThere(Consumer<String> answer) {
+        reader.post(() -> {
+            AccessibilityNodeInfo root = service.getRootInActiveWindow();
+            CharSequence name = root == null ? null : root.getPackageName();
+            if (name != null) {
+                main.post(() -> answer.accept(name.toString()));
+            }
+        });
+    }
+
     /** For a look from the PC (KeyService.dump). */
     void dump(java.io.PrintWriter out) {
         AccessibilityNodeInfo root = service.getRootInActiveWindow();
@@ -292,8 +314,8 @@ final class SettingsSkin {
     }
 
     private void blind(String from) {
-        if (from.equals(app) && on && !main.hasCallbacks(give)) {
-            main.postDelayed(give, BLIND_MS);
+        if (from.equals(app) && on && !waiting) {
+            waitForPage();
         }
     }
 
@@ -301,7 +323,7 @@ final class SettingsSkin {
         if (!from.equals(app)) {
             return;
         }
-        main.removeCallbacks(give);
+        noMoreWait();
         if (page.strip) {
             leave();
             on = true;
@@ -356,7 +378,7 @@ final class SettingsSkin {
     }
 
     void hide() {
-        main.removeCallbacks(give);
+        noMoreWait();
         on = false;
         strip.hide();
         leave();

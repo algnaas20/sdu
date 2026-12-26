@@ -1,5 +1,6 @@
 package io.github.algnaas20.sdu;
 
+import android.annotation.TargetApi;
 import android.app.PendingIntent;
 import android.app.slice.Slice;
 import android.app.slice.SliceItem;
@@ -7,6 +8,7 @@ import android.app.slice.SliceManager;
 import android.app.slice.SliceSpec;
 import android.content.Context;
 import android.net.Uri;
+import android.os.Build;
 
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -19,9 +21,13 @@ import java.util.Set;
  * lets the TV's Home app read them too. One page is a "slice", rows of plain items; what each item means stands in its
  * hints and subtypes (Android's TvSettings, TwoPanelSettingsLib, SlicePreferencesUtil).
  */
+@TargetApi(Build.VERSION_CODES.P)
 final class Slices {
-    private static final Set<SliceSpec> SPECS = new HashSet<>(Arrays.asList(
-            new SliceSpec("androidx.slice.LIST", 1), new SliceSpec("androidx.slice.BASIC", 1)));
+    /** Of its own, because Android 8 does not know these classes and must never load them. */
+    private static final class Kinds {
+        static final Set<SliceSpec> ALL = new HashSet<>(Arrays.asList(
+                new SliceSpec("androidx.slice.LIST", 1), new SliceSpec("androidx.slice.BASIC", 1)));
+    }
 
     static final class Row {
         String key = "";
@@ -51,13 +57,16 @@ final class Slices {
 
     /** Null when the TV has no such page or does not let SDU read it. */
     static Page read(Context context, String uri) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            return null;
+        }
         SliceManager manager = context.getSystemService(SliceManager.class);
         if (manager == null) {
             return null;
         }
         Slice slice;
         try {
-            slice = manager.bindSlice(Uri.parse(uri), SPECS);
+            slice = manager.bindSlice(Uri.parse(uri), Kinds.ALL);
         } catch (RuntimeException refused) {
             return null;
         }
@@ -175,7 +184,7 @@ final class Slices {
 
     static void dump(Context context, String uri, java.io.PrintWriter out) {
         try {
-            Slice slice = context.getSystemService(SliceManager.class).bindSlice(Uri.parse(uri), SPECS);
+            Slice slice = context.getSystemService(SliceManager.class).bindSlice(Uri.parse(uri), Kinds.ALL);
             if (slice == null) {
                 out.println("null " + uri);
             } else {

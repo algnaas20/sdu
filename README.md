@@ -4,7 +4,7 @@
 > which TV it is, then follow one guide from top to bottom and ask before every change to the TV:
 >
 > - **Samsung**: [SDU-SETUP.md](SDU-SETUP.md) (install, then the watcher in step 12 and a lighter Samsung in step 13)
-> - **Android TV** (TCL and others): [ANDROID.md](ANDROID.md)
+> - **Android TV** (any maker, Android 8 or later): [ANDROID.md](ANDROID.md)
 >
 > You need to run commands on a computer in the same network as the TV. If you cannot, say so, and tell the owner to give this
 > link to an assistant that can, on their computer (such as Claude Code). SDU is there already: step 10 for updates, 12 and 13
@@ -32,8 +32,9 @@ of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/h
   minutes; any key keeps it on.
 - A soft sound with every key of the remote (the first start asks: one of four, or none), and one focus mark that travels from any place to the next.
 
-It was built and tested on two TVs: a Samsung S90C (Tizen 9) and a TCL Google TV (Android 14).
-Other models may work, but are untested with the SDU changes.
+It is made on a Samsung S90C (Tizen 9) and two TCL TVs (Android 11 and 14). The Android file installs on TVs of any
+maker with Android 8 or later: tried on Google's own TV emulators (Android 8, 10 and 14). What differs from maker to
+maker, and what to do on an older TV, is in [ANDROID.md](ANDROID.md), part L. Other Samsung models are untested.
 
 ![SDU home on an Android TV](docs/screenshots/android-home.png)
 

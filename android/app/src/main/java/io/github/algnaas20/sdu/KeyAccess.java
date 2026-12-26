@@ -81,7 +81,7 @@ final class KeyAccess {
         GlassChoice choice = GlassChoice.read(context);
         Exception failed = null;
         try {
-            service(context, adb, choice.anything());
+            service(context, adb, choice.anything() || RemoteKeys.home(context));
         } catch (Exception error) {
             failed = error;
         }

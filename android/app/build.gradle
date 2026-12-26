@@ -23,12 +23,15 @@ android {
 
     defaultConfig {
         applicationId "io.github.algnaas20.sdu"
-        // Android 11: the oldest SDU can update itself on.
-        minSdk 30
+        // Android 8. TVs sold in the last five years came with 9 or newer; ANDROID.md, part L, is for the older ones.
+        minSdk 26
         targetSdk 34
         // 100000 + the version: above the test builds of 2026-12-18 (10004), so updates are never a downgrade.
         versionCode 100000 + versionParts[0] * 10000 + versionParts[1] * 100 + versionParts[2]
         versionName versionParts.join(".")
+        // The oldest web engine the launcher is built for (WebEngine.java asks for a newer one).
+        resValue "integer", "oldest_web_engine",
+                "${new groovy.json.JsonSlurper().parse(file("../../launcher-browser.json")).chromiumMajor}"
     }
 
     signingConfigs {

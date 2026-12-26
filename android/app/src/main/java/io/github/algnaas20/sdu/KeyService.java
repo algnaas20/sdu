@@ -7,20 +7,22 @@ import android.content.pm.ResolveInfo;
 import android.os.FileObserver;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.SystemClock;
 import android.view.KeyEvent;
 import android.view.accessibility.AccessibilityEvent;
 
-import java.io.File;
 import java.io.FileDescriptor;
 import java.io.PrintWriter;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
  * Hears the remote before the TV does and shows SDU's glass over every app: the settings menu on the Settings key, the
  * sources on the source key, the volume, and the notice before the TV is turned off because nobody is there. On the
- * maker's own Home the keys stay the maker's. Everything it does not need goes on to the app untouched, and nothing of
- * what is pressed is kept.
+ * maker's own Home the keys stay the maker's. Everything it does not need goes on to the app untouched, and nothing that
+ * is written is kept.
  */
 public final class KeyService extends AccessibilityService {
     /** The remote's settings key: Android's own, TCL G10 (83), TCL G05 (4077). */
@@ -41,6 +43,14 @@ public final class KeyService extends AccessibilityService {
     private boolean makersPage;
     private String player = "";
     private final Runnable choose = this::choose;
+    private static final int LOOK_AGAIN_MS = 700;
+    private final Runnable lookAgain = this::lookAgain;
+    /** The last key that writes nothing, for whoever sets up a remote SDU does not know (dump, ANDROID.md part L). */
+    private String heard = "";
+    /** The Home key is answered here (RemoteKeys.home). */
+    private boolean home;
+    private final List<Long> cameForward = new ArrayList<>();
+    private static final long STARTING_MS = 5 * 60_000;
 
     static boolean isSettingsKey(int code) {
         return code == KeyEvent.KEYCODE_NOTIFICATION || code == KeyEvent.KEYCODE_SETTINGS || code == TCL_SETTINGS_KEY;
@@ -59,8 +69,8 @@ public final class KeyService extends AccessibilityService {
         menu.skin(skin);
         power.start();
         choose();
-        File folder = getFilesDir();
-        watch = new FileObserver(folder, FileObserver.MOVED_TO) {
+        // By its name: Android 8 and 9 do not know the other way.
+        watch = new FileObserver(getFilesDir().getPath(), FileObserver.MOVED_TO) {
             @Override
             public void onEvent(int event, String path) {
                 if (GlassChoice.FILE.equals(path)) {
@@ -70,6 +80,20 @@ public final class KeyService extends AccessibilityService {
             }
         };
         watch.startWatching();
+        if (home && SystemClock.elapsedRealtime() < STARTING_MS) {
+            // The TV was just switched on, and the maker's Home was there before this service.
+            main.postDelayed(this::comeForward, 800);
+        }
+    }
+
+    /** The maker's Home stands there and he did not ask for it. If SDU itself does not stay, the maker's is better than none. */
+    private void comeForward() {
+        long now = SystemClock.elapsedRealtime();
+        cameForward.removeIf(at -> now - at > 60_000);
+        if (cameForward.size() < 4) {
+            cameForward.add(now);
+            goHome();
+        }
     }
 
     /** The Home apps that are not SDU, and the app that shows the TV's inputs. */
@@ -92,6 +116,8 @@ public final class KeyService extends AccessibilityService {
 
     private void choose() {
         choice = GlassChoice.read(this);
+        RemoteKeys.read(this);
+        home = RemoteKeys.home(this);
         int tint = choice.bodyTint();
         menu.bodyTint(tint);
         volume.bodyTint(tint);
@@ -131,8 +157,37 @@ public final class KeyService extends AccessibilityService {
             return;
         }
         String app = from == null ? "" : from.toString();
-        if (app.isEmpty() || app.equals("com.android.systemui") || app.equals("android") || app.contains("inputmethod")
-                || app.equals(getPackageName()) && !String.valueOf(event.getClassName()).endsWith("Activity")) {
+        String page = String.valueOf(event.getClassName());
+        if (passing(app) || app.equals(getPackageName()) && !page.endsWith("Activity")) {
+            return;
+        }
+        cameToFront(app, page);
+        // Some only pass by (the notices of Google's Home) and nobody says when they are gone.
+        main.removeCallbacks(lookAgain);
+        main.postDelayed(lookAgain, LOOK_AGAIN_MS);
+    }
+
+    private static boolean passing(String app) {
+        return app.isEmpty() || app.equals("com.android.systemui") || app.equals("android") || app.contains("inputmethod");
+    }
+
+    private void lookAgain() {
+        if (power != null) {
+            skin.whoIsThere(app -> {
+                if (power != null && !passing(app) && !app.equals(front)) {
+                    cameToFront(app, "");
+                }
+            });
+        }
+    }
+
+    private void cameToFront(String app, String page) {
+        RemoteKeys.read(this);
+        home = RemoteKeys.home(this);
+        if (home && makersHomes.contains(app) && !makersHomes.contains(front) && !makersPage
+                && !RemoteKeys.makersHomeAsked(this)) {
+            // It came by itself: the TV was switched on, or an app ended.
+            comeForward();
             return;
         }
         // From the maker's own Home its settings are the maker's as well.
@@ -143,7 +198,7 @@ public final class KeyService extends AccessibilityService {
         if (menu.shown() && SettingsSkin.knows(app)) {
             menu.close(null);
         }
-        skin.front(choice.menu && !makersPage ? app : "", String.valueOf(event.getClassName()));
+        skin.front(choice.menu && !makersPage ? app : "", page);
     }
 
     @Override
@@ -155,7 +210,10 @@ public final class KeyService extends AccessibilityService {
      */
     @Override
     protected boolean onKeyEvent(KeyEvent event) {
-        return power != null && key(event.getKeyCode(), event.getAction() == KeyEvent.ACTION_DOWN);
+        if (event.getAction() == KeyEvent.ACTION_DOWN && !event.isPrintingKey()) {
+            heard = event.getKeyCode() + " s" + event.getScanCode();
+        }
+        return power != null && key(RemoteKeys.code(event), event.getAction() == KeyEvent.ACTION_DOWN);
     }
 
     private boolean key(int code, boolean down) {
@@ -191,9 +249,24 @@ public final class KeyService extends AccessibilityService {
         return false;
     }
 
+    private void goHome() {
+        try {
+            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
+                    .setClass(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        } catch (RuntimeException refused) {
+            android.util.Log.w("SDU", "Home: " + refused);
+        }
+    }
+
     /** What the key does here; null when it is the app's or the maker's. */
     private Runnable does(int code) {
         boolean makers = makersHomes.contains(front);
+        if (code == KeyEvent.KEYCODE_HOME) {
+            return home ? () -> {
+                menu.close(null);
+                goHome();
+            } : null;
+        }
         if (GlassVolume.knows(code)) {
             return !makers && volume.ours() ? () -> volume.down(code) : null;
         }
@@ -227,7 +300,8 @@ public final class KeyService extends AccessibilityService {
             Slices.dump(this, words[1], out);
         } else {
             out.println("menu=" + choice.menu + " volume=" + choice.volume + " away=" + choice.awayHours + " front=" + front
-                    + " player=" + player + " homes=" + makersHomes + " open=" + menu.shown());
+                    + " player=" + player + " homes=" + makersHomes + " open=" + menu.shown() + " heard=" + heard
+                    + " home=" + home);
         }
     }
 }
