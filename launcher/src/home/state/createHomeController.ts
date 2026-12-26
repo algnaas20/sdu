@@ -518,7 +518,9 @@ export const createHomeController = (
       aside,
     );
     if (found !== undefined) {
-      return among[found].key;
+      const { key } = among[found];
+      // The gear and the way to the maker's Home stand above the weather alike: the gear is the one that is meant.
+      return arrow === "up" && key === "samsung-home-shortcut" ? "gear" : key;
     }
     // Nothing stands above the cameras and the prayer card; the gear is the way out at the top, and down leads back.
     return arrow === "up" && state.getSnapshot().page === "home" && !all[0].includes(selected) ? "gear" : undefined;
