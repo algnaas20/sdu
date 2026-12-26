@@ -44,6 +44,7 @@ export const DEFAULT_SETTINGS: SettingsDefaults = {
   saduRemoteRemap: false,
   saduSettingsMenu: true,
   saduVolumeBar: true,
+  saduKeyboard: true,
   saduGlassClarity: 60,
   saduHijriShift: 0,
   saduSleep: null,

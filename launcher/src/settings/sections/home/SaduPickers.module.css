@@ -1,4 +1,6 @@
 .editor {
+  --settings-text-input-width: 100%;
+
   min-width: 0;
 }
 

@@ -67,20 +67,20 @@ public final class SduKeyboard extends InputMethodService implements GlassKeys.F
         String language = latin || !text ? "en" : "ar".equals(before) ? "ar" : "en";
         keys.bodyTint(GlassChoice.read(this).bodyTint());
         keys.scene(SettingsSkin.behind());
-        keys.start(language, !text && kind != 0, says(info, "ar".equals(system(this))), secret);
+        keys.start(language, !text && kind != 0, says(info, "ar".equals(system(this)) ? "ar" : "en"), secret);
     }
 
     /** What the last key does in this field. */
-    private static String says(EditorInfo info, boolean arabic) {
+    private String says(EditorInfo info, String tongue) {
         if (info.actionLabel != null && info.actionLabel.length() > 0) {
             return info.actionLabel.toString();
         }
         switch (info.imeOptions & EditorInfo.IME_MASK_ACTION) {
-            case EditorInfo.IME_ACTION_SEARCH: return arabic ? "ابحث" : "Search";
-            case EditorInfo.IME_ACTION_GO: return arabic ? "افتح" : "Go";
-            case EditorInfo.IME_ACTION_NEXT: return arabic ? "التالي" : "Next";
-            case EditorInfo.IME_ACTION_SEND: return arabic ? "أرسل" : "Send";
-            default: return arabic ? "تم" : "Done";
+            case EditorInfo.IME_ACTION_SEARCH: return keys.done("search", tongue);
+            case EditorInfo.IME_ACTION_GO: return keys.done("go", tongue);
+            case EditorInfo.IME_ACTION_NEXT: return keys.done("next", tongue);
+            case EditorInfo.IME_ACTION_SEND: return keys.done("send", tongue);
+            default: return keys.done("done", tongue);
         }
     }
 

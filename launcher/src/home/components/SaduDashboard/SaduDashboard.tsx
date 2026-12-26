@@ -214,7 +214,7 @@ export const SaduDashboard = memo(
         volumeBar: preferences.saduVolumeBar,
       };
       if (!tvSystem().samsungFeatures) {
-        tvSystem().configureRemote?.(remote);
+        tvSystem().configureRemote?.({ ...remote, keyboard: preferences.saduKeyboard });
         return;
       }
       return untilTaken("Watcher options", () =>
@@ -230,6 +230,7 @@ export const SaduDashboard = memo(
       preferences.saduBackgroundCloseHours,
       preferences.saduGlassClarity,
       preferences.saduIdleOverHdmi,
+      preferences.saduKeyboard,
       preferences.saduRemoteRemap,
       preferences.saduSettingsMenu,
       preferences.saduVolumeBar,

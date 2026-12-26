@@ -191,8 +191,10 @@ export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
     store: "Google Play",
     samsungFeatures: false,
     configureIdle: (enabled, minutes) => bridge.setScreensaver(enabled, minutes),
-    configureRemote: ({ awayHours, glassClarity, settingsMenu, volumeBar }) =>
-      bridge.keys(JSON.stringify({ menu: settingsMenu, volume: volumeBar, away: awayHours, clarity: glassClarity })),
+    configureRemote: ({ awayHours, glassClarity, keyboard, settingsMenu, volumeBar }) =>
+      bridge.keys(
+        JSON.stringify({ menu: settingsMenu, volume: volumeBar, keyboard, away: awayHours, clarity: glassClarity }),
+      ),
     systemIdle: () => bridge.screensaver(),
     showIdle: (feed) => bridge.idle(feed),
     permission: { allowed: () => bridge.allowed(), ask: () => bridge.allow(), refused: () => bridge.refused() },

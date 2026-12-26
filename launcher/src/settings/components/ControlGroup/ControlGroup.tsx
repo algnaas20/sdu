@@ -15,7 +15,7 @@ export const ControlGroup = ({ id, label, chosen = -1, columns, children }: Prop
   <div
     id={id}
     class={columns ? styles.choices : styles.group}
-    style={columns ? ({ "--columns": columns, "--chosen": Math.max(0, chosen) }) : undefined}
+    style={columns ? { "--columns": columns, "--chosen": Math.max(0, chosen) } : undefined}
     data-settings-control-group
     data-columns={columns}
     role={label ? "group" : undefined}

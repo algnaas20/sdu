@@ -249,12 +249,21 @@ final class GlassKeys {
                     icon.tint(0xFF2A1510);
                 }
                 return icon;
-            case "signs": return write(key, signs ? language.equals("ar") ? "أ ب ت" : "abc" : "#+=", 25, signs);
-            case "language": return write(key, language.equals("ar") ? "English" : "عربي", 25, false);
-            case "space": return write(key, language.equals("ar") ? "مسافة" : "space", 25, false);
+            case "signs": return write(key, name(signs ? "letters" : "signs"), 25, signs);
+            case "language": return write(key, name("language"), 25, false);
+            case "space": return write(key, name("space"), 25, false);
             case "done": return write(key, done, 27, true);
             default: return write(key, capital ? key.says.toUpperCase(Locale.ROOT) : key.says, key.row == 1 ? 30 : 34, false);
         }
+    }
+
+    private String name(String key) {
+        return layouts.optJSONObject("names").optJSONObject(key).optString(language);
+    }
+
+    /** What the last key says for what it does: done, search, go, next, send. */
+    String done(String does, String tongue) {
+        return layouts.optJSONObject("done").optJSONObject(does).optString(tongue);
     }
 
     private GlassStage.Mark write(Key key, String text, float size, boolean dark) {

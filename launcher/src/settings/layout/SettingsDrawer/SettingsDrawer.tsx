@@ -20,14 +20,7 @@ const SHOW_AFTER_MS = 90;
 
 /** The rail with the sections, and beside it the one the remote stands on: seen at once, entered with OK. */
 export const SettingsDrawer = ({ panes }: { panes: Record<VisibleCategory, ComponentChildren> }) => {
-  const {
-    drawer,
-    categoryMenu,
-    categoryContent,
-    categoryScroll,
-    panes: paneRefs,
-    root,
-  } = useSettingsEnvironment();
+  const { drawer, categoryMenu, categoryContent, categoryScroll, panes: paneRefs, root } = useSettingsEnvironment();
   const state = useStore(drawer);
   const { t } = useTranslation();
   const [resting, setResting] = useState(state.category);

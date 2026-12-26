@@ -76,8 +76,8 @@ describe("SDU Android platform", () => {
   it("names the TV maker and its store, and keeps Samsung-only settings off", () => {
     const shell = bridge("[]");
     const system = createAndroidSystem(shell);
-    system.configureRemote?.({ awayHours: 4, glassClarity: 60, settingsMenu: true, volumeBar: false });
-    expect(shell.keys).toHaveBeenCalledWith('{"menu":true,"volume":false,"away":4,"clarity":60}');
+    system.configureRemote?.({ awayHours: 4, glassClarity: 60, keyboard: true, settingsMenu: true, volumeBar: false });
+    expect(shell.keys).toHaveBeenCalledWith('{"menu":true,"volume":false,"keyboard":true,"away":4,"clarity":60}');
     expect(system).toMatchObject({ brand: "TCL", brandArabic: "TCL", store: "Google Play", samsungFeatures: false });
   });
 

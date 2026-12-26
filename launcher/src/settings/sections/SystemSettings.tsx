@@ -1,4 +1,4 @@
-import { Activity, AppWindow, Gauge, Keyboard, PanelRight, SlidersHorizontal, Volume2 } from "lucide-preact";
+import { Activity, AppWindow, Gauge, Grid2x2, Keyboard, PanelRight, SlidersHorizontal, Volume2 } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { freeSaduMemory, readSaduHealth } from "../../platform/tizen/saduMaintenance";
@@ -152,6 +152,19 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
             </SettingsField>
           </>
         )}
+        <SettingsField
+          title={t("sadu.keyboard")}
+          description={t(tvSystem().configureRemote ? "sadu.keyboardHintAndroid" : "sadu.keyboardHint")}
+          icon={Keyboard}
+          on={settings.saduKeyboard}
+        >
+          <SettingsToggle
+            focusKey="sadu-keyboard"
+            label={t("sadu.keyboard")}
+            checked={settings.saduKeyboard}
+            onChange={(saduKeyboard) => environment.settings.update({ saduKeyboard })}
+          />
+        </SettingsField>
         {samsung && (
           <>
             <SettingsField
@@ -171,7 +184,7 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
             <SettingsField
               title={t("sadu.remoteRemap")}
               description={t("sadu.remoteRemapHint")}
-              icon={Keyboard}
+              icon={Grid2x2}
               on={settings.saduRemoteRemap}
             >
               <SettingsToggle
@@ -201,11 +214,7 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
       {!samsung && tvSystem().configureRemote && <IdlePermission titleKey="sadu.keysAllow" />}
       {samsung && (
         <SettingsGroup>
-          <SettingsField
-            title={t("sadu.backgroundClose")}
-            description={t("sadu.backgroundCloseHint")}
-            icon={AppWindow}
-          >
+          <SettingsField title={t("sadu.backgroundClose")} description={t("sadu.backgroundCloseHint")} icon={AppWindow}>
             <ChoiceGroup
               id="background-close"
               label={t("sadu.backgroundClose")}

@@ -1,0 +1,160 @@
+/* Eleven columns; a key's place comes as --x and --wide, in columns. */
+.keyboard {
+  --column: 119.6px;
+  --key: #fff1dc14;
+
+  position: fixed;
+  z-index: 200;
+  bottom: 24px;
+  left: 50%;
+  width: 1360px;
+  height: 384px;
+  margin-left: -680px;
+  border-radius: 46px;
+  color: var(--sadu-cream);
+  direction: ltr;
+  font-family: "Sadu Plex", sans-serif;
+  isolation: isolate;
+  animation: rise var(--motion-duration-sadu-panel) var(--motion-easing-sadu-grow);
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 70px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+.keys {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 26px;
+  animation: change var(--motion-duration-enter) linear;
+}
+
+@keyframes change {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.key {
+  position: absolute;
+  left: calc(var(--x) * var(--column));
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--wide) * var(--column) - 8px);
+  height: 62px;
+  border-radius: 17px;
+  background: var(--key);
+  font-size: 35px;
+  line-height: 1;
+  transition: background-color var(--motion-duration-feedback) linear;
+
+  > svg {
+    width: 36px;
+    height: 36px;
+  }
+
+  &[data-row="0"] {
+    --key: #fff1dc26;
+
+    top: 24px;
+    height: 56px;
+    font-size: 31px;
+  }
+
+  &[data-row="1"] {
+    top: 88px;
+  }
+
+  &[data-row="2"] {
+    top: 158px;
+  }
+
+  &[data-row="3"] {
+    top: 228px;
+  }
+
+  &[data-row="4"] {
+    top: 298px;
+  }
+
+  &[data-word="true"] {
+    --key: #fff1dc26;
+
+    font-size: 26px;
+  }
+
+  &[data-strong="true"] {
+    background: linear-gradient(160deg, #ffe2b0, #d99a5a);
+    color: #2a1510;
+    font-weight: 600;
+  }
+
+  &[data-at="true"] {
+    background: #ffffff40;
+  }
+
+  &[data-at="true"][data-strong="true"] {
+    background: #fff1dc;
+  }
+}
+
+.turned {
+  transform: scaleX(-1);
+}
+
+/* The other forms of a letter, above it. */
+.forms {
+  position: absolute;
+  z-index: 2;
+  left: calc(var(--x) * var(--column) - 4px);
+  display: flex;
+  padding: 8px;
+  border-radius: 26px;
+  background: linear-gradient(180deg, #6a3a24, #3d2114);
+  box-shadow: inset 0 1px 1px #ffffff66;
+  transform: translateX(-50%);
+
+  &[data-row="1"] {
+    top: 2px;
+  }
+
+  &[data-row="2"] {
+    top: 70px;
+  }
+
+  &[data-row="3"] {
+    top: 140px;
+  }
+
+  &[data-row="4"] {
+    top: 210px;
+  }
+
+  > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 80px;
+    height: 66px;
+    border-radius: 19px;
+    font-size: 36px;
+  }
+
+  > [data-chosen="true"] {
+    background: linear-gradient(160deg, #ffe2b0, #d99a5a);
+    color: #2a1510;
+  }
+}

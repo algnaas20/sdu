@@ -1,5 +1,5 @@
 .control {
-  --settings-text-input-underline: var(--input-underline);
+  --settings-text-input-underline: #ffffff2e;
 
   display: flex;
   align-items: center;
@@ -14,7 +14,7 @@
   flex: 0 0 auto;
   min-width: 0;
   max-width: 100%;
-  width: 420px;
+  width: var(--settings-text-input-width, 420px);
   height: 56px;
   margin-left: 0;
   font-size: 20px;
@@ -27,8 +27,6 @@
   }
 
   &[data-focused="true"] {
-    --settings-text-input-underline: var(--focus);
-
     color: var(--control-focused-text);
     background: var(--choice-focused-surface);
   }
@@ -59,6 +57,6 @@
   }
 
   &:focus {
-    border-bottom-color: var(--focus);
+    border-bottom-color: var(--sadu-gold);
   }
 }

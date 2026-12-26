@@ -38,6 +38,7 @@ export interface RemoteChoice {
   readonly awayHours: number;
   /** How much of the picture the glass lets through, percent. */
   readonly glassClarity: number;
+  readonly keyboard: boolean;
   readonly settingsMenu: boolean;
   readonly volumeBar: boolean;
 }

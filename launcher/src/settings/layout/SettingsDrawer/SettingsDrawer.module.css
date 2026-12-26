@@ -130,6 +130,11 @@
   &::-webkit-scrollbar {
     width: 0;
   }
+
+  /* Room to bring the last field above SDU's keyboard. */
+  &[data-over-keyboard] {
+    padding-bottom: 460px;
+  }
 }
 
 .pane {

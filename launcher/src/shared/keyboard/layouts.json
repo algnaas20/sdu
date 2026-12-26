@@ -43,5 +43,45 @@
     "n": "ñ",
     "c": "ç",
     "-": "–"
+  },
+  "names": {
+    "signs": {
+      "ar": "#+=",
+      "en": "#+="
+    },
+    "letters": {
+      "ar": "أ ب ت",
+      "en": "abc"
+    },
+    "language": {
+      "ar": "English",
+      "en": "عربي"
+    },
+    "space": {
+      "ar": "مسافة",
+      "en": "space"
+    }
+  },
+  "done": {
+    "done": {
+      "ar": "تم",
+      "en": "Done"
+    },
+    "search": {
+      "ar": "ابحث",
+      "en": "Search"
+    },
+    "go": {
+      "ar": "افتح",
+      "en": "Go"
+    },
+    "next": {
+      "ar": "التالي",
+      "en": "Next"
+    },
+    "send": {
+      "ar": "أرسل",
+      "en": "Send"
+    }
   }
 }

@@ -2,6 +2,7 @@ import type { RefObject } from "preact";
 import { flushSync } from "preact/compat";
 import { useCallback, useLayoutEffect } from "preact/hooks";
 
+import type { InputResult, ScopedInputEvent } from "../../../contracts/remoteInput";
 import { useInputScope } from "../../../shared/input/useInputScope";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
 import { useSettingsNavigationOwner } from "../../hooks/useSettingsNavigationOwner";
@@ -12,10 +13,12 @@ interface Options {
   active: boolean;
   autoFocus: boolean;
   input: RefObject<HTMLInputElement>;
+  /** SDU's own keyboard, while it is up: it hears the keys first. */
+  keyboard?(event: ScopedInputEvent): InputResult;
   onSubmit?(): void;
 }
 
-export const useTextInputScope = ({ active, autoFocus, input, onSubmit }: Options) => {
+export const useTextInputScope = ({ active, autoFocus, input, keyboard, onSubmit }: Options) => {
   const { services } = useSettingsEnvironment();
   const navigation = useSettingsNavigationOwner();
   const subscribe = useCallback(
@@ -30,6 +33,14 @@ export const useTextInputScope = ({ active, autoFocus, input, onSubmit }: Option
     },
     [input],
   );
+  const finish = (submit: boolean) =>
+    flushSync(() => {
+      input.current?.blur();
+      if (submit) {
+        onSubmit?.();
+      }
+      navigation.focus();
+    });
   useInputScope({
     allowActionRepeats: true,
     isActive: () => active && input.current !== null && document.activeElement === input.current,
@@ -39,7 +50,11 @@ export const useTextInputScope = ({ active, autoFocus, input, onSubmit }: Option
         input.current?.blur();
       }
     },
-    handle({ action, code, nativeEvent, phase }) {
+    handle(event) {
+      const { action, code, nativeEvent, phase } = event;
+      if (keyboard?.(event) === "handled") {
+        return "handled";
+      }
       if (phase === "up" || (nativeEvent.isComposing && action !== "done")) {
         return "native";
       }
@@ -47,13 +62,7 @@ export const useTextInputScope = ({ active, autoFocus, input, onSubmit }: Option
       if (!submit && action !== "back" && action !== "cancel") {
         return "native";
       }
-      flushSync(() => {
-        input.current?.blur();
-        if (submit) {
-          onSubmit?.();
-        }
-        navigation.focus();
-      });
+      finish(submit);
       return "handled";
     },
   });
@@ -62,4 +71,5 @@ export const useTextInputScope = ({ active, autoFocus, input, onSubmit }: Option
       input.current?.focus();
     }
   }, [active, autoFocus, input]);
+  return finish;
 };

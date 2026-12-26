@@ -10,20 +10,33 @@ import { createInputScope } from "../../../shared/input/createInputScope";
 import type { Navigation } from "../../../shared/navigation/createNavigation";
 import { createNavigation } from "../../../shared/navigation/createNavigation";
 import { focusControl } from "../../../shared/navigation/focusControl";
+import { createStore } from "../../../shared/state/createStore";
 import { renderWithEnglish } from "../../../test/renderWithEnglish";
 
 import { SettingsTextInput } from "./SettingsTextInput";
 
 let navigation: Navigation;
+/** SDU's own keyboard, off where the field is the TV's to write in. */
+let saduKeyboard = false;
+const place = { current: document.body };
 vi.mock("../../hooks/useSettingsEnvironment", () => ({
-  useSettingsEnvironment: () => ({ navigation, services: { config: launcherConfig } }),
+  useSettingsEnvironment: () => ({
+    navigation,
+    services: { config: launcherConfig },
+    settings: createStore({ saduKeyboard }),
+    categoryScroll: { current: null },
+    root: place,
+  }),
 }));
 
 const { KEY } = launcherConfig;
 const SPACE_KEY_CODE = 32;
 const BACKSPACE_KEY_CODE = 8;
 const disposers: (() => void)[] = [];
-afterEach(() => disposers.splice(0).forEach((dispose) => dispose()));
+afterEach(() => {
+  saduKeyboard = false;
+  disposers.splice(0).forEach((dispose) => dispose());
+});
 
 const harness = (options: Partial<ComponentProps<typeof SettingsTextInput>> = {}) => {
   navigation = createNavigation(focusControl);
@@ -205,4 +218,34 @@ test("native Enter also submits when the browser supplies a key name without a T
   expect(h.onCommit).toHaveBeenCalledOnce();
   expect(document.activeElement).toBe(h.control);
   expect(h.parent).not.toHaveBeenCalled();
+});
+
+test("SDU's keyboard writes with the remote, rubs out, and hands the text over", () => {
+  saduKeyboard = true;
+  const field = harness({ value: "" });
+  field.focus();
+  const press = (code: number) => {
+    field.dispatch("keydown", code);
+    field.dispatch("keyup", code);
+  };
+  expect(document.querySelector("[data-sdu-keyboard]")).toBeTruthy();
+  expect(field.input.readOnly).toBe(true);
+  // The remote starts on g; one to the left is f.
+  press(KEY.ENTER);
+  press(KEY.LEFT);
+  press(KEY.ENTER);
+  expect(field.input.value).toBe("gf");
+  expect(field.input.getAttribute("aria-activedescendant")).toBe("sdu-key-2-f");
+  // Up to the figures, round the end of their row to the key that rubs out.
+  press(KEY.UP);
+  press(KEY.UP);
+  for (let step = 0; step < 4; step++) {
+    press(KEY.LEFT);
+  }
+  press(KEY.ENTER);
+  expect(field.input.value).toBe("g");
+  expect(field.parent).not.toHaveBeenCalled();
+  press(KEY.BACK);
+  expect(document.querySelector("[data-sdu-keyboard]")).toBeNull();
+  expect(field.onCommit).toHaveBeenLastCalledWith("g");
 });

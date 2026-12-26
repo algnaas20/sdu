@@ -66,6 +66,8 @@ export interface SettingsValues {
   saduIdleMinutes: number;
   /** Sadu idle also over an HDMI source (PC, console); off leaves those inputs to Samsung's own protection. */
   saduIdleOverHdmi: boolean;
+  /** SDU's own keyboard: in every app on Android, on SDU's pages elsewhere. */
+  saduKeyboard: boolean;
   /** The remote's Prime Video key opens Emby and its Disney+ key opens YouTube (off by default). */
   saduRemoteRemap: boolean;
   /** The remote's Settings key opens SDU's own menu, not the maker's (sdu/watcher/menu; on Android GlassMenu.java, where
