@@ -58,7 +58,8 @@ Everything here can be undone, and each step says how.
    before every other. Then tell SDU, and it answers the Home key itself once C5 is done:
    `adb shell settings put global sdu_home 1`. The maker's Home stays and opens with the button at the top
    of SDU. Undo: `adb shell settings delete global sdu_home`.
-2. Undo: the same command with the previous Home (read it first with the role command above), or
+2. Undo: `adb shell settings delete global sdu_home` where it was set, then the same command with the
+   previous Home (read it first with the role command above), or
    `adb uninstall io.github.algnaas20.sdu` (after part K, from 1.2.9).
 3. Only if the owner asks to remove the previous launcher: copy it first
    (`adb shell pm path <package>`, then `adb pull <path> <folder on the owner's computer>`), then
@@ -77,7 +78,7 @@ After step C5 SDU gives itself, through the TV's own ADB service, `WRITE_SECURE_
 
 | What | Switch in SDU's Settings | How it works | Off again |
 |---|---|---|---|
-| Menu on the Settings key, sources on the source key | «الأداء», «قائمة زر الإعدادات» | `KeyService`, an accessibility service: the one way an app may hear the remote over other apps. It asks for the keys and the name of the app in front, and reads a page only while the TV's settings app is there | the switch; the keys are the TV's again at once |
+| Menu on the Settings key, sources on the source key | «الأداء», «قائمة زر الإعدادات» | `KeyService`, an accessibility service: the one way an app may hear the remote over other apps. It asks for the keys and the name of the app in front, and reads a page only while the TV's settings app is there. Where `sdu_home` is set it also asks Android whose window has the keys, without reading it | the switch; the keys are the TV's again at once |
 | The TV's own settings pages in SDU's glass | with the menu | The TV's page stays on the screen and gets the keys; what it says is drawn anew over it (`PageReader`, `SettingsSkin`). Google's sign-in page keeps its own look | with the menu |
 | Volume bar and mute mark | «الأداء», «شريط الصوت» | On TCL's Android 11 the TV shows its bar before any app hears the key; SDU takes that window's right away: `appops set com.android.systemui SYSTEM_ALERT_WINDOW ignore` (`default` when switched off) | the switch |
 | Keyboard | «الأداء», «كيبورد SDU» | `SduKeyboard`, an input method, made the TV's default once; the one before is kept and comes back. YouTube and a few others draw their own. Words are kept on the TV only, never from password, address, number or web page fields | the switch, which also erases the words |
@@ -89,11 +90,13 @@ accessibility warning for SDU, tell the owner what the table says; nothing is re
 By hand, if C5 is not wanted: `adb shell pm grant io.github.algnaas20.sdu
 android.permission.WRITE_SECURE_SETTINGS`, `adb shell appops set io.github.algnaas20.sdu
 WRITE_SETTINGS allow`, then open SDU once; the keyboard then needs `adb shell ime enable
-io.github.algnaas20.sdu/.SduKeyboard` and `adb shell ime set` with the same name.
+io.github.algnaas20.sdu/.SduKeyboard` and `adb shell ime set` with the same name (undo: `adb shell ime
+reset`; SDU's switch gives back only what SDU itself changed).
 
 **Before SDU is uninstalled**, turn these switches off in SDU and set the hours to «مطفأ», so that the
-TV gets back its own bar, keyboard and hours. If it is gone already: `adb shell settings delete secure
-enabled_accessibility_services`, `adb shell ime reset`, `adb shell appops set com.android.systemui
+TV gets back its own bar, keyboard and hours. If it is gone already: read `adb shell settings get secure
+enabled_accessibility_services` and put it back without SDU's entry (others in it, separated by `:`, stay;
+nothing left: `settings delete`), `adb shell ime reset`, `adb shell appops set com.android.systemui
 SYSTEM_ALERT_WINDOW default` and `adb shell settings delete secure attentive_timeout`. Where they were
 set: `adb shell settings delete global sdu_home`, and the same with `sdu_settings_key` and `sdu_source_key`.
 
@@ -134,9 +137,10 @@ uninstall first (part K, then `adb uninstall io.github.algnaas20.sdu`), and the 
 
 ## L. Another maker's TV, or an older one
 
-SDU runs on every Android TV with Android 8 or later, whoever made it. Tried by hand: TCL (Android 11 and
-14). Tried on Google's own TV emulators: Android 8, 10 and 14 with Google's Home. TVs sold in the last five
-years are covered by that. Look at these points, in this order, and settle with the owner what differs:
+SDU installs on every Android TV with Android 8 or later, whoever made it; TVs sold in the last five years
+came with 9 to 14. Version 1.2.9 was tried on a TCL (Android 11) and on Google's own TV emulators (Android 8,
+10 and 14, with Google's Home), not on every maker's TV. So look at these points, in this order, and settle
+with the owner what differs:
 
 1. **What it is**: `adb shell getprop ro.build.version.release`, `ro.product.manufacturer`,
    `ro.product.model`, and `adb shell dumpsys package com.google.android.webview | grep versionName`.
@@ -164,12 +168,12 @@ years are covered by that. Look at these points, in this order, and settle with 
 You may build one for that TV from this repository: lower `minSdk` in `android/app/build.gradle`, run
 `gradle lintRelease`, and guard or replace every call it names (mostly `java.nio.file`), then try it on that
 TV. It is signed with the owner's own key, so it does not update from here: say so before you start. On an
-old, slow TV also turn on «الوضع الخفيف» in SDU's settings, and leave the menu, the keyboard and the idle
+old, slow TV also turn on «وضع الأداء» in SDU's settings, and leave the menu, the keyboard and the idle
 card off if the TV answers late.
 
 ## G. Health check after each step
 
-- `adb shell cmd role get-role-holders android.app.role.HOME` prints SDU.
+- `adb shell cmd role get-role-holders android.app.role.HOME` prints SDU (not where C1 needed `sdu_home`).
 - Home key shows SDU; OK on an app opens it; Back inside an app returns.
 - `adb shell dumpsys meminfo | grep -E "TOTAL|algnaas20"` and `grep MemAvailable /proc/meminfo`
   (through `adb shell`): note the numbers for the owner.
@@ -178,4 +182,4 @@ card off if the TV answers late.
 - After C5: the Settings key opens SDU's menu over an app; `adb shell settings get secure
   default_input_method` names `io.github.algnaas20.sdu/.SduKeyboard`; the volume keys show one bar, not two.
 - If the screen stays black after SDU starts: `adb logcat -d | grep -A20 AndroidRuntime` and
-  report it; undo with step C2.
+  report it; undo with step C2 (`sdu_home` first, or SDU keeps coming back).

@@ -112,6 +112,9 @@ final class GlassStrip {
     void hide() {
         if (glass != null) {
             GlassStage gone = glass;
+            for (int index = 0; index < rows.size(); index++) {
+                Motion.stop(gone.fade + "row" + index);
+            }
             glass = null;
             rows.clear();
             double light = gone.stage.light();

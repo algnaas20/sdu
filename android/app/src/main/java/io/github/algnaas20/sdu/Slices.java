@@ -183,6 +183,10 @@ final class Slices {
     }
 
     static void dump(Context context, String uri, java.io.PrintWriter out) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.P) {
+            out.println("Android 8 has no such pages");
+            return;
+        }
         try {
             Slice slice = context.getSystemService(SliceManager.class).bindSlice(Uri.parse(uri), Kinds.ALL);
             if (slice == null) {

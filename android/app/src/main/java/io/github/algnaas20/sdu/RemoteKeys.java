@@ -52,6 +52,14 @@ final class RemoteKeys {
                 || !context.getPackageName().equals(opens.activityInfo.packageName);
     }
 
+    /** He opens this app from SDU; where it is a Home of its own, that counts as asking for it. */
+    static void opens(Context context, String app) {
+        if (!context.getPackageManager().queryIntentActivities(
+                new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).setPackage(app), 0).isEmpty()) {
+            askForMakersHome(context);
+        }
+    }
+
     /** SDU's button for the maker's Home was pressed: this time it is not to be sent away. */
     static void askForMakersHome(Context context) {
         File asked = new File(context.getFilesDir(), ASKED);
@@ -65,7 +73,7 @@ final class RemoteKeys {
     }
 
     static boolean makersHomeAsked(Context context) {
-        return Math.abs(System.currentTimeMillis() - new File(context.getFilesDir(), ASKED).lastModified()) < 6000;
+        return Math.abs(System.currentTimeMillis() - new File(context.getFilesDir(), ASKED).lastModified()) < 10_000;
     }
 
     private static boolean is(Set<String> told, KeyEvent event) {

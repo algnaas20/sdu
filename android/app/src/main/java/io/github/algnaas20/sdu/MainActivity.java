@@ -93,6 +93,9 @@ public final class MainActivity extends Activity {
         }
     };
 
+    /** The Home key, where KeyService answers it. */
+    static final String HOME_KEY = "home-key";
+
     private WebView web;
     private boolean resumed;
     private static volatile MainActivity current;
@@ -117,6 +120,10 @@ public final class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (current != null && current != this && !current.isFinishing()) {
+            // Android keeps a Home and an app opened by its name apart; two pages of SDU are one too many for a TV.
+            current.finishAndRemoveTask();
+        }
         current = this;
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
         adb = new LocalAdb(this);
@@ -202,7 +209,7 @@ public final class MainActivity extends Activity {
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
-        if (web != null && intent.hasCategory(Intent.CATEGORY_HOME)) {
+        if (web != null && (intent.hasCategory(Intent.CATEGORY_HOME) || intent.getBooleanExtra(HOME_KEY, false))) {
             web.evaluateJavascript("window.dispatchEvent(new Event('sdu-home'))", null);
         }
     }
@@ -1004,6 +1011,7 @@ public final class MainActivity extends Activity {
 
         @JavascriptInterface
         public boolean launch(String id) {
+            RemoteKeys.opens(MainActivity.this, id);
             return open(id);
         }
 

@@ -3,6 +3,7 @@ package io.github.algnaas20.sdu;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.graphics.Rect;
+import android.os.Build;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -14,6 +15,7 @@ import android.view.accessibility.AccessibilityWindowInfo;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /**
@@ -43,6 +45,7 @@ final class SettingsSkin {
     private final Runnable read = this::read;
     private final Runnable give = this::hide;
     private boolean waiting;
+    private boolean windows;
     private final GlassStrip strip;
     private GlassStage cover;
     private final Rect covered = new Rect();
@@ -161,7 +164,8 @@ final class SettingsSkin {
                 | AccessibilityEvent.TYPE_WINDOWS_CHANGED : 0);
         int flags = AccessibilityServiceInfo.FLAG_REQUEST_FILTER_KEY_EVENTS | (closely
                 ? AccessibilityServiceInfo.FLAG_REPORT_VIEW_IDS | AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS
-                | AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS : 0);
+                | AccessibilityServiceInfo.FLAG_INCLUDE_NOT_IMPORTANT_VIEWS
+                : windows ? AccessibilityServiceInfo.FLAG_RETRIEVE_INTERACTIVE_WINDOWS : 0);
         if (info.eventTypes != wanted || info.flags != flags) {
             info.eventTypes = wanted;
             info.flags = flags;
@@ -246,15 +250,39 @@ final class SettingsSkin {
         }
     }
 
-    /** The app whose window has the keys, asked off the main thread: an app that hangs lets one wait for its answer. */
-    void whoIsThere(Consumer<String> answer) {
+    /**
+     * The app whose window has the keys, by the names the windows gave when they came. Only one that was there before this
+     * service is asked itself, and off the main thread: an app that hangs lets one wait for its answer.
+     */
+    void whoIsThere(Map<Integer, String> names, Consumer<String> answer) {
         reader.post(() -> {
-            AccessibilityNodeInfo root = service.getRootInActiveWindow();
-            CharSequence name = root == null ? null : root.getPackageName();
-            if (name != null) {
-                main.post(() -> answer.accept(name.toString()));
+            List<Integer> there = new ArrayList<>();
+            String name = null;
+            for (AccessibilityWindowInfo window : service.getWindows()) {
+                there.add(window.getId());
+                if (window.isFocused()) {
+                    name = names.get(window.getId());
+                    if (name == null) {
+                        AccessibilityNodeInfo root = Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU
+                                ? window.getRoot(0) : window.getRoot();
+                        name = root == null || root.getPackageName() == null ? null : root.getPackageName().toString();
+                    }
+                }
+            }
+            names.keySet().retainAll(there);
+            String found = name;
+            if (found != null) {
+                main.post(() -> answer.accept(found));
             }
         });
+    }
+
+    /** Which windows there are, without what is in them; asked for only where the Home key is ours (RemoteKeys.home). */
+    void windows(boolean wanted) {
+        if (windows != wanted) {
+            windows = wanted;
+            listen(!app.isEmpty());
+        }
     }
 
     /** For a look from the PC (KeyService.dump). */

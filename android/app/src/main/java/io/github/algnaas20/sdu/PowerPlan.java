@@ -50,9 +50,15 @@ final class PowerPlan {
     private boolean shown;
     private long shownUntil;
 
+    private boolean dreaming;
     private final BroadcastReceiver screen = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
+            if (Intent.ACTION_DREAMING_STARTED.equals(intent.getAction())
+                    || Intent.ACTION_DREAMING_STOPPED.equals(intent.getAction())) {
+                dreaming = Intent.ACTION_DREAMING_STARTED.equals(intent.getAction());
+                return;
+            }
             // Whoever turns it on again is there, and a sleep timer has done its work.
             rules.touched(SystemClock.elapsedRealtime());
             if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
@@ -70,8 +76,15 @@ final class PowerPlan {
     void start() {
         IntentFilter power = new IntentFilter(Intent.ACTION_SCREEN_OFF);
         power.addAction(Intent.ACTION_SCREEN_ON);
+        power.addAction(Intent.ACTION_DREAMING_STARTED);
+        power.addAction(Intent.ACTION_DREAMING_STOPPED);
         service.registerReceiver(screen, power);
         look();
+    }
+
+    /** The idle card, or another screen saver, is on the screen. */
+    boolean dreaming() {
+        return dreaming;
     }
 
     void stop() {

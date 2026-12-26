@@ -16,7 +16,9 @@ import java.io.PrintWriter;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Hears the remote before the TV does and shows SDU's glass over every app: the settings menu on the Settings key, the
@@ -44,6 +46,10 @@ public final class KeyService extends AccessibilityService {
     private String player = "";
     private final Runnable choose = this::choose;
     private static final int LOOK_AGAIN_MS = 700;
+    private static final int SOON_MS = 150;
+    private static final int CARD_GOES_MS = 500;
+    /** Whose window is which, from what the windows said when they came. */
+    private final Map<Integer, String> windows = new ConcurrentHashMap<>();
     private final Runnable lookAgain = this::lookAgain;
     /** The last key that writes nothing, for whoever sets up a remote SDU does not know (dump, ANDROID.md part L). */
     private String heard = "";
@@ -81,19 +87,24 @@ public final class KeyService extends AccessibilityService {
         };
         watch.startWatching();
         if (home && SystemClock.elapsedRealtime() < STARTING_MS) {
-            // The TV was just switched on, and the maker's Home was there before this service.
-            main.postDelayed(this::comeForward, 800);
+            // The TV was just switched on, and the maker's Home may have been there before this service.
+            main.postDelayed(lookAgain, 800);
         }
     }
 
-    /** The maker's Home stands there and he did not ask for it. If SDU itself does not stay, the maker's is better than none. */
-    private void comeForward() {
+    /**
+     * The maker's Home stands there and he did not ask for it. False when SDU itself did not stay the last times: then the
+     * maker's is better than none.
+     */
+    private boolean comeForward() {
         long now = SystemClock.elapsedRealtime();
         cameForward.removeIf(at -> now - at > 60_000);
-        if (cameForward.size() < 4) {
-            cameForward.add(now);
-            goHome();
+        if (cameForward.size() >= 4) {
+            return false;
         }
+        cameForward.add(now);
+        goHome();
+        return true;
     }
 
     /** The Home apps that are not SDU, and the app that shows the TV's inputs. */
@@ -118,6 +129,7 @@ public final class KeyService extends AccessibilityService {
         choice = GlassChoice.read(this);
         RemoteKeys.read(this);
         home = RemoteKeys.home(this);
+        skin.windows(home);
         int tint = choice.bodyTint();
         menu.bodyTint(tint);
         volume.bodyTint(tint);
@@ -161,10 +173,18 @@ public final class KeyService extends AccessibilityService {
         if (passing(app) || app.equals(getPackageName()) && !page.endsWith("Activity")) {
             return;
         }
+        if (home) {
+            // Google's Home shows notices that lie over a film without taking its keys, and nobody says when they are gone.
+            // What counts is whose window has the keys; the other TVs need no such question.
+            windows.put(event.getWindowId(), app);
+            main.removeCallbacks(lookAgain);
+            main.postDelayed(lookAgain, LOOK_AGAIN_MS);
+            if (makersHomes.contains(app)) {
+                main.postDelayed(this::lookAgain, SOON_MS);
+                return;
+            }
+        }
         cameToFront(app, page);
-        // Some only pass by (the notices of Google's Home) and nobody says when they are gone.
-        main.removeCallbacks(lookAgain);
-        main.postDelayed(lookAgain, LOOK_AGAIN_MS);
     }
 
     private static boolean passing(String app) {
@@ -173,7 +193,7 @@ public final class KeyService extends AccessibilityService {
 
     private void lookAgain() {
         if (power != null) {
-            skin.whoIsThere(app -> {
+            skin.whoIsThere(windows, app -> {
                 if (power != null && !passing(app) && !app.equals(front)) {
                     cameToFront(app, "");
                 }
@@ -184,11 +204,13 @@ public final class KeyService extends AccessibilityService {
     private void cameToFront(String app, String page) {
         RemoteKeys.read(this);
         home = RemoteKeys.home(this);
+        skin.windows(home);
         if (home && makersHomes.contains(app) && !makersHomes.contains(front) && !makersPage
                 && !RemoteKeys.makersHomeAsked(this)) {
             // It came by itself: the TV was switched on, or an app ended.
-            comeForward();
-            return;
+            if (comeForward()) {
+                return;
+            }
         }
         // From the maker's own Home its settings are the maker's as well.
         boolean makers = makersHomes.contains(front) || makersPage && SettingsSkin.knows(app);
@@ -251,8 +273,9 @@ public final class KeyService extends AccessibilityService {
 
     private void goHome() {
         try {
-            startActivity(new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
-                    .setClass(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            // Not with the category of a Home: Android would open a second SDU beside the one that is there.
+            startActivity(new Intent(this, MainActivity.class).putExtra(MainActivity.HOME_KEY, true)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         } catch (RuntimeException refused) {
             android.util.Log.w("SDU", "Home: " + refused);
         }
@@ -261,11 +284,17 @@ public final class KeyService extends AccessibilityService {
     /** What the key does here; null when it is the app's or the maker's. */
     private Runnable does(int code) {
         boolean makers = makersHomes.contains(front);
-        if (code == KeyEvent.KEYCODE_HOME) {
-            return home ? () -> {
+        if (code == KeyEvent.KEYCODE_HOME && home) {
+            return () -> {
                 menu.close(null);
-                goHome();
-            } : null;
+                if (power.dreaming()) {
+                    // The idle card goes with any key it gets; Home then opens SDU and not the maker's.
+                    performGlobalAction(GLOBAL_ACTION_BACK);
+                    main.postDelayed(this::goHome, CARD_GOES_MS);
+                } else {
+                    goHome();
+                }
+            };
         }
         if (GlassVolume.knows(code)) {
             return !makers && volume.ours() ? () -> volume.down(code) : null;
