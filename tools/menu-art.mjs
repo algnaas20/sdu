@@ -44,6 +44,8 @@ const ANDROID_ICONS = {
   apps: "layout-grid",
   disc: "disc-3",
   hdmi: "hdmi-port",
+  "key-delete": "delete",
+  "key-shift": "arrow-big-up",
   keyboard: "keyboard",
   power: "power",
   receiver: "router",
@@ -278,6 +280,8 @@ for (const [name, icon] of Object.entries(ICONS)) {
 for (const [name, icon] of Object.entries(ANDROID_ICONS)) {
   await save(`icon-${name}`, 80, 80, await svg(icon, 80), androidOut);
 }
+// Rubbing out goes the way the writing came: to the right in Arabic.
+await save("icon-key-delete-rtl", 80, 80, `<div style="width:80px;transform:scaleX(-1)">${await svg("delete", 80)}</div>`, androidOut);
 for (const [name, icon, size] of [
   ["left", "chevron-left", 28],
   ["right", "chevron-right", 28],

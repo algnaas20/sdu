@@ -112,6 +112,7 @@ final class GlassMenu {
     void above(int keyboard) {
         prepare();
         int top = keyboard < 1080 ? 20 : TOP;
+        glass.softenBottom(keyboard < 1080 ? 90 : 0);
         glass.window(glass.rightToLeft() ? 930 : 60, top, GlassScreen.WIDTH, Math.min(GlassScreen.HEIGHT, keyboard - top));
     }
 

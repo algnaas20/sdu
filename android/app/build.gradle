@@ -85,6 +85,10 @@ tasks.register("copySduLauncher", Sync) {
 // The pictures of SDU's menu, one kit for both TVs (tools/menu-art.mjs).
 tasks.register("copySduGlass", Sync) {
     from file("../../sdu/watcher/menu/art")
+    from(file("../../launcher/src/shared/keyboard")) {
+        include "*.json"
+        into "keyboard"
+    }
     into generated.get().dir("assets/glass")
 }
 

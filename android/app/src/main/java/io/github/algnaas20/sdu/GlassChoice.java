@@ -21,6 +21,8 @@ final class GlassChoice {
     /** The Settings and source keys open SDU's menu. */
     final boolean menu;
     final boolean volume;
+    /** SDU's keyboard in the apps that use the TV's own (SduKeyboard). */
+    final boolean keyboard;
     /** After how many hours without the remote the TV is turned off; 0 is never. */
     final int awayHours;
     /** How much of the picture the glass lets through, percent. */
@@ -29,6 +31,7 @@ final class GlassChoice {
     private GlassChoice(JSONObject said) {
         menu = said.optBoolean("menu");
         volume = said.optBoolean("volume");
+        keyboard = said.optBoolean("keyboard");
         awayHours = Math.max(0, Math.min(8, said.optInt("away")));
         clarity = said.optInt("clarity", 60);
     }

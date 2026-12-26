@@ -3,6 +3,7 @@ package io.github.algnaas20.sdu;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.content.ComponentName;
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.view.accessibility.AccessibilityManager;
@@ -31,6 +32,7 @@ final class KeyAccess {
     private static final ComponentName EARLY_BAR = new ComponentName("com.android.systemui",
             "com.android.systemui.volume.vendor.tcl.audioinvoke.AudioInvokeService");
     private static final String BAR_HIDDEN = "volume-bar-hidden";
+    private static final String KEYBOARD_BEFORE = "keyboard-before";
 
     private KeyAccess() {}
 
@@ -77,6 +79,7 @@ final class KeyAccess {
     static void apply(Context context, LocalAdb adb) throws Exception {
         GlassChoice choice = GlassChoice.read(context);
         service(context, adb, choice.anything());
+        keyboard(context, choice.keyboard);
         bar(context, adb, choice.volume && running(context));
     }
 
@@ -108,6 +111,44 @@ final class KeyAccess {
             on.add(mine);
             put(context, on);
         }
+    }
+
+    /**
+     * Makes SDU's keyboard the TV's, once for each time he turns it on, and gives the one before it back when he turns it
+     * off. If he chose another in the TV's settings meanwhile, that one stays.
+     */
+    private static void keyboard(Context context, boolean wanted) {
+        if (!may(context)) {
+            return;
+        }
+        SharedPreferences kept = context.getSharedPreferences("sdu-keys", Context.MODE_PRIVATE);
+        String mine = new ComponentName(context, SduKeyboard.class).flattenToShortString();
+        String now = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD);
+        String listed = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ENABLED_INPUT_METHODS);
+        List<String> on = new ArrayList<>(listed == null || listed.isEmpty() ? new ArrayList<>()
+                : Arrays.asList(listed.split(":")));
+        boolean chosen = kept.contains(KEYBOARD_BEFORE);
+        if (wanted == chosen) {
+            return;
+        }
+        if (wanted) {
+            if (on.stream().noneMatch(one -> one.split(";")[0].equals(mine))) {
+                on.add(mine);
+            }
+            kept.edit().putString(KEYBOARD_BEFORE, now == null ? "" : now).commit();
+            Settings.Secure.putString(context.getContentResolver(), Settings.Secure.ENABLED_INPUT_METHODS, String.join(":", on));
+            Settings.Secure.putString(context.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD, mine);
+            return;
+        }
+        String before = kept.getString(KEYBOARD_BEFORE, "");
+        if (mine.equals(now) && !before.isEmpty()) {
+            Settings.Secure.putString(context.getContentResolver(), Settings.Secure.DEFAULT_INPUT_METHOD, before);
+        }
+        on.removeIf(one -> one.split(";")[0].equals(mine));
+        if (!on.isEmpty()) {
+            Settings.Secure.putString(context.getContentResolver(), Settings.Secure.ENABLED_INPUT_METHODS, String.join(":", on));
+        }
+        kept.edit().remove(KEYBOARD_BEFORE).commit();
     }
 
     private static void put(Context context, List<String> on) {

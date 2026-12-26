@@ -243,6 +243,13 @@ final class SettingsSkin {
         return hour < 5 || hour >= 19 ? "night" : hour < 7 ? "dawn" : hour < 15 ? "asr" : hour < 17 ? "sunset" : "dusk";
     }
 
+    /** The light of Turaif while it covers a page of the TV's own; empty at all other times. For the keyboard (SduKeyboard). */
+    static String behind() {
+        return covering ? phase() : "";
+    }
+
+    private static volatile boolean covering;
+
     /** The place of the page under Turaif's sky, so that the TV's own colours are never seen. */
     private void cover(Rect place) {
         if (cover != null && covered.equals(place)) {
@@ -254,6 +261,7 @@ final class SettingsSkin {
             cover.scene(cover.stage, phase());
         }
         covered.set(place);
+        covering = place.width() == 1920;
         int soft = place.left > SOFT ? SOFT : 0;
         int rightSoft = place.left == 0 && place.right < 1920 - SOFT ? SOFT : 0;
         cover.soften(soft, rightSoft);
@@ -343,6 +351,7 @@ final class SettingsSkin {
         if (cover != null) {
             GlassStage gone = cover;
             cover = null;
+            covering = false;
             covered.setEmpty();
             Motion.run("skin", .16, part -> gone.stage.light(1 - part), gone::hide);
         }

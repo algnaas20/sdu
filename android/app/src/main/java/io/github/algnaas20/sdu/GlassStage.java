@@ -114,19 +114,24 @@ final class GlassStage {
             if (!visible || alpha <= 0) {
                 return;
             }
+            if (grown != 1) {
+                canvas.save();
+                canvas.scale((float) grown, (float) grown, (float) (x + sheet.offsetX + width / 2),
+                        (float) (y + sheet.offsetY + height / 2));
+                paint(canvas, alpha, paint);
+                canvas.restore();
+            } else {
+                paint(canvas, alpha, paint);
+            }
+        }
+
+        private void paint(Canvas canvas, int alpha, Paint paint) {
             float left = Math.round(x + sheet.offsetX);
             float top = Math.round(y + sheet.offsetY);
             if (picture != null) {
                 paint.setAlpha(alpha);
                 paint.setColorFilter((colour & 0xFFFFFF) == 0xFFFFFF ? null : new LightingColorFilter(colour, 0));
-                if (grown == 1) {
-                    stretch(canvas, left, top, paint);
-                } else {
-                    canvas.save();
-                    canvas.scale((float) grown, (float) grown, left + (float) width / 2, top + (float) height / 2);
-                    stretch(canvas, left, top, paint);
-                    canvas.restore();
-                }
+                stretch(canvas, left, top, paint);
                 return;
             }
             if (radius > 0) {
@@ -258,11 +263,28 @@ final class GlassStage {
         }
 
         @Override
+        protected void onMeasure(int across, int down) {
+            if (part) {
+                // As large as what is painted, whatever room there is.
+                setMeasuredDimension(Math.round(width * unit), Math.round(height * unit));
+            } else {
+                super.onMeasure(across, down);
+            }
+        }
+
+        @Override
         protected void onDraw(Canvas canvas) {
             canvas.scale(unit, unit);
             stage.draw(canvas, 1, paint);
             fade(canvas, 0, softLeft);
             fade(canvas, getWidth() / unit, -softRight);
+            if (softBottom > 0) {
+                float end = getHeight() / unit;
+                Paint nothing = new Paint();
+                nothing.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+                nothing.setShader(new LinearGradient(0, end - softBottom, 0, end, 0xFF000000, 0, Shader.TileMode.CLAMP));
+                canvas.drawRect(0, end - softBottom, getWidth() / unit, end, nothing);
+            }
         }
 
         /** Out of nothing at the edge to all of it so far inside. */
@@ -285,8 +307,10 @@ final class GlassStage {
     private final Face view;
     private final WindowManager.LayoutParams place;
     private boolean shown;
+    private boolean part;
     private int softLeft;
     private int softRight;
+    private int softBottom;
 
     /** Its place and size in pixels of a screen 1920 wide. */
     GlassStage(Context context, String name, boolean rightToLeft, int x, int y, int width, int height) {
@@ -306,6 +330,16 @@ final class GlassStage {
         place.x = Math.round(x * unit);
         place.y = Math.round(y * unit);
         place.setTitle(name);
+    }
+
+    /** Without a window of its own: a part of somebody else's (the keyboard), the same in every language. */
+    GlassStage(Context context, int width, int height) {
+        this(context, "", true, 0, 0, width, height);
+        part = true;
+    }
+
+    View view() {
+        return view;
     }
 
     private WindowManager windows() {
@@ -337,6 +371,14 @@ final class GlassStage {
         softLeft = left;
         softRight = right;
         view.invalidate();
+    }
+
+    /** So high it goes out at its lower end. */
+    void softenBottom(int high) {
+        if (softBottom != high) {
+            softBottom = high;
+            view.invalidate();
+        }
     }
 
     /** Only this part of it is a window: the rest of the screen stays the film's. What is painted keeps its place. */
