@@ -25,6 +25,7 @@ static class Efl {
  [DllImport(Evas)] public static extern IntPtr evas_object_rectangle_add(IntPtr evas);
  [DllImport(Evas)] public static extern IntPtr evas_object_image_filled_add(IntPtr evas);
  [DllImport(Evas)] public static extern void evas_object_image_file_set(IntPtr item,string file,string key);
+ [DllImport(Evas)] public static extern void evas_object_image_load_size_set(IntPtr item,int width,int height);
  [DllImport(Evas)] public static extern void evas_object_image_border_set(IntPtr item,int left,int right,int top,int bottom);
  [DllImport(Evas)] public static extern IntPtr evas_object_text_add(IntPtr evas);
  [DllImport(Evas)] static extern void evas_object_text_text_set(IntPtr item,byte[] text);

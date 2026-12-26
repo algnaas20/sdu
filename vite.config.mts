@@ -33,6 +33,7 @@ const SERVICE_ENTRIES = {
   "home-store": "service/openHomeStore.ts",
   "ip-control": "service/createIpControl.ts",
   artmode: "service/createArtMode.ts",
+  cameras: "service/cameras/index.ts",
   index: "service/index.ts",
 } as const;
 const EARLY_DIAGNOSTICS_ENTRY = "diagnostics/early.ts";
@@ -65,6 +66,9 @@ const compileRuntimeScript = async ({
           "http",
           "https",
           "crypto",
+          "net",
+          "os",
+          "path",
           "url",
           ...Object.keys(SERVICE_ENTRIES).map((name) => "./" + name),
           "../js/build-info",

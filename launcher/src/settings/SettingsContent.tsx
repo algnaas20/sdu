@@ -54,7 +54,9 @@ export const SettingsContent = memo(({ active }: { active: boolean }) => {
           ),
           system: (live) => <SystemSettings settings={settings} actions={actions} active={live} />,
           about: (live) => <AboutSettings active={live} />,
-          cameras: (live) => <CameraSettings settings={settings} active={live} />,
+          cameras: (live) => (
+            <CameraSettings settings={settings} active={live} apps={apps} describeApp={services.describeApp} />
+          ),
           idle: () => <IdleSettings settings={settings} actions={actions} />,
           sources: (live) => (
             <>

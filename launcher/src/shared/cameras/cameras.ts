@@ -6,6 +6,14 @@
 export const CAMERA_PLACES = ["sky", "side", "wide", "pair"] as const;
 export type CameraPlace = (typeof CAMERA_PLACES)[number];
 
+/** When a notice tells of what a camera saw; the log keeps it in any case. */
+export const CAMERA_ALERTS = ["all", "except", "home", "off"] as const;
+export type CameraAlerts = (typeof CAMERA_ALERTS)[number];
+
+/** What a camera's notices are for: both, one of the two, or none from this one. */
+export const CAMERA_CARES = ["both", "person", "car", "none"] as const;
+export type CameraCares = (typeof CAMERA_CARES)[number];
+
 /** More than this at once is too much for a modest TV. */
 export const MOST_CAMERAS = 4;
 
@@ -67,13 +75,36 @@ export interface CameraLook {
 }
 
 export interface CameraChoice {
-  /** A notice over any app when a person or a car is seen. */
-  readonly alerts: boolean;
+  readonly alerts: CameraAlerts;
+  /** By channel; both when it is not there. */
+  readonly cares: Readonly<Record<string, CameraCares>>;
+  /** Apps he wants no notice over, by their id. */
+  readonly except: readonly string[];
   readonly hidden: Readonly<Record<string, boolean>>;
   /** What he calls them, by channel. */
   readonly names: Readonly<Record<string, string>>;
   /** The cameras are in use at all. */
   readonly on: boolean;
+}
+
+/** What the camera itself can be told, as far as it and the user allow; what is missing it does not have. */
+export interface CameraTune {
+  /** Percent. */
+  readonly brightness?: number;
+  readonly contrast?: number;
+  /** Colour by day, the infrared light by night, or by itself. */
+  readonly light?: "auto" | "day" | "night";
+  readonly saturation?: number;
+  readonly sharpness?: number;
+  /** Turned upside down, for a camera that hangs from the ceiling. */
+  readonly turned?: boolean;
+}
+
+/** The part of the picture that is shown: its middle (0 to 1 each way) and how many times larger. */
+export interface CameraZoom {
+  readonly times: number;
+  readonly x: number;
+  readonly y: number;
 }
 
 export interface TvCameras {
@@ -93,6 +124,10 @@ export interface TvCameras {
   phone(on: boolean): void;
   read(): CameraState;
   subscribe(changed: () => void): () => void;
+  /** Changes one thing in the camera; false when it or the user's rights do not allow it. */
+  tune(channel: number, change: CameraTune): Promise<boolean>;
+  /** What can be changed in it now; undefined when the recorder does not say. */
+  tunes(channel: number): Promise<CameraTune | undefined>;
   unlink(): void;
   /** The camera a notice was answered for, once. */
   wanted?(): number;

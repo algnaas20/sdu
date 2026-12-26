@@ -1,7 +1,20 @@
-import type { Camera, CameraEvent, CameraLook, CameraState, PictureState, TvCameras } from "../../shared/cameras/cameras";
+import type {
+  Camera,
+  CameraEvent,
+  CameraLook,
+  CameraState,
+  CameraTune,
+  PictureState,
+  TvCameras,
+} from "../../shared/cameras/cameras";
 
 /** The part of `window.SduAndroid` that reaches the owner's recorder (android/.../CamPage.java). */
 export interface AndroidCameraBridge {
+  /**
+   * Something the recorder has to be asked for; the answer comes as the event `sdu-camera-answer` with this number.
+   * JSON `{ what: "tunes" | "tune", channel, change? }`.
+   */
+  cameraAsk(id: number, question: string): void;
   /** Back to the app a notice was answered over. */
   cameraBack(): void;
   /** JSON `{ on, alerts, names, hidden }`. */
@@ -24,6 +37,7 @@ export interface AndroidCameraBridge {
 const PAGE_WIDTH = 1920;
 /** A box still on its way (Home comes back from the list of apps) is shown once it stands. */
 const LOOK_MS = 120;
+const ANSWER_MS = 12_000;
 const STATUSES: readonly CameraState["status"][] = ["none", "connecting", "ready", "refused", "locked", "unreachable"];
 
 const parse = (text: string): unknown => {
@@ -50,6 +64,27 @@ export const readAndroidCameras = (bridge: AndroidCameraBridge): CameraState => 
         online: camera.online === true,
       })),
   };
+};
+
+const share = (value: unknown) =>
+  typeof value === "number" && value >= 0 && value <= 100 ? Math.round(value) : undefined;
+
+/** What a camera says of itself, without what it does not have. */
+export const readTune = (answer: unknown): CameraTune | undefined => {
+  const row = answer as Record<string, unknown> | null | undefined;
+  if (!row || typeof row !== "object") {
+    return undefined;
+  }
+  const light = (["auto", "day", "night"] as const).find((name) => name === row.light);
+  const tune: CameraTune = {
+    ...(["brightness", "contrast", "saturation", "sharpness"] as const).reduce<Record<string, number>>((found, part) => {
+      const value = share(row[part]);
+      return value === undefined ? found : { ...found, [part]: value };
+    }, {}),
+    ...(light ? { light } : {}),
+    ...(typeof row.turned === "boolean" ? { turned: row.turned } : {}),
+  };
+  return Object.keys(tune).length ? tune : undefined;
 };
 
 interface View {
@@ -96,6 +131,25 @@ export const createAndroidCameras = (bridge: AndroidCameraBridge): TvCameras => 
       tell();
     }
   };
+  let questions = 0;
+  const ask = (what: string, more: object) =>
+    new Promise<unknown>((resolve) => {
+      const id = ++questions;
+      const done = (answer: unknown) => {
+        window.clearTimeout(late);
+        window.removeEventListener("sdu-camera-answer", heard);
+        resolve(answer);
+      };
+      const heard = (event: Event) => {
+        const answer = (event as CustomEvent<{ id: string; state: string }>).detail;
+        if (answer.id === String(id)) {
+          done(parse(answer.state));
+        }
+      };
+      const late = window.setTimeout(() => done(undefined), ANSWER_MS);
+      window.addEventListener("sdu-camera-answer", heard);
+      bridge.cameraAsk(id, JSON.stringify({ what, ...more }));
+    });
   window.addEventListener("sdu-camera-picture", (event) => {
     const { id, state } = (event as CustomEvent<{ id: string; state: string }>).detail;
     const known: Partial<Record<string, PictureState>> = { live: "live", lost: "lost", refused: "lost", waiting: "waiting" };
@@ -134,6 +188,9 @@ export const createAndroidCameras = (bridge: AndroidCameraBridge): TvCameras => 
       window.addEventListener("sdu-cameras", changed);
       return () => window.removeEventListener("sdu-cameras", changed);
     },
+    tune: (channel, change) =>
+      ask("tune", { channel, change }).then((answer) => (answer as { taken?: unknown } | undefined)?.taken === true),
+    tunes: (channel) => ask("tunes", { channel }).then(readTune),
     unlink: () => bridge.cameraUnlink(),
     wanted: () => bridge.cameraWanted(),
   };

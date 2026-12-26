@@ -20,5 +20,8 @@
     <Compile Include="../SaduLeftApps.cs" />
     <Compile Include="AwayChecks.cs" />
     <Compile Include="../SaduAway.cs" />
+    <Compile Include="CameraChecks.cs" />
+    <Compile Include="../SaduService.cs" />
+    <Compile Include="../SaduCameras.cs" />
   </ItemGroup>
 </Project>

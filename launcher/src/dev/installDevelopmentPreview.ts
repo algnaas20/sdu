@@ -1,4 +1,5 @@
 import { launcherRuntime as runtime } from "../app/initializeLauncherRuntime";
+import { createTizenCameras } from "../platform/tizen/createTizenCameras";
 import { setTvSystem, tvSystem } from "../shared/tvSystem";
 
 import { createPreviewCameras } from "./createPreviewCameras";
@@ -38,5 +39,10 @@ if (!("tizen" in window) && !runtime.platforms) {
     }),
   };
   runtime.continueWatching = createPreviewContinueWatching(runtime);
-  setTvSystem({ ...tvSystem(), cameras: createPreviewCameras() });
+  // With the key of a camera service running on this PC the preview shows what it sends.
+  const key = (window as { cameraKey?: string }).cameraKey;
+  setTvSystem({
+    ...tvSystem(),
+    cameras: (key ? createTizenCameras({ files: undefined, key }) : undefined) ?? createPreviewCameras(),
+  });
 }

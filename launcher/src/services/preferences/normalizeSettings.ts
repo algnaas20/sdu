@@ -1,5 +1,5 @@
 import type { SaduTeam, SettingsDefaults, SettingsPreferences, WeatherLocation } from "../../contracts/preferences";
-import { CAMERA_PLACES } from "../../shared/cameras/cameras";
+import { CAMERA_ALERTS, CAMERA_CARES, CAMERA_PLACES, type CameraCares } from "../../shared/cameras/cameras";
 import { HOME_LAYOUT_IDS } from "../../shared/homeLayout";
 import { SOUND_CHOICES } from "../../shared/navigationSound/tones";
 
@@ -163,7 +163,11 @@ export const normalizeSettings = (
         ? data.saduBackgroundCloseHours
         : defaults.saduBackgroundCloseHours,
     saduCameras: boolean(data.saduCameras, defaults.saduCameras),
-    saduCameraAlerts: boolean(data.saduCameraAlerts, defaults.saduCameraAlerts),
+    saduCameraAlerts: choice(data.saduCameraAlerts, CAMERA_ALERTS, defaults.saduCameraAlerts),
+    saduCameraCares: Object.entries(dictionary<string>(data.saduCameraCares, "string")).reduce<
+      Record<string, CameraCares>
+    >((cares, [channel, care]) => ({ ...cares, [channel]: choice(care, CAMERA_CARES, "both") }), {}),
+    saduCameraExcept: dictionary<boolean>(data.saduCameraExcept, "boolean"),
     saduCameraHidden: dictionary<boolean>(data.saduCameraHidden, "boolean"),
     saduCameraNames: dictionary<string>(data.saduCameraNames, "string"),
     saduCameraPlace: choice(data.saduCameraPlace, CAMERA_PLACES, defaults.saduCameraPlace),

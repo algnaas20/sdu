@@ -235,6 +235,8 @@ await save(
   AWAY.height + ROOM * 2,
   `<div style="padding:${ROOM}px">${box(AWAY.width, AWAY.height, `border-radius:${AWAY.radius}px;${BODY};box-shadow:0 10px 26px #00000073`)}</div>`,
 );
+// What of a camera's picture is seen in its notice: round at the corners like everything of glass.
+await save("camera-mask", 392, 220, `<div style="width:392px;height:220px;border-radius:28px;background:#fff"></div>`);
 await save("away-light", AWAY.width, AWAY.height, box(AWAY.width, AWAY.height, "", light(AWAY)));
 for (const [name, look] of [
   ["away-weave", ""],

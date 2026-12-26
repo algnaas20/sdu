@@ -28,6 +28,7 @@ import { createNativeNavigation } from "./platform/tizen/createNativeNavigation"
 import { createNetworkPlatform } from "./platform/tizen/createNetworkPlatform";
 import { createSamsungContinueWatchingProvider } from "./platform/tizen/createSamsungContinueWatchingProvider";
 import { createStremioContinueWatchingProvider } from "./platform/tizen/createStremioContinueWatchingProvider";
+import { type CameraTizen, createTizenCameras } from "./platform/tizen/createTizenCameras";
 import { createWeatherPlatform } from "./platform/tizen/createWeatherPlatform";
 import { defaultTemperatureUnit } from "./platform/tizen/defaultTemperatureUnit";
 import { createSaduUpdateInstaller } from "./platform/tizen/saduUpdate";
@@ -47,7 +48,7 @@ import { startFocusMark } from "./shared/focusMark/startFocusMark";
 import { isMediaPlaying } from "./shared/mediaPlaying";
 import { createNavigationSound } from "./shared/navigationSound/createNavigationSound";
 import { SDU_VERSION } from "./shared/sduVersion";
-import { tvSystem } from "./shared/tvSystem";
+import { setTvSystem, tvSystem } from "./shared/tvSystem";
 
 const createPlatform = <Platform>(create: () => Platform, override?: (platform: Platform) => Platform) => {
   const platform = create();
@@ -235,6 +236,16 @@ const dispose = () => {
 
 // Each TV type has its own releases (shared/tvSystem.ts); Samsung's are the default.
 const tvUpdates = tvSystem().updates;
+if (runtime.tizen && !tvSystem().cameras) {
+  const { application, filesystem } = runtime.tizen as unknown as CameraTizen;
+  setTvSystem({
+    ...tvSystem(),
+    cameras: createTizenCameras({
+      files: filesystem,
+      hide: () => application?.getCurrentApplication?.().hide?.(),
+    }),
+  });
+}
 const updates = createLauncherUpdates(
   tvUpdates?.version ?? SDU_VERSION,
   tvUpdates?.installer ?? createSaduUpdateInstaller(),

@@ -25,7 +25,7 @@ export const CameraLog = ({
   const { t } = useTranslation();
   const from = Math.max(0, Math.min(at - LINES + 2, events.length - LINES));
   return (
-    <aside class={styles.log} aria-label={t("cameras.log")}>
+    <aside class={styles.side} aria-label={t("cameras.log")}>
       <h2>{t("cameras.log")}</h2>
       {!events.length && <p>{t("cameras.logEmpty")}</p>}
       <ul>

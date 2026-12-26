@@ -61,6 +61,11 @@ public sealed class MenuView {
   if(border>0)Efl.evas_object_image_border_set(item,border,border,border,border);
   return Add(sheet,item,mirrored?Across(x,width):x,y,width,height);
  }
+ /** A photograph out of a file of its own, seen through the shape of `mask` and read no larger than that needs. */
+ public Mark Photo(Mark mask,string file){
+  var item=Efl.evas_object_image_filled_add(Evas);Efl.evas_object_image_load_size_set(item,(int)mask.Width*2,(int)mask.Height*2);Efl.evas_object_image_file_set(item,file,null);
+  var mark=Add(mask.Sheet,item,mask.X,mask.Y,mask.Width,mask.Height);Efl.evas_object_clip_set(item,mask.Item);mask.Show(true);return mark;
+ }
  public void Change(Mark mark,string name){if(mark.Gone)return;Efl.evas_object_image_file_set(mark.Item,Art(name+".png"),null);}
  /** The part of a direction arrow that depends on the reading direction. */
  public string Onward=>rightToLeft?"arrow-left":"arrow-right";

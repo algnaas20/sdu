@@ -19,7 +19,7 @@ public static class SettingsMenu {
  const int Exclusive=1024,Shared=256;
  static MenuView view;static SettingsLibrary library;static readonly BlockingCollection<Action> work=new();
  static readonly List<Screen> open=new();static bool shown=false,pictures=false;static long touched=0;static int seconds=0;static string language="ar";
- internal static MenuView View=>view;internal static SettingsLibrary Library=>library;
+ internal static bool Showing=>shown;internal static MenuView View=>view;internal static SettingsLibrary Library=>library;
  internal static bool Arabic=>language.StartsWith("ar");
  internal static string Say(string arabic,string english)=>Arabic?arabic:english;
  /** The library may ask other parts of the TV, so it never works on the thread that draws. */
@@ -47,8 +47,8 @@ public static class SettingsMenu {
   RightToLeft=new[]{"ar","fa","he","iw","ur","ckb"}.Any(name=>language.StartsWith(name));
   if(menu)view=new MenuView(Folder,RightToLeft);else Efl.elm_init(0,IntPtr.Zero);
   new Thread(()=>{foreach(var job in work.GetConsumingEnumerable())try{job();}catch(Exception error){Console.Error.WriteLine(error.ToString());}}){IsBackground=true}.Start();
-  new Thread(()=>{while(Console.In.ReadLine() is string word)Efl.Post(()=>AwayNotice.Hear(word));if(volume)VolumeBar.GiveBack();End(0);}){IsBackground=true}.Start();
-  Efl.Handler pressed=(_,_,info)=>{string key=Efl.KeyName(info);if(VolumeBar.Takes(key)){Efl.Guard(()=>VolumeBar.Down(key));return 1;}if(AwayNotice.Takes(key))return 1;down=key;Efl.Guard(()=>Down(key));return 1;},released=(_,_,info)=>{string key=Efl.KeyName(info);if(VolumeBar.Takes(key)){VolumeBar.Up(key);return 1;}if(key==held)held="";if(key==down)down="";if(!shown)Efl.Guard(GiveBack);return 1;};
+  new Thread(()=>{while(Console.In.ReadLine() is string word)Efl.Post(()=>{AwayNotice.Hear(word);CameraNotice.Hear(word);});if(volume)VolumeBar.GiveBack();End(0);}){IsBackground=true}.Start();
+  Efl.Handler pressed=(_,_,info)=>{string key=Efl.KeyName(info);if(VolumeBar.Takes(key)){Efl.Guard(()=>VolumeBar.Down(key));return 1;}if(AwayNotice.Takes(key)||CameraNotice.Takes(key))return 1;down=key;Efl.Guard(()=>Down(key));return 1;},released=(_,_,info)=>{string key=Efl.KeyName(info);if(VolumeBar.Takes(key)){VolumeBar.Up(key);return 1;}if(key==held)held="";if(key==down)down="";if(!shown)Efl.Guard(GiveBack);return 1;};
   Efl.ecore_event_handler_add(Efl.KeyDown,pressed,IntPtr.Zero);Efl.ecore_event_handler_add(Efl.KeyUp,released,IntPtr.Zero);
   // Heard by the watcher: a menu that hangs while it is open would keep the arrows from the app behind.
   Efl.Every(1,()=>{if(volume)Efl.Guard(VolumeBar.Watch);if(shown){Tell("open");Efl.Guard(()=>{if(open.Count==0||Now-touched>open[^1].RestMs)Close();else if(++seconds%2==0)open[^1].Look();});}else Efl.Guard(Share);return true;});
@@ -60,7 +60,7 @@ public static class SettingsMenu {
     if(menu&&!TakeKey()){Console.Error.WriteLine("the key is taken");End(4);}
     try{Unpack();}catch(Exception error){Console.Error.WriteLine(error.ToString());End(1);}
     if(volume){bool drawn=false;Efl.Guard(()=>drawn=VolumeBar.Start(Folder));volume=drawn;}
-    AwayNotice.Prepare(Folder);pictures=menu;Tell("ready");
+    AwayNotice.Prepare(Folder);CameraNotice.Prepare(Folder);pictures=menu;Tell("ready");
    });
   });
   Efl.ecore_main_loop_begin();GC.KeepAlive(pressed);GC.KeepAlive(released);return 0;
@@ -97,7 +97,7 @@ public static class SettingsMenu {
  }
  static void Open(){
   // Pressed again while it was still going out: what is left of the last time goes first.
-  Clear();shown=true;touched=Now;Tell("open");
+  Clear();CameraNotice.Leave();shown=true;touched=Now;Tell("open");
   if(!taken){taken=true;foreach(string key in Taken)Efl.elm_win_keygrab_set(view.Window,key,0,0,0,Exclusive);Efl.elm_win_keygrab_set(view.Window,"XF86Home",0,0,0,Shared);}
   try{
    view.Stage.Light=0;Efl.evas_object_show(view.Window);Efl.efl_util_set_notification_window_level(view.Window,30);

@@ -5,6 +5,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.EOFException;
@@ -23,6 +24,9 @@ final class CamWatch {
     interface Seer {
         /** Main thread: a new person or car, and its picture a moment later or null. */
         void seen(CamEvents.Seen seen, String name, Later picture);
+
+        /** The app in front. */
+        String front();
     }
 
     interface Later {
@@ -148,6 +152,32 @@ final class CamWatch {
         }
     }
 
+    /** Whether he wants to be told of it: this kind at this camera, and over the app that is in front now. */
+    private boolean wanted(CamEvents.Seen seen) {
+        JSONObject cares = choice.optJSONObject("cares");
+        String care = cares == null ? "both" : cares.optString(String.valueOf(seen.channel), "both");
+        if (seen.kind.equals(CamEvents.MOTION) || !care.equals("both") && !care.equals(seen.kind)) {
+            return false;
+        }
+        String front = seer.front();
+        switch (choice.optString("alerts")) {
+            case "all":
+                return true;
+            case "home":
+                return front.equals(context.getPackageName());
+            case "except":
+                JSONArray except = choice.optJSONArray("except");
+                for (int index = 0; except != null && index < except.length(); index++) {
+                    if (front.equals(except.optString(index))) {
+                        return false;
+                    }
+                }
+                return true;
+            default:
+                return false;
+        }
+    }
+
     private void heard(CamEvents.Seen seen, CamRecorder asks, CamEvents events) {
         long now = System.currentTimeMillis();
         JSONObject hidden = choice.optJSONObject("hidden");
@@ -157,8 +187,7 @@ final class CamWatch {
         boolean fresh = events.add(seen, now);
         String key = seen.channel + seen.kind;
         Long last = told.get(key);
-        if (!fresh || !choice.optBoolean("alerts") || seen.kind.equals(CamEvents.MOTION)
-                || last != null && now - last < QUIET_MS) {
+        if (!fresh || !wanted(seen) || last != null && now - last < QUIET_MS) {
             return;
         }
         told.put(key, now);

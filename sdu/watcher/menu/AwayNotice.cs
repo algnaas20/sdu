@@ -9,7 +9,7 @@ static class AwayNotice {
  static readonly string[] Keys={"Up","Down","Left","Right","Return","XF86Back"};
  static MenuView view;static Sheet woven;static Mark left;static bool shown=false,taken=false;static long until=0;static string waiting="";static string art="";static int turn=0;
  static long Now=>Environment.TickCount64;
- static bool Arabic=>SettingsMenu.RightToLeft;
+ static bool Arabic=>SettingsMenu.RightToLeft;public static bool Shown=>shown;
  /** The pictures are there: what the watcher said meanwhile is done now. */
  public static void Prepare(string folder){art=folder;if(waiting!=""){string word=waiting;waiting="";Hear(word);}}
  /** On the thread that draws: "away 120" or "stay", the watcher's words. */

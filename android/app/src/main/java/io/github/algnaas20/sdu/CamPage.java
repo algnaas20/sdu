@@ -220,6 +220,29 @@ final class CamPage {
         });
     }
 
+    /** JSON { what: "tunes" | "tune", channel, change? }; the answer comes as an event with this number. */
+    void ask(int id, String question) {
+        JSONObject asked = CamStore.object(question);
+        worker.execute(() -> {
+            String answer = "null";
+            CamStore.Recorder at = recorder;
+            int channel = asked.optInt("channel");
+            if (at != null && channel > 0) {
+                try {
+                    CamRecorder asks = new CamRecorder(at);
+                    answer = asked.optString("what").equals("tune")
+                            ? "{\"taken\":" + asks.tune(channel, asked.optJSONObject("change") == null ? new JSONObject()
+                                    : asked.optJSONObject("change")) + "}"
+                            : asks.tunes(channel).toString();
+                } catch (java.io.IOException | JSONException refused) {
+                    android.util.Log.i("SDU", "Camera " + channel + ": " + refused);
+                }
+            }
+            String said = answer;
+            main.post(() -> tell("sdu-camera-answer", String.valueOf(id), said));
+        });
+    }
+
     /** JSON [{ id, channel, sharp, behind, x, y, w, h }], in pixels of a page 1920 wide: these and no others. */
     void show(String views) {
         JSONArray list = CamStore.list(views);

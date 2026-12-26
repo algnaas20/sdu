@@ -1016,7 +1016,7 @@ public final class MainActivity extends Activity {
             return events.isEmpty() ? "[]" : events;
         }
 
-        /** The owner's choice: JSON { on, alerts, names, hidden }. */
+        /** The owner's choice: JSON { on, alerts, except, cares, names, hidden } (shared/cameras/cameras.ts, CameraChoice). */
         @JavascriptInterface
         public void cameraChoice(String choice) {
             cameras.choose(choice);
@@ -1042,6 +1042,11 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void cameraShow(String views) {
             cameras.show(views);
+        }
+
+        @JavascriptInterface
+        public void cameraAsk(int id, String question) {
+            cameras.ask(id, question);
         }
 
         @JavascriptInterface

@@ -1,6 +1,7 @@
 import { BellRing, Cctv, LayoutGrid } from "lucide-preact";
 
-import { CAMERA_PLACES, type CameraPlace } from "../../../shared/cameras/cameras";
+import type { InstalledApp } from "../../../contracts/launcher";
+import { CAMERA_ALERTS, CAMERA_PLACES, type CameraAlerts, type CameraPlace } from "../../../shared/cameras/cameras";
 import { useCameras } from "../../../shared/cameras/useCameras";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
@@ -8,9 +9,10 @@ import { SettingsField } from "../../components/SettingsField/SettingsField";
 import { SettingsGroup } from "../../components/SettingsGroup/SettingsGroup";
 import { SettingsToggle } from "../../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
-import type { SettingsSectionProps } from "../../types";
+import type { SettingsSectionProps, SettingsServices } from "../../types";
 
 import { CameraRow } from "./CameraRow";
+import { QuietApps } from "./QuietApps";
 import { RecorderField } from "./RecorderField";
 
 const PLACE_NAMES = {
@@ -21,8 +23,25 @@ const PLACE_NAMES = {
 } as const;
 const PLACES = CAMERA_PLACES.map((place) => ({ value: place, labelKey: PLACE_NAMES[place] }));
 
+const ALERT_NAMES = {
+  all: "cameras.alertsAll",
+  except: "cameras.alertsExcept",
+  home: "cameras.alertsHome",
+  off: "cameras.alertsOff",
+} as const;
+const ALERTS = CAMERA_ALERTS.map((when) => ({ value: when, labelKey: ALERT_NAMES[when] }));
+
 /** The owner's security cameras: off until he turns them on and links his own recorder. */
-export const CameraSettings = ({ settings, active }: Pick<SettingsSectionProps, "settings"> & { active: boolean }) => {
+export const CameraSettings = ({
+  settings,
+  active,
+  apps,
+  describeApp,
+}: Pick<SettingsSectionProps, "settings"> & {
+  active: boolean;
+  apps: readonly InstalledApp[];
+  describeApp: SettingsServices["describeApp"];
+}) => {
   const { t } = useTranslation();
   const store = useSettingsEnvironment().settings;
   const recorder = useCameras();
@@ -85,15 +104,25 @@ export const CameraSettings = ({ settings, active }: Pick<SettingsSectionProps, 
           title={t("cameras.alerts")}
           description={t("cameras.alertsHint")}
           icon={BellRing}
-          on={settings.saduCameraAlerts}
+          on={settings.saduCameraAlerts !== "off"}
         >
-          <SettingsToggle
-            focusKey="cameras-alerts"
+          <ChoiceGroup<CameraAlerts>
+            id="cameras-alerts"
             label={t("cameras.alerts")}
-            checked={settings.saduCameraAlerts}
-            onChange={(saduCameraAlerts) => store.update({ saduCameraAlerts })}
+            value={settings.saduCameraAlerts}
+            options={ALERTS}
+            onSelect={(saduCameraAlerts) => store.update({ saduCameraAlerts })}
           />
         </SettingsField>
+        {settings.saduCameraAlerts === "except" && (
+          <QuietApps
+            apps={apps}
+            active={active}
+            describeApp={describeApp}
+            quiet={settings.saduCameraExcept}
+            onChange={(app, quiet) => store.update({ saduCameraExcept: { ...settings.saduCameraExcept, [app]: quiet } })}
+          />
+        )}
       </SettingsGroup>
     </>
   );

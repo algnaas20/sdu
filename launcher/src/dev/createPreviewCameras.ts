@@ -1,4 +1,4 @@
-import type { Camera, TvCameras } from "../shared/cameras/cameras";
+import type { Camera, CameraTune, TvCameras } from "../shared/cameras/cameras";
 
 const CAMERAS: readonly Camera[] = [
   { channel: 3, name: "Camera 01", online: true },
@@ -11,6 +11,14 @@ const FIRST_PICTURE_MS = 400;
 /** A recorder that is not there, for the preview on a PC: two painted yards, or pictures put in `window.cameraStills`. */
 export const createPreviewCameras = (): TvCameras => {
   const stills = (window as { cameraStills?: Record<number, string> }).cameraStills ?? {};
+  let tune: CameraTune = {
+    brightness: 50,
+    contrast: 50,
+    light: "auto",
+    saturation: 55,
+    sharpness: 50,
+    turned: false,
+  };
   return {
     outside: false,
     configure: () => undefined,
@@ -36,6 +44,11 @@ export const createPreviewCameras = (): TvCameras => {
       };
     },
     phone: () => undefined,
+    tune(_, change) {
+      tune = { ...tune, ...change };
+      return Promise.resolve(true);
+    },
+    tunes: () => Promise.resolve(tune),
     read: () => ({ status: "ready", address: "192.168.1.20", model: "DS-7608NXI", cameras: CAMERAS }),
     subscribe: () => () => undefined,
     unlink: () => undefined,

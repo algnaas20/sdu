@@ -28,8 +28,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Asks a Hikvision recorder what it is, which cameras it has and what they see (ISAPI). Reads only: nothing is ever
- * changed in it. Over a socket of its own, because Android lets an app's web calls go to encrypted addresses alone and a
+ * Asks a Hikvision recorder what it is, which cameras it has and what they see (ISAPI). Nothing is changed in it but the
+ * picture of a camera, and that only when the owner turns it himself (tune). Over a socket of its own, because Android lets an app's web calls go to encrypted addresses alone and a
  * recorder at home has no certificate; the password itself is never sent (CamDigest).
  */
 final class CamRecorder {
@@ -64,9 +64,9 @@ final class CamRecorder {
     // ---- Talking to it ----------------------------------------------------------------------------------------------------
 
     /** The whole answer; Refused or Locked when it does not want this user. */
-    Answer get(String path, int most) throws IOException {
+    private Answer get(String method, String path, String send, int most) throws IOException {
         try (Socket socket = new Socket()) {
-            Answer answer = open(socket, path, ANSWER_MS);
+            Answer answer = open(socket, method, path, send, ANSWER_MS);
             ByteArrayOutputStream all = new ByteArrayOutputStream();
             byte[] part = new byte[16 * 1024];
             int more;
@@ -89,15 +89,22 @@ final class CamRecorder {
 
     /** Sends the request, answers the question for the password once, and leaves the body to be read. */
     Answer open(Socket socket, String path, int silentMs) throws IOException {
+        return open(socket, "GET", path, "", silentMs);
+    }
+
+    private Answer open(Socket socket, String method, String path, String send, int silentMs) throws IOException {
         socket.connect(new InetSocketAddress(at.host, at.web), CONNECT_MS);
         socket.setSoTimeout(silentMs);
         InputStream in = new BufferedInputStream(socket.getInputStream(), 16 * 1024);
         for (int times = 0; ; times++) {
             boolean known = digest != null;
-            String text = "GET " + path + " HTTP/1.1\r\nHost: " + at.host + "\r\nUser-Agent: SDU\r\nAccept: */*\r\n"
-                    + (known ? "Authorization: " + digest.answer("GET", path, at.user, at.password) + "\r\n" : "")
+            byte[] body = send.getBytes(StandardCharsets.UTF_8);
+            String text = method + " " + path + " HTTP/1.1\r\nHost: " + at.host + "\r\nUser-Agent: SDU\r\nAccept: */*\r\n"
+                    + (known ? "Authorization: " + digest.answer(method, path, at.user, at.password) + "\r\n" : "")
+                    + (body.length > 0 ? "Content-Type: application/xml\r\nContent-Length: " + body.length + "\r\n" : "")
                     + "Connection: keep-alive\r\n\r\n";
             socket.getOutputStream().write(text.getBytes(StandardCharsets.UTF_8));
+            socket.getOutputStream().write(body);
             Answer answer = new Answer();
             String line = line(in);
             String[] words = line.split(" ", 3);
@@ -140,10 +147,14 @@ final class CamRecorder {
     static final class Again extends IOException {}
 
     private Answer ask(String path) throws IOException {
+        return ask("GET", path, "");
+    }
+
+    private Answer ask(String method, String path, String send) throws IOException {
         try {
-            return get(path, 512 * 1024);
+            return get(method, path, send, 512 * 1024);
         } catch (Again once) {
-            return get(path, 512 * 1024);
+            return get(method, path, send, 512 * 1024);
         }
     }
 
@@ -247,6 +258,64 @@ final class CamRecorder {
             }
         }
         return facts.put("cameras", cameras);
+    }
+
+    // ---- What a camera can be told (only when the owner turns something himself) ------------------------------------------
+
+    private static final String[][] SHARES = {{"brightness", "color", "brightnessLevel"}, {"contrast", "color", "contrastLevel"},
+            {"saturation", "color", "saturationLevel"}, {"sharpness", "sharpness", "SharpnessLevel"}};
+
+    /** JSON of what this camera has: { brightness, contrast, saturation, sharpness, light, turned }; empty when it does not say. */
+    JSONObject tunes(int channel) throws IOException, JSONException {
+        JSONObject tune = new JSONObject();
+        Answer all = ask("/ISAPI/Image/channels/" + channel);
+        if (all.status != 200) {
+            return tune;
+        }
+        String xml = all.text();
+        for (String[] share : SHARES) {
+            String value = tag(xml, share[2]);
+            if (value.matches("\\d{1,3}")) {
+                tune.put(share[0], number(value));
+            }
+        }
+        String light = tag(xml, "IrcutFilterType").toLowerCase(Locale.ROOT);
+        if (light.equals("auto") || light.equals("day") || light.equals("night")) {
+            tune.put("light", light);
+        }
+        Matcher flip = Pattern.compile("<ImageFlip(?:\\s[^>]*)?>(.*?)</ImageFlip>", Pattern.DOTALL).matcher(xml);
+        if (flip.find()) {
+            tune.put("turned", "true".equalsIgnoreCase(tag(flip.group(1), "enabled")));
+        }
+        return tune;
+    }
+
+    /** Changes the named things, each in the block the camera itself gave; false when it refuses one. */
+    boolean tune(int channel, JSONObject change) throws IOException {
+        boolean taken = true;
+        for (String[] share : SHARES) {
+            if (change.has(share[0])) {
+                int value = Math.max(0, Math.min(100, change.optInt(share[0], 50)));
+                taken &= turn(channel, share[1], share[2], String.valueOf(value));
+            }
+        }
+        String light = change.optString("light");
+        if (light.equals("auto") || light.equals("day") || light.equals("night")) {
+            taken &= turn(channel, "ircutFilter", "IrcutFilterType", light);
+        }
+        if (change.has("turned")) {
+            taken &= turn(channel, "imageFlip", "enabled", String.valueOf(change.optBoolean("turned")));
+        }
+        return taken;
+    }
+
+    private boolean turn(int channel, String block, String name, String value) throws IOException {
+        String path = "/ISAPI/Image/channels/" + channel + "/" + block;
+        Answer now = ask(path);
+        String xml = now.text();
+        Matcher place = Pattern.compile("(<" + name + "(?:\\s[^>]*)?>)[^<]*(</" + name + ">)").matcher(xml);
+        return now.status == 200 && place.find()
+                && ask("PUT", path, place.replaceFirst("$1" + value + "$2")).status == 200;
     }
 
     /** A still of a camera now, as JPEG; null when it gives none. */

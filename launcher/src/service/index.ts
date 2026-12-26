@@ -6,6 +6,7 @@ import type { DiagnosticsStorageHost } from "../diagnostics/service/openDiagnost
 import type storageFactory from "../diagnostics/storage";
 import { watcherStartCommand } from "../platform/tizen/saduWatcherStart";
 
+import type camerasFactory from "./cameras";
 import type artFactory from "./createArtMode";
 import type { ArtModeStatus } from "./createArtMode";
 import type modeFactory from "./createHomeMode";
@@ -100,6 +101,7 @@ declare const require: {
   (name: "./home-mode"): typeof modeFactory;
   (name: "./home-store"): typeof storeFactory;
   (name: "./ip-control"): typeof ipControlFactory;
+  (name: "./cameras"): typeof camerasFactory;
   (name: "./diagnostics"): { createDiagnostics(source: "service"): ServiceDiagnostics };
   (name: "./diagnostics-context"): typeof contextFactory;
   (name: "./diagnostics-store"): typeof storageFactory;
@@ -1076,6 +1078,7 @@ function diagnosticRequest(req: IncomingMessage, res: ServerResponse, pathname: 
   });
 }
 let disposeIpControl: (() => void) | undefined;
+let cameras: ReturnType<typeof camerasFactory> | undefined;
 // The optional native watcher is kept running from here, not only from Home: this service runs all the time, so a
 // watcher that stopped or hung during a long film comes back within a minute (saduWatcherStart.ts).
 const WATCHER_SUPERVISE_MS = 60000;
@@ -1125,6 +1128,13 @@ export const onStart = () => {
       error: object(error)?.name,
     });
   }
+  try {
+    cameras = require("./cameras")(typeof tizen !== "undefined" ? tizen : null, (event, data) =>
+      diagnostics.record(event, data),
+    );
+  } catch (error) {
+    diagnostics.record("cameras.start_failed", { error: object(error)?.name });
+  }
   setTimeout(function () {
     diagnosticContext.start();
   }, 0);
@@ -1143,6 +1153,9 @@ export const onStart = () => {
     const pathname = url.pathname || "";
     if (pathname === DIAGNOSTIC_PATHS.logs || pathname === DIAGNOSTIC_PATHS.events) {
       diagnosticRequest(req, res, pathname);
+      return;
+    }
+    if (cameras?.answer(pathname, query, req, res)) {
       return;
     }
     if (["/home", "/leave", "/watch"].indexOf(pathname) >= 0) {
@@ -1234,6 +1247,7 @@ export const onStart = () => {
 export const onRequest = () => {};
 export const onExit = () => {
   disposeIpControl?.();
+  cameras?.stop();
   diagnostics.record("service.exit");
   diagnostics.flushStorage();
   stopped = true;

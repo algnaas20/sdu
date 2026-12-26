@@ -47,7 +47,7 @@ public final class KeyService extends AccessibilityService {
         }
     };
     private FileObserver watch;
-    private String front = "";
+    private volatile String front = "";
     /** A settings page that was opened from the maker's own Home. */
     private boolean makersPage;
     private String player = "";
@@ -81,17 +81,15 @@ public final class KeyService extends AccessibilityService {
         skin = new SettingsSkin(this, power, next -> front = next);
         menu.skin(skin);
         notice = new CamNotice(this, this::openCamera);
-        cameras = new CamWatch(this, (seen, name, picture) -> {
-            // Not over SDU itself, which shows the cameras, nor in the dark.
-            if (power == null || !getSystemService(android.os.PowerManager.class).isInteractive() || power.dreaming()) {
-                return;
+        cameras = new CamWatch(this, new CamWatch.Seer() {
+            @Override
+            public void seen(CamEvents.Seen seen, String name, CamWatch.Later picture) {
+                tellOf(seen, name, picture);
             }
-            int showing = notice.show(seen.channel, name, seen.kind.equals(CamEvents.PERSON), power.noticed());
-            if (showing > 0) {
-                new Thread(() -> {
-                    byte[] still = picture.get();
-                    main.post(() -> notice.picture(showing, still));
-                }, "sdu-camera-still").start();
+
+            @Override
+            public String front() {
+                return front;
             }
         });
         power.start();
@@ -297,6 +295,20 @@ public final class KeyService extends AccessibilityService {
             return true;
         }
         return false;
+    }
+
+    private void tellOf(CamEvents.Seen seen, String name, CamWatch.Later picture) {
+        // Nobody is told in the dark, nor over the idle card.
+        if (power == null || !getSystemService(android.os.PowerManager.class).isInteractive() || power.dreaming()) {
+            return;
+        }
+        int showing = notice.show(seen.channel, name, seen.kind.equals(CamEvents.PERSON), power.noticed());
+        if (showing > 0) {
+            new Thread(() -> {
+                byte[] still = picture.get();
+                main.post(() -> notice.picture(showing, still));
+            }, "sdu-camera-still").start();
+        }
     }
 
     private void openCamera(int channel) {

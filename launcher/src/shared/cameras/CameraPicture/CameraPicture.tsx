@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 
 import { useTranslation } from "../../i18n/useTranslation";
 import { tvSystem } from "../../tvSystem";
-import type { CameraClip, PictureState } from "../cameras";
+import type { CameraClip, CameraZoom, PictureState } from "../cameras";
 
 import styles from "./CameraPicture.module.css";
 
@@ -15,6 +15,7 @@ export const CameraPicture = ({
   sharp = false,
   behind = false,
   clip,
+  zoom,
   active,
 }: {
   active: boolean;
@@ -22,6 +23,7 @@ export const CameraPicture = ({
   channel: number;
   clip?: CameraClip;
   sharp?: boolean;
+  zoom?: CameraZoom;
 }) => {
   const { t } = useTranslation();
   const box = useRef<HTMLSpanElement>(null);
@@ -48,7 +50,15 @@ export const CameraPicture = ({
       <span class={styles.note} role="status">
         {active && state !== "live" && t(state === "lost" ? "cameras.lost" : "cameras.waiting")}
       </span>
-      <span ref={box} class={styles.box} />
+      <span
+        ref={box}
+        class={styles.box}
+        style={
+          zoom && {
+            transform: `scale(${zoom.times}) translate(${(0.5 - zoom.x) * 100}%, ${(0.5 - zoom.y) * 100}%)`,
+          }
+        }
+      />
     </span>
   );
 };

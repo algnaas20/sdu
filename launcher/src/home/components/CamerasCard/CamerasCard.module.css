@@ -52,7 +52,7 @@
 
 /* Under the prayer card, and as wide as two small windows. */
 .card[data-place="side"] {
-  top: 356px;
+  top: 316px;
   left: 42px;
 }
 
@@ -62,7 +62,7 @@
 
 /* Larger; the name of the app the remote stands on stays free below it. */
 .card[data-place="wide"] {
-  top: 356px;
+  top: 316px;
   left: 42px;
 }
 
@@ -72,7 +72,7 @@
 
 /* One large, the others small beside it. */
 .card[data-place="pair"] {
-  top: 356px;
+  top: 316px;
   left: 42px;
 }
 

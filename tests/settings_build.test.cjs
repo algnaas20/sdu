@@ -118,6 +118,7 @@ test("compilation preserves runtime scripts, CSS, service and app identity", () 
   assert.equal(existsSync(path.join(output, "fonts")), false, "the Sadu fonts travel with their component");
   assert.deepEqual(readdirSync(path.join(output, "service")).sort(), [
     "artmode.js",
+    "cameras.js",
     "diagnostics-context.js",
     "diagnostics-store.js",
     "diagnostics.js",

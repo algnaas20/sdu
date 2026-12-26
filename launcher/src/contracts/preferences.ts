@@ -1,4 +1,4 @@
-import type { CameraPlace } from "../shared/cameras/cameras";
+import type { CameraAlerts, CameraCares, CameraPlace } from "../shared/cameras/cameras";
 import type { HomeAppArrangement, HomeLayoutId } from "../shared/homeLayout";
 import type { SoundChoice } from "../shared/navigationSound/tones";
 import type { Store } from "../shared/state/createStore";
@@ -56,8 +56,12 @@ export interface SettingsValues {
   /** After how many hours without the remote the TV is turned off, with a notice first; 0 is never. */
   saduAwayHours: number;
   saduBackgroundCloseHours: number;
-  /** A notice over any app when a camera sees a person or a car. */
-  saduCameraAlerts: boolean;
+  /** When a notice comes that a camera saw a person or a car. */
+  saduCameraAlerts: CameraAlerts;
+  /** Which notices he wants of each camera, by channel. */
+  saduCameraCares: Record<string, CameraCares>;
+  /** Apps over which no notice comes. */
+  saduCameraExcept: Record<string, boolean>;
   /** Cameras he does not want to see, by channel. */
   saduCameraHidden: Record<string, boolean>;
   saduCameraNames: Record<string, string>;

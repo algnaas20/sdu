@@ -47,11 +47,10 @@
     sans-serif;
 }
 
-/* The clock lives in the header's top-left corner; the prayer card sits under it, a little below the weather
-   card's top, and ends above the palm crowns of the Turaif wallpaper (owner: not too high, not on the trees). */
+/* The clock lives in the header's top-left corner; the prayer card sits under it, level with the weather card and the
+   cameras between them (owner: one row at the top), above the palm crowns of the Turaif wallpaper. */
 .left {
   width: 710px;
-  margin-top: 40px;
 }
 
 .right {

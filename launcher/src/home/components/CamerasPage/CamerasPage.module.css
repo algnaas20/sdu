@@ -55,10 +55,15 @@
 .name,
 .clock,
 .hints,
-.log {
+.side,
+.bar {
   border-radius: 22px;
-  background: linear-gradient(160deg, #5a3522e6, #2a170ee6);
-  box-shadow: inset 0 1px 0 #ffe9cf66;
+  background: linear-gradient(160deg, #6b4129e0, #2f1a10e6 70%);
+  box-shadow:
+    inset 0 2px 1px -1px #fff3e0b3,
+    inset 2px 0 2px -1px #ffe9cf4d,
+    inset -2px -2px 3px -1px #ffe9cf66,
+    0 12px 28px #00000066;
 }
 
 .name {
@@ -132,7 +137,7 @@
   padding: 0 16px;
 }
 
-.log {
+.side {
   position: absolute;
   top: 120px;
   left: 44px;
@@ -142,48 +147,119 @@
   padding: 22px 18px 18px;
 }
 
-.log h2 {
+.side h2 {
   margin: 0 10px 12px;
   font:
     600 30px "Sadu Kufi",
     sans-serif;
 }
 
-.log p {
+.side p {
   margin: 0 10px;
   color: #e9ceb5;
 }
 
-.log ul {
+.side ul {
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.log li {
+.side li {
   display: flex;
   align-items: center;
-  height: 82px;
-  padding: 0 14px;
+  height: 76px;
+  padding: 0 16px;
   border-radius: 18px;
 }
 
-.log li[data-chosen] {
+.side li[data-chosen] {
   background: #ffe9cf33;
   box-shadow: inset 0 0 0 3px #fff1dc;
 }
 
-.log li span {
+.side li span {
   display: flex;
   flex-direction: column;
   margin-right: 16px;
 }
 
-.log strong {
+.side strong {
   font-weight: 600;
 }
 
-.log small {
+.side small {
   color: #e9ceb5;
   font-size: 21px;
+}
+
+/* The buttons, round glass in one row. */
+.bar {
+  position: absolute;
+  bottom: 40px;
+  left: 50%;
+  display: flex;
+  padding: 18px 20px 14px;
+  border-radius: 40px;
+  transform: translateX(-50%);
+}
+
+.button {
+  display: flex;
+  width: 150px;
+  flex-direction: column;
+  align-items: center;
+  color: #fff1dc;
+  font-size: 22px;
+}
+
+.button i {
+  display: flex;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 8px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: var(--glass-tile-round) center / 100% 100% no-repeat;
+}
+
+.button[data-chosen] i {
+  background-image: var(--glass-tile-round-on);
+  color: #2a170e;
+  box-shadow: 0 0 0 4px #fff1dc;
+}
+
+.setting strong {
+  flex: 1;
+}
+
+.setting b {
+  min-width: 56px;
+  color: #ffd69e;
+  font-weight: 500;
+  text-align: left;
+}
+
+.side .share {
+  display: block;
+  overflow: hidden;
+  width: 190px;
+  height: 10px;
+  margin: 0 0 0 16px;
+  border-radius: 5px;
+  background: #ffe9cf33;
+}
+
+.share i {
+  display: block;
+  height: 100%;
+  border-radius: 5px;
+  background: #ffd69e;
+}
+
+.side ul + p {
+  margin-top: 12px;
+  font-size: 21px;
+  line-height: 1.5;
 }

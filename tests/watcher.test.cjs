@@ -159,6 +159,7 @@ function harness(options = {}) {
         if (options.ipControlLoadError) throw options.ipControlLoadError;
         return () => {};
       }
+      if (name === "./cameras") return () => ({ answer: () => false, stop() {} });
       if (name === "./artmode")
         return (config) => {
           artOptions = config;

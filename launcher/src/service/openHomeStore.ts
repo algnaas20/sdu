@@ -20,6 +20,7 @@ const openHomeStore = (
   host: DiagnosticsStorageHost | null,
   ready: (store: HomePreference | null, failed: boolean) => void,
   filename = ROUTING_FILENAME,
+  most = MAX_ROUTING_CHARACTERS,
 ) => {
   if (!host?.filesystem?.resolve) {
     ready(null, false);
@@ -49,13 +50,13 @@ const openHomeStore = (
               }
             },
             getValue: () => {
-              if (fs.statSync(path).size > MAX_ROUTING_BYTES) {
+              if (fs.statSync(path).size > Math.max(MAX_ROUTING_BYTES, most)) {
                 throw new Error("Home mode file too large");
               }
               return fs.readFileSync(path, "utf8");
             },
             setValue: (_key, value) => {
-              if (value.length > MAX_ROUTING_CHARACTERS) {
+              if (value.length > most) {
                 throw new Error("Home mode value too large");
               }
               const temporary = path + "." + Date.now() + "-" + Math.random().toString(16).slice(2);

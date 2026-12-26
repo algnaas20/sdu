@@ -187,11 +187,15 @@ export const SaduDashboard = memo(
       tvSystem().cameras?.configure({
         on: preferences.saduCameras,
         alerts: preferences.saduCameraAlerts,
+        cares: preferences.saduCameraCares,
+        except: Object.keys(preferences.saduCameraExcept).filter((app) => preferences.saduCameraExcept[app]),
         hidden: preferences.saduCameraHidden,
         names: preferences.saduCameraNames,
       });
     }, [
       preferences.saduCameraAlerts,
+      preferences.saduCameraCares,
+      preferences.saduCameraExcept,
       preferences.saduCameraHidden,
       preferences.saduCameraNames,
       preferences.saduCameras,
@@ -542,7 +546,8 @@ export const SaduDashboard = memo(
         {camera !== undefined && cameras.length > 0 && (
           <CamerasPage
             cameras={cameras}
-            names={preferences.saduCameraNames}
+            preferences={preferences}
+            onPreferences={(change) => env.settings.update(change)}
             first={camera}
             now={now}
             onClose={closeCamera}
