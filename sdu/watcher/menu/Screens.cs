@@ -25,13 +25,20 @@ public abstract class Screen {
   bool first=Frame==null;
   if(first){Frame=new Sheet(View.Evas,View.Stage);Frame.Cut(0,0,MenuView.Width,MenuView.Height);Body=new Sheet(View.Evas,Frame);Body.Cut(0,0,MenuView.Width,MenuView.Height);Over=new Sheet(View.Evas,Frame);Over.Cut(0,0,MenuView.Width,MenuView.Height);Draw();}
   Frame.Light=1;
-  if(way==0){Frame.Shift(0,0);return;}
-  Motion.Run("arrive",.17,part=>{if(Frame!=null)Frame.Light=part;});
+  if(way==0){Frame.Shift(0,0);Bloom();return;}
+  // Further in comes from the side the arrow points to, back again from the other.
+  double from=(View.Onward=="arrow-left"?-1:1)*way*54;
+  Motion.Time("arrive",.24,part=>{if(!Alive)return;Frame.Light=Math.Min(1,part*2.2);Glide(from*(1-Motion.Out(part)));});
   Look();
  }
+ /** How far what lies on the panel is still from its place. */
+ protected double Aside;
+ protected virtual void Glide(double aside){Aside=aside;Body.Shift(aside,Body.OffsetY);Over.Shift(aside,Over.OffsetY);}
+ /** The first moment of the menu. */
+ protected virtual void Bloom(){}
  /** Something lies over it; it waits as it is. */
  public void Rest(){HideBubble();var frame=Frame;if(frame!=null)frame.Light=0;}
- public virtual void Leave(){HideBubble();Motion.Stop("ring"+GetHashCode());Motion.Stop("scroll"+GetHashCode());Over?.Delete();Body?.Delete();Frame?.Delete();Frame=Body=Over=null;ring=null;Stops.Clear();At=null;}
+ public virtual void Leave(){HideBubble();Motion.Stop("ring"+GetHashCode());Motion.Stop("swell"+GetHashCode());Motion.Stop("dip"+GetHashCode());Motion.Stop("scroll"+GetHashCode());Over?.Delete();Body?.Delete();Frame?.Delete();Frame=Body=Over=null;ring=null;Stops.Clear();At=null;}
  protected bool Alive=>Frame!=null;
 
  // The mark of the remote: a ring of light that goes from place to place, and the lit ground under the words.
@@ -53,8 +60,27 @@ public abstract class Screen {
   if(jump)Put(1);else Motion.Run("ring"+GetHashCode(),.16,Put);
   if(!same||jump)Landed(stop);
  }
+ /** What swells while the remote stands on a stop: its icon. */
+ protected virtual IEnumerable<Mark> Swelling(Stop stop)=>Array.Empty<Mark>();
+ protected const double Swollen=1.16;Mark[] swollen=Array.Empty<Mark>();
+ protected void Swell(Stop stop,bool jump){
+  var before=swollen;var now=swollen=Swelling(stop).ToArray();if(before.Length+now.Length==0)return;
+  before=before.Where(mark=>!now.Contains(mark)&&mark.Sheet.Marks.Contains(mark)).ToArray();
+  if(jump){foreach(var mark in before)mark.Grown=1;foreach(var mark in now)mark.Grown=Swollen;return;}
+  var from=now.Select(mark=>mark.Grown).ToArray();var back=before.Select(mark=>mark.Grown).ToArray();
+  Motion.Time("swell"+GetHashCode(),.3,part=>{
+   if(!Alive)return;
+   for(int index=0;index<now.Length;index++)now[index].Grown=from[index]+(Swollen-from[index])*Motion.Spring(part);
+   for(int index=0;index<before.Length;index++)before[index].Grown=back[index]+(1-back[index])*Motion.Out(part);
+  });
+ }
+ /** Pressed: it gives way for a moment. */
+ protected void Dip(params Mark[] marks){
+  if(marks.Length==0)return;var rest=marks.Select(mark=>swollen.Contains(mark)?Swollen:1).ToArray();Motion.Stop("swell"+GetHashCode());
+  Motion.Time("dip"+GetHashCode(),.26,part=>{if(!Alive)return;for(int index=0;index<marks.Length;index++)marks[index].Grown=rest[index]*(1-.18*Motion.Swing(Math.Min(1,part*1.6))+.05*Motion.Swing(Math.Max(0,part*1.6-.6)));},()=>{if(Alive)for(int index=0;index<marks.Length;index++)marks[index].Grown=swollen.Contains(marks[index])?Swollen:1;});
+ }
  protected virtual void Landed(Stop stop){
-  HideBubble();int mine=++asked;
+  Swell(stop,false);HideBubble();int mine=++asked;
   if(stop.Id==""&&stop.Why=="")return;
   SettingsMenu.Later(.45,()=>{if(mine!=asked||!SettingsMenu.Top(this)||At!=stop)return;if(stop.Why!=""){ShowBubble(stop,stop.Why);return;}
    SettingsMenu.Work(()=>{string help=Library.Help(stop.Id);Efl.Post(()=>{if(mine==asked&&SettingsMenu.Top(this)&&At==stop&&help!="")ShowBubble(stop,help);});});});
@@ -97,7 +123,7 @@ public sealed class QuickScreen:Screen {
  static void Cycle(QuickScreen screen,Tile tile){
   if(tile.Setting==null)return;if(!tile.Setting.Enabled){screen.Refuse(screen.At);return;}
   int at=tile.Options.FindIndex(option=>option.Value==tile.Setting.Value);if(tile.Options.Count<2)return;
-  var next=tile.Options[(at+1)%tile.Options.Count];tile.Setting.Value=next.Value;tile.Setting.Shown=next.Name;screen.Repaint();screen.writing++;
+  var next=tile.Options[(at+1)%tile.Options.Count];tile.Setting.Value=next.Value;tile.Setting.Shown=next.Name;screen.Repaint();screen.Pressed();screen.writing++;
   SettingsMenu.Set(tile.Id,next.Value,()=>{if(--screen.writing==0)screen.Look();});
  }
  static void Page(QuickScreen screen,Tile tile){if(tile.Setting!=null&&!tile.Setting.Enabled){screen.Refuse(screen.At);return;}SettingsMenu.Go(new ListScreen(tile.Id));}
@@ -133,6 +159,17 @@ public sealed class QuickScreen:Screen {
  static readonly Dictionary<string,(Setting Setting,List<(string,string)> Options)> kept=new();
 
  readonly Tile[] tiles=Tiles();int page=0;int Pages=>(tiles.Length+5)/6;
+ /** What each button of the page is drawn with: its glass, its icon, the dots and the words. */
+ readonly List<(Mark Glass,Mark Icon,List<Mark> Words)> looks=new();
+ protected override IEnumerable<Mark> Swelling(Stop stop){int index=Stops.IndexOf(stop);return index>=0&&index<looks.Count?new[]{looks[index].Icon}:Array.Empty<Mark>();}
+ void Pressed(){int index=Stops.IndexOf(At);if(index>=0&&index<looks.Count)Dip(looks[index].Glass,looks[index].Icon);}
+ /** The buttons come up one after the other, once, when the menu opens. */
+ protected override void Bloom(){
+  Motion.Time("bloom",.46,part=>{
+   if(!Alive)return;
+   for(int index=0;index<looks.Count;index++){double own=Motion.Turn(part,index,looks.Count,.72),size=.45+.55*Motion.Spring(own);looks[index].Glass.Grown=size;looks[index].Icon.Grown=size*(Stops.IndexOf(At)==index?Swollen:1);foreach(var mark in looks[index].Words)mark.Show(own>.45);}
+  });
+ }
  readonly List<Mark> dots=new();readonly List<Stop> tabStops=new();Mark label;
  public override int RestMs=>20000;
  protected override double Edge=>PanelX;
@@ -151,25 +188,26 @@ public sealed class QuickScreen:Screen {
  static double Column(int index)=>index%2==0?1732-930:1532-930;
  static double Row(int index)=>476-234+index%6/2*168;
  void Turn(int to,bool jump){
-  page=to;if(!jump){int from=to;Motion.Run("page",.18,part=>{if(Alive)Body.Light=part;});}
+  bool onward=to>page;page=to;
+  if(!jump){double from=(View.Onward=="arrow-left"?-1:1)*(onward?1:-1)*70;Motion.Stop("bloom");Motion.Time("page",.26,part=>{if(!Alive)return;Body.Light=Math.Min(1,part*2);Body.Shift(from*(1-Motion.Out(part)),0);});}
   Repaint();for(int index=0;index<dots.Count;index++)View.Change(dots[index],index==page?"dot-on":"dot-off");
   if(jump)Focus(Stops[0],true);
  }
  /** Buttons of the page with what they stand on now. */
  void Repaint(){
-  if(!Alive)return;int focused=Stops.IndexOf(At);Body.Clear();Stops.Clear();
+  if(!Alive)return;int focused=Stops.IndexOf(At);Motion.Stop("dip"+GetHashCode());Body.Clear();Stops.Clear();looks.Clear();
   for(int index=page*6;index<Math.Min(tiles.Length,page*6+6);index++){
    var tile=tiles[index];double x=Column(index),y=Row(index);bool there=tile.Id==""||tile.Setting!=null,can=there&&(tile.Setting?.Enabled??true);
    var setting=tile.Setting;bool lit=can&&setting!=null&&(setting.Kind==SettingKind.Switch||tile.Id=="sleeptimer"||tile.Icon=="game")&&setting.Value!="0"&&setting.Value!="";
-   View.Picture(Body,lit?"tile-on":"tile",x-42,y-42,84,84);bool several=tile.Press==Cycle&&tile.Options.Count>1&&tile.Options.Count<8;
+   var glass=View.Picture(Body,lit?"tile-on":"tile",x-42,y-42,84,84);var rest=new List<Mark>();bool several=tile.Press==Cycle&&tile.Options.Count>1&&tile.Options.Count<8;
    var icon=View.Picture(Body,"icon-"+tile.Icon,x-20,y-20-(several?5:0),40,40);MenuView.Tint(icon,255,255,255,can?1:.4);if(lit)MenuView.Tint(icon,60,28,18,1);
-   if(several){int at=tile.Options.FindIndex(option=>option.Value==setting?.Value);for(int dot=0;dot<tile.Options.Count;dot++){var mark=View.Picture(Body,dot==at?"dot-on":"dot-off",x+(tile.Options.Count-1)*4.5-dot*9-3,y+24,6,6);if(lit)MenuView.Tint(mark,dot==at?42:90,dot==at?21:50,dot==at?16:34,1);}}
+   if(several){int at=tile.Options.FindIndex(option=>option.Value==setting?.Value);for(int dot=0;dot<tile.Options.Count;dot++){var mark=View.Picture(Body,dot==at?"dot-on":"dot-off",x+(tile.Options.Count-1)*4.5-dot*9-3,y+24,6,6);rest.Add(mark);if(lit)MenuView.Tint(mark,dot==at?42:90,dot==at?21:50,dot==at?16:34,1);}}
    string name=tile.Label!=""?tile.Label:tile.Label=setting?.Name??"";
    if(tile.Id=="network")name=Wired?"LAN":name;
-   View.Line(Body,name,x,y+67,23,can?Tone.Cream:Tone.Faint,196,false,Side.Middle);
-   Stops.Add(new Stop{X=x-46,Y=y-46,Width=92,Height=92,Ring="round",Id=tile.Id,Press=()=>tile.Press(this,tile)});
+   rest.Add(View.Line(Body,name,x,y+67,23,can?Tone.Cream:Tone.Faint,196,false,Side.Middle));looks.Add((glass,icon,rest));
+   Stops.Add(new Stop{X=x-46,Y=y-46,Width=92,Height=92,Ring="round",Id=tile.Id,Press=()=>{Pressed();tile.Press(this,tile);}});
   }
-  if(focused>=0){At=Stops[Math.Min(focused,Stops.Count-1)];Value();}
+  if(focused>=0){At=Stops[Math.Min(focused,Stops.Count-1)];Value();Swell(At,true);}
  }
  Mark value;
  /** What it is set to, under the name, for the button the remote stands on. */
@@ -180,7 +218,7 @@ public sealed class QuickScreen:Screen {
   if(tile.Setting?.Kind==SettingKind.Page)shown="";
   if(shown!="")value=View.Line(Body,shown,Column(index),Row(index)+101,20,Tone.Gold,196,false,Side.Middle);
  }
- protected override void Landed(Stop stop){HideBubble();Value();View.Write(label,stop==(tabStops.Count>0?tabStops[0]:null)?SettingsMenu.Say("لوحة الأرقام","Numbers"):SettingsMenu.Say("الإعدادات","Settings"),stop==tabStops[0]?878:797,826,220,Side.Middle);}
+ protected override void Landed(Stop stop){Swell(stop,false);HideBubble();Value();View.Write(label,stop==(tabStops.Count>0?tabStops[0]:null)?SettingsMenu.Say("لوحة الأرقام","Numbers"):SettingsMenu.Say("الإعدادات","Settings"),stop==tabStops[0]?878:797,826,220,Side.Middle);}
  public override void Step(int across,int down,int times){
   if(At==null)return;int index=Stops.IndexOf(At),tab=tabStops.IndexOf(At);
   // Further on is to the left in Arabic.
@@ -210,7 +248,7 @@ public sealed class QuickScreen:Screen {
    });
   });
  }
- public override void Leave(){base.Leave();dots.Clear();tabStops.Clear();value=label=null;}
+ public override void Leave(){base.Leave();dots.Clear();looks.Clear();tabStops.Clear();value=label=null;}
 }
 
 /** The tall panel: a title, the weave, and a list that glides under them. */
@@ -232,13 +270,15 @@ public abstract class TallScreen:Screen {
  protected void Stand(Stop stop,bool jump=false){
   double room=stop==Stops[^1]?14:stop==Stops[0]?200:70,top=stop.Y-room,end=stop.Y+stop.Height+room,most=Math.Max(0,Tall-ListHeight+12);
   double goal=Math.Clamp(top<scroll?top:end>scroll+ListHeight-12?end-ListHeight+12:scroll,0,most),from=-Body.OffsetY+ListTop+6;scroll=goal;
-  void Roll(double part){if(!Alive)return;double now=from+(goal-from)*part;Body.Shift(0,ListTop+6-now);if(thumb!=null&&most>0)thumb.MoveTo(thumb.X,ListTop+10+(ListHeight-20-thumb.Height)*now/most);}
+  void Roll(double part){if(!Alive)return;double now=from+(goal-from)*part;Body.Shift(Aside,ListTop+6-now);if(thumb!=null&&most>0)thumb.MoveTo(thumb.X,ListTop+10+(ListHeight-20-thumb.Height)*now/most);}
   if(jump||from==goal){Motion.Stop("scroll"+GetHashCode());Roll(1);}else Motion.Run("scroll"+GetHashCode(),.16,Roll);
   var place=View.Mirror((stop.X,stop.Y,stop.Width,stop.Height));var was=lies;ground.Show(true);
   void Lay(double part){if(!Alive)return;lies=(place.X,was.Y+(place.Y-was.Y)*part,place.Width,was.Height+(place.Height-was.Height)*part);ground.Resize(lies.Width,lies.Height);ground.MoveTo(lies.X,lies.Y);}
   if(jump||was.Width==0)Lay(1);else Motion.Run("ground"+GetHashCode(),.16,Lay);
   Focus(stop,jump);
  }
+ /** A figure comes in from where it was called: from below for more, from above for less. */
+ protected void Roll(Mark figure,int down){double rest=figure.Y;Motion.Run("figure",.16,part=>{if(Alive)figure.MoveTo(figure.X,rest-down*22*(1-part));});}
  protected void Thumb(){thumb?.Delete();thumb=null;if(Tall>ListHeight-12)thumb=View.Picture(Over,"thumb",PanelX+11,ListTop+10,6,Math.Max(40,(ListHeight-20)*ListHeight/Tall),3);}
  public override void Step(int across,int down,int times){
   if(At==null)return;
@@ -254,7 +294,7 @@ public sealed class ListScreen:TallScreen {
  public static void Keep(string id,List<List<Setting>> page){lock(kept)kept[id]=page;}
  static readonly string[] Categories={"picture","sound","connection","smartfeature","system","support"};
  readonly string id,given;readonly string[] only;List<List<Setting>> groups=new();
- sealed class Row{public Setting Setting;public Stop Stop;public double Y,Height;public readonly List<Mark> Marks=new();public double Value;}
+ sealed class Row{public Setting Setting;public Stop Stop;public double Y,Height;public readonly List<Mark> Marks=new();public double Value,Drawn;public Mark Icon,Lit,Knob,Dark;}
  readonly List<Row> rows=new();
  public ListScreen(string id,string[] only=null,string title=""){this.id=id;this.only=only;given=title;}
  bool Root=>id=="mainmenu";
@@ -266,7 +306,7 @@ public sealed class ListScreen:TallScreen {
  }
  static double HeightOf(Setting setting)=>setting.Kind switch{SettingKind.Slider=>118,SettingKind.Switch or SettingKind.Page when setting.Shown==""||setting.Kind==SettingKind.Switch=>84,_=>setting.Shown==""?84:112};
  void Lay(string focus,bool jump){
-  foreach(var mark in Body.Marks.Skip(1).ToArray())mark.Delete();rows.Clear();Stops.Clear();double y=0;
+  foreach(var mark in Body.Marks.Skip(1).ToArray())mark.Delete();rows.Clear();Stops.Clear();double y=0;Motion.Stop("switch"+GetHashCode());
   foreach(var group in groups){
    if(!Root){double tall=group.Sum(HeightOf);View.Picture(Body,"card",CardX,y,CardWidth,tall,25);}
    foreach(var setting in group){
@@ -281,31 +321,51 @@ public sealed class ListScreen:TallScreen {
   if(Root&&groups.Count>0){
    // The account and the search stay on Samsung's own page.
    var stop=new Stop{X=CardX,Y=y,Width=CardWidth,Height=80,Press=()=>SettingsMenu.Launch("org.tizen.menu","type","menuitem","menuitem","mainmenu")};
-   Icon("account",y);View.Line(Body,SettingsMenu.Say("حساب Samsung والبحث","Samsung account and search"),TextX-62,y+40,26,Tone.Cream,310);View.Picture(Body,"arrow-away",EndX,y+27,26,26);Stops.Add(stop);y+=96;
+   account=Icon("account",y);accountStop=stop;View.Line(Body,SettingsMenu.Say("حساب Samsung والبحث","Samsung account and search"),TextX-62,y+40,26,Tone.Cream,310);View.Picture(Body,"arrow-away",EndX,y+27,26,26);Stops.Add(stop);y+=96;
   }
   Tall=y-16;Thumb();if(Stops.Count==0){At=null;ground.Show(false);return;}
   Stand(Stops.FirstOrDefault(stop=>stop.Id!=""&&stop.Id==focus)??Stops[0],jump);
  }
- void Icon(string name,double y){View.Picture(Body,"back",TextX-46,y+14,52,52);View.Picture(Body,"icon-"+name,TextX-36,y+24,32,32);}
+ Mark account;Stop accountStop;
+ Mark Icon(string name,double y){View.Picture(Body,"back",TextX-46,y+14,52,52);return View.Picture(Body,"icon-"+name,TextX-36,y+24,32,32);}
+ protected override IEnumerable<Mark> Swelling(Stop stop){
+  var row=rows.Find(one=>one.Stop==stop);var mark=stop!=null&&stop==accountStop?account:row?.Icon??(row?.Setting.Kind==SettingKind.Slider?row.Marks[3]:null);
+  return mark==null?Array.Empty<Mark>():new[]{mark};
+ }
  void Paint(Row row){
   foreach(var mark in row.Marks)mark.Delete();row.Marks.Clear();var setting=row.Setting;double middle=row.Y+row.Height/2;var tone=setting.Enabled?Tone.Cream:Tone.Faint;var soft=setting.Enabled?Tone.Soft:Tone.Faint;
   void Add(Mark mark)=>row.Marks.Add(mark);
-  if(Root){if(Categories.Contains(setting.Id)){Icon(setting.Id,row.Y);}Add(View.Line(Body,setting.Name,TextX-62,middle,27,tone,310));Add(View.Picture(Body,View.Onward,EndX,middle-14,28,28));return;}
+  if(Root){if(Categories.Contains(setting.Id))row.Icon??=Icon(setting.Id,row.Y);Add(View.Line(Body,setting.Name,TextX-62,middle,27,tone,310));Add(View.Picture(Body,View.Onward,EndX,middle-14,28,28));return;}
   if(setting.Kind==SettingKind.Slider){
    Add(View.Line(Body,setting.Name,TextX,row.Y+38,26,tone,CardWidth-60));row.Value=double.TryParse(setting.Value,System.Globalization.NumberStyles.Any,System.Globalization.CultureInfo.InvariantCulture,out double now)?now:setting.Min;
-   Add(View.Picture(Body,"track",Bar(0),row.Y+80,BarLength,8,3,false));Add(View.Picture(Body,"fill",Bar(0),row.Y+80,8,8,3,false));Add(View.Picture(Body,"knob",Bar(0),row.Y+66,36,36,0,false));
-   Add(View.Line(Body,setting.Shown,EndX,row.Y+84,24,setting.Enabled?Tone.Gold:Tone.Faint,90,false,Side.Left));Measure(row);
+   Add(View.Picture(Body,"track",Bar(0),row.Y+80,BarLength,8,3,false));Add(View.Picture(Body,"fill",Bar(0),row.Y+80,8,8,3,false));Add(View.Picture(Body,"knob",Bar(0),row.Y+66,36,36,0,false));if(row.Stop==At)row.Marks[3].Grown=Swollen;
+   Add(View.Line(Body,setting.Shown,EndX,row.Y+84,24,setting.Enabled?Tone.Gold:Tone.Faint,90,false,Side.Left));Measure(row,true);
    if(!setting.Enabled)for(int part=1;part<4;part++)MenuView.Tint(row.Marks[part],255,255,255,.35);return;
   }
   bool two=row.Height>100;double room=CardWidth-46-(setting.Kind==SettingKind.Switch?92:46);
   Add(View.Line(Body,setting.Name,TextX,two?row.Y+39:middle,26,tone,room));if(two)Add(View.Line(Body,setting.Shown,TextX,row.Y+77,22,setting.Enabled?Tone.Gold:Tone.Faint,room));
-  if(setting.Kind==SettingKind.Switch){var knob=View.Picture(Body,setting.On?"switch-on":"switch-off",EndX,middle-20,72,40);if(!setting.Enabled)MenuView.Tint(knob,255,255,255,.4);Add(knob);}
+  if(setting.Kind==SettingKind.Switch){
+   Add(View.Picture(Body,"switch-track",EndX,middle-20,72,40));Add(row.Lit=View.Picture(Body,"switch-lit",EndX,middle-20,72,40));
+   var place=View.Mirror((EndX,0,72,0));row.Knob=View.Picture(Body,"switch-knob",place.X+3,middle-17,34,34,0,false);row.Dark=View.Picture(Body,"switch-knob-lit",place.X+3,middle-17,34,34,0,false);Add(row.Knob);Add(row.Dark);Stand(row,setting.On?1:0);
+  }
   else if(setting.Kind!=SettingKind.Facts){var arrow=View.Picture(Body,setting.Kind==SettingKind.Away?"arrow-away":View.Onward,EndX,middle-14,28,28);if(!setting.Enabled)MenuView.Tint(arrow,255,255,255,.35);Add(arrow);}
  }
+ /** The switch on its way: the knob glides, the light comes up under it, and the knob turns dark on the light. */
+ void Stand(Row row,double part){
+  row.Drawn=part;double seen=row.Setting.Enabled?1:.4,light=Math.Clamp(part,0,1);var place=View.Mirror((EndX,0,72,0));
+  // Switched on it lies at the right in every language, as in the TV's own.
+  row.Knob.MoveTo(place.X+3+32*part,row.Knob.Y);row.Dark.MoveTo(place.X+3+32*part,row.Dark.Y);
+  MenuView.Tint(row.Lit,255,255,255,light*seen);MenuView.Tint(row.Knob,255,255,255,(1-light)*seen);MenuView.Tint(row.Dark,255,255,255,light*seen);
+ }
+ void Flip(Row row){double from=row.Drawn,to=row.Setting.On?1:0;Motion.Time("switch"+GetHashCode(),.26,part=>{if(Alive&&row.Knob.Sheet.Marks.Contains(row.Knob))Stand(row,from+(to-from)*Motion.Spring(part));});}
  // The bar runs from left to right in every language, as Samsung's does: the right arrow is more.
  static double BarLength=>CardWidth-150;
  double Bar(double part){var place=View.Mirror((EndX+100,0,BarLength,8));return place.X+part*BarLength;}
- void Measure(Row row){double part=row.Setting.Max>row.Setting.Min?Math.Clamp((row.Value-row.Setting.Min)/(row.Setting.Max-row.Setting.Min),0,1):0;row.Marks[2].Resize(Math.Max(8,part*BarLength),8);row.Marks[3].MoveTo(Bar(part)-18,row.Marks[3].Y);}
+ void Measure(Row row,bool jump){
+  double part=row.Setting.Max>row.Setting.Min?Math.Clamp((row.Value-row.Setting.Min)/(row.Setting.Max-row.Setting.Min),0,1):0,from=row.Drawn;
+  void Lie(double now){if(!Alive||row.Marks.Count<4||!Body.Marks.Contains(row.Marks[3]))return;row.Drawn=now;row.Marks[2].Resize(Math.Max(8,now*BarLength),8);row.Marks[3].MoveTo(Bar(now)-18,row.Marks[3].Y);}
+  if(jump){Motion.Stop("bar"+GetHashCode());Lie(part);}else Motion.Run("bar"+GetHashCode(),.12,way=>Lie(from+(part-from)*way));
+ }
  readonly Dictionary<string,string> wanted=new();int writing=0;
  /** Only the newest value is worth sending: a held arrow asks for more than the TV can follow. */
  void Send(Setting setting,string value){
@@ -315,7 +375,7 @@ public sealed class ListScreen:TallScreen {
  bool Slide(Row row,int across,int times){
   var setting=row.Setting;if(!setting.Enabled){if(times==0)Refuse(row.Stop);return true;}
   double step=setting.Step*(times>10&&(setting.Max-setting.Min)/setting.Step>40?2:1),next=Math.Clamp(row.Value+across*step,setting.Min,setting.Max);if(next==row.Value)return true;
-  bool plain=setting.Shown==setting.Value;row.Value=next;string text=next.ToString("0.####",System.Globalization.CultureInfo.InvariantCulture);setting.Value=text;Measure(row);
+  bool plain=setting.Shown==setting.Value;row.Value=next;string text=next.ToString("0.####",System.Globalization.CultureInfo.InvariantCulture);setting.Value=text;Measure(row,false);
   if(plain){setting.Shown=text;View.Write(row.Marks[4],text,EndX,row.Y+84,90,Side.Left);}
   HideBubble();Send(setting,text);return true;
  }
@@ -328,7 +388,7 @@ public sealed class ListScreen:TallScreen {
    case SettingKind.Time:SettingsMenu.Go(new TimeScreen(setting.Id,setting.Name));break;
    case SettingKind.Date:SettingsMenu.Go(new DateScreen(setting.Id,setting.Name));break;
    case SettingKind.Reset:SettingsMenu.Go(new AskScreen(setting.Name,setting.Question,"","",()=>Library.Force(setting.Id,"0"),Look));break;
-   case SettingKind.Switch:setting.Value=setting.On?"0":"1";Paint(row);Send(setting,setting.Value);break;
+   case SettingKind.Switch:setting.Value=setting.On?"0":"1";Flip(row);Send(setting,setting.Value);break;
    case SettingKind.Away:if(setting.Ui=="application"&&Library.Apps.TryGetValue(setting.Id,out var words))SettingsMenu.Launch(words);else SettingsMenu.SamsungPage(setting.Id);break;
   }
  }
@@ -340,7 +400,7 @@ public sealed class ListScreen:TallScreen {
    Efl.Post(()=>{
     looking=false;if(!Alive||writing>0)return;Keep(id,read);
     if(read.Count==groups.Count&&rows.Count>0&&read.Select(group=>group.Count).SequenceEqual(groups.Select(group=>group.Count))&&read.SelectMany(group=>group).Zip(rows,(setting,row)=>setting.Id==row.Setting.Id&&(Root||HeightOf(setting)==row.Height)).All(same=>same)){
-     int index=0;foreach(var setting in read.SelectMany(group=>group)){var row=rows[index++];if(Root)setting.Shown="";if(setting.Same(row.Setting))continue;row.Setting=setting;Paint(row);}
+     int index=0;foreach(var setting in read.SelectMany(group=>group)){var row=rows[index++];if(Root)setting.Shown="";if(setting.Same(row.Setting))continue;bool turned=setting.Kind==SettingKind.Switch&&row.Knob!=null&&setting.Enabled==row.Setting.Enabled&&setting.Name==row.Setting.Name;bool moves=turned&&setting.On!=row.Setting.On;row.Setting=setting;if(!turned)Paint(row);else if(moves)Flip(row);}
      groups=read;return;
     }
     string focus=At?.Id??"";bool empty=rows.Count==0;groups=read;Lay(focus,empty);
@@ -365,10 +425,12 @@ public sealed class ChoiceScreen:TallScreen {
    var option=options[index];double y=index*height;if(index>0)View.Picture(Body,"line",CardX+18,y,CardWidth-36,2);
    View.Line(Body,option.Name,TextX,y+height/2,26,Tone.Cream,CardWidth-110);string page=id==SettingsLibrary.Speakers&&SettingsLibrary.SpeakerPages.TryGetValue(option.Value,out var name)?name:"";
    rounds.Add(View.Picture(Body,page==""?"choice-off":"arrow-away",EndX,y+(page==""?23:27),page==""?34:26,page==""?34:26));
-   Stops.Add(new Stop{X=CardX,Y=y,Width=CardWidth,Height=height,Press=()=>{if(page!=""){SettingsMenu.SamsungPage(page);return;}value=option.Value;Round();SettingsMenu.Set(id,option.Value,Look);}});
+   Stops.Add(new Stop{X=CardX,Y=y,Width=CardWidth,Height=height,Press=()=>{if(page!=""){SettingsMenu.SamsungPage(page);return;}bool other=value!=option.Value;value=option.Value;Round();if(other)Pop(rounds[options.IndexOf(option)]);SettingsMenu.Set(id,option.Value,Look);}});
   }
   Tall=options.Count*height;Thumb();Round();int at=Math.Max(0,options.FindIndex(option=>option.Value==value));Stand(Stops[first?at:Math.Min(at,Stops.Count-1)],true);
  }
+ /** The one just chosen comes up out of its ring. */
+ void Pop(Mark mark)=>Motion.Time("pop"+GetHashCode(),.3,part=>{if(Alive&&Body.Marks.Contains(mark))mark.Grown=.4+.6*Motion.Spring(part);});
  void Round(){for(int index=0;index<rounds.Count;index++)if(id!=SettingsLibrary.Speakers||!SettingsLibrary.SpeakerPages.ContainsKey(options[index].Value))View.Change(rounds[index],options[index].Value==value?"choice-on":"choice-off");}
  public override void Leave(){base.Leave();rounds.Clear();}
 }
@@ -414,7 +476,7 @@ public sealed class DateScreen:TallScreen {
   if(across!=0){int next=Math.Clamp(at+(mirrored?-across:across),0,2);if(next!=at)Stand(Stops[next]);return;}
   if(!known)return;
   if(at==0){int days=DateTime.DaysInMonth(date[2],date[1]);date[0]=(date[0]-1-down+days)%days+1;}else if(at==1)date[1]=(date[1]-1-down+12)%12+1;else date[2]=Math.Clamp(date[2]-down,2001,2099);
-  Show();
+  Show();Roll(figures[at],down);
  }
 }
 
@@ -440,7 +502,7 @@ public sealed class TimeScreen:TallScreen {
   int at=Stops.IndexOf(At);bool mirrored=View.Onward!="arrow-left";
   if(across!=0){int next=Math.Clamp(at+(mirrored?-across:across),0,1);if(next!=at)Stand(Stops[next]);return;}
   if(!known)return;
-  if(at==0)hour=(hour-down+24)%24;else minute=(minute-down+60)%60;Show();
+  if(at==0)hour=(hour-down+24)%24;else minute=(minute-down+60)%60;Show();Roll(figures[at],down);
  }
 }
 

@@ -153,16 +153,26 @@ public static class SettingsMenu {
 
 /** What moves: each thing once, a new way for it starts where the old one was. */
 static class Motion {
+ /** Quick at first and soft at the end: the way of everything that only goes somewhere. */
+ public static double Out(double part){double left=1-part;return 1-left*left*left;}
+ /** A little too far and back: for what comes up or is pressed. */
+ public static double Spring(double part){double left=part-1;const double over=1.5;return 1+(over+1)*left*left*left+over*left*left;}
+ /** There and back. */
+ public static double Swing(double part)=>Math.Sin(Math.PI*part);
+ /** One after the other: the part of its own way the thing at this place has gone. */
+ public static double Turn(double part,int place,int count,double overlap=.6){double share=1/(1+(count-1)*(1-overlap));return Math.Clamp((part-place*share*(1-overlap))/share,0,1);}
  sealed class Way{public double Length;public Stopwatch Clock=Stopwatch.StartNew();public Action<double> Step;public Action Done;public int Frames;public double Last,Worst;}
  static readonly Dictionary<string,Way> ways=new();static bool running=false;static readonly bool Trace=Environment.GetEnvironmentVariable("SADU_MENU_TRACE")!=null;
- public static void Run(string name,double seconds,Action<double> step,Action done=null){
+ public static void Run(string name,double seconds,Action<double> step,Action done=null)=>Time(name,seconds,part=>step(Out(part)),done);
+ /** The same with the time itself, for a way that is not walked evenly. */
+ public static void Time(string name,double seconds,Action<double> step,Action done=null){
   ways[name]=new Way{Length=seconds,Step=step,Done=done};step(0);
   if(running)return;running=true;
   Efl.Animate(()=>{
    foreach(var pair in ways.ToArray()){
     var way=pair.Value;double at=way.Clock.Elapsed.TotalSeconds;way.Frames++;way.Worst=Math.Max(way.Worst,at-way.Last);way.Last=at;
-    double part=Math.Min(1,at/way.Length),left=1-part;
-    try{pair.Value.Step(1-left*left*left);}catch(Exception error){Console.Error.WriteLine(error.ToString());ways.Remove(pair.Key);continue;}
+    double part=Math.Min(1,at/way.Length);
+    try{pair.Value.Step(part);}catch(Exception error){Console.Error.WriteLine(error.ToString());ways.Remove(pair.Key);continue;}
     if(part>=1&&ways.TryGetValue(pair.Key,out var now)&&now==pair.Value){ways.Remove(pair.Key);if(Trace)Console.Error.WriteLine(pair.Key.TrimEnd('0','1','2','3','4','5','6','7','8','9')+" "+way.Frames+" frames in "+(int)(at*1000)+" ms, longest "+(int)(way.Worst*1000));way.Done?.Invoke();}
    }
    return running=ways.Count>0;

@@ -149,26 +149,25 @@ await save(
   box(52, 52, "border-radius:26px;background:#ffe9d01c", light({ width: 52, height: 52, radius: 26 })),
 );
 
-const SWITCH = "border-radius:20px;box-sizing:border-box";
-const thumb = (side, colour) =>
-  `<div style="position:absolute;top:5px;${side}:5px;width:26px;height:26px;border-radius:13px;background:${colour};box-shadow:0 2px 4px #0000004d"></div>`;
+// A switch is its groove, the light in it and the knob, so that the knob can glide and the light come up.
+await save("switch-track", 72, 40, box(72, 40, "border-radius:20px;background:#f4ecdc10;border:2px solid #d9c2a8a6"));
 await save(
-  "switch-off",
+  "switch-lit",
   72,
   40,
-  box(72, 40, `${SWITCH};background:#f4ecdc10;border:2px solid #d9c2a8a6`, thumb("left", "#d9c2a8")),
+  box(72, 40, "border-radius:20px;background:linear-gradient(160deg,#ffe2b0,#e0a965);border:2px solid #ffe4b8"),
 );
-await save(
-  "switch-on",
-  72,
-  40,
-  box(
-    72,
-    40,
-    `${SWITCH};background:linear-gradient(160deg,#ffe2b0,#e0a965);border:2px solid #ffe4b8`,
-    thumb("right", "#2a1510"),
-  ),
-);
+for (const [name, colour] of [
+  ["switch-knob", "#d9c2a8"],
+  ["switch-knob-lit", "#2a1510"],
+]) {
+  await save(
+    name,
+    34,
+    34,
+    `<div style="padding:4px">${box(26, 26, `border-radius:13px;background:${colour};box-shadow:0 2px 4px #0000004d`)}</div>`,
+  );
+}
 await save("track", 24, 8, box(24, 8, "border-radius:4px;background:#f4ecdc3d"));
 await save("fill", 24, 8, box(24, 8, "border-radius:4px;background:linear-gradient(180deg,#ffe2b0,#e0a965)"));
 await save(
@@ -258,17 +257,26 @@ for (const [name, look] of [
     `<div style="position:absolute;left:0;top:290px;width:290px;height:30px;transform-origin:0 0;transform:rotate(-90deg);background:url(data:image/webp;base64,${weave}) -25px center/auto 30px repeat-x;-webkit-mask-image:linear-gradient(90deg,transparent,#000 8px,#000 282px,transparent);${look}"></div>`,
   );
 }
+// Where the woven part of the band ends: a line of light that comes up with each step and goes out again.
+await save(
+  "volume-crest",
+  30,
+  40,
+  `<div style="position:absolute;left:0;top:0;width:30px;height:40px;background:radial-gradient(62% 15% at 50% 50%,#fff8ea 0,#ffe0b0 34%,#ffb86b00 100%)"></div>`,
+);
+// Twice as large as they are drawn: they swell a little under the remote and stay sharp.
 for (const [name, icon] of [
   ["volume-on", "volume-2"],
+  ["volume-low", "volume-1"],
   ["volume-off", "volume-x"],
 ]) {
-  await save(name, 28, 28, await svg(icon, 28, CREAM, 2));
+  await save(name, 56, 56, await svg(icon, 56, CREAM, 2));
 }
 for (const [name, icon] of Object.entries(ICONS)) {
-  await save(`icon-${name}`, 40, 40, await svg(icon, 40));
+  await save(`icon-${name}`, 80, 80, await svg(icon, 80));
 }
 for (const [name, icon] of Object.entries(ANDROID_ICONS)) {
-  await save(`icon-${name}`, 40, 40, await svg(icon, 40), androidOut);
+  await save(`icon-${name}`, 80, 80, await svg(icon, 80), androidOut);
 }
 for (const [name, icon, size] of [
   ["left", "chevron-left", 28],

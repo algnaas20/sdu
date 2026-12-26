@@ -5,12 +5,17 @@ using System.IO;
 public enum Side { Left, Middle, Right }
 /** Something drawn, at a place of its own on its sheet. */
 public sealed class Mark {
- public IntPtr Item;public double X,Y,Width,Height;public Sheet Sheet;public string Text="";
- public void Place(){int x=(int)Math.Round(X+Sheet.OffsetX),y=(int)Math.Round(Y+Sheet.OffsetY);Efl.evas_object_move(Item,x,y);}
+ public IntPtr Item;public double X,Y,Width,Height;public Sheet Sheet;public string Text="";double grown=1;
+ /** Taken off the screen: what still moves it finds nothing to move. The drawing library ends the program over a thing that is gone. */
+ public bool Gone;
+ public void Place(){if(Gone)return;int x=(int)Math.Round(X-Width*(grown-1)/2+Sheet.OffsetX),y=(int)Math.Round(Y-Height*(grown-1)/2+Sheet.OffsetY);Efl.evas_object_move(Item,x,y);}
+ /** A picture larger or smaller than it lies there, about its own middle. */
+ public double Grown{get=>grown;set{if(value==grown)return;grown=value;Size();Place();}}
+ void Size(){if(!Gone)Efl.evas_object_resize(Item,(int)Math.Round(Width*grown),(int)Math.Round(Height*grown));}
  public void MoveTo(double x,double y){X=x;Y=y;Place();}
- public void Resize(double width,double height){Width=width;Height=height;Efl.evas_object_resize(Item,(int)Math.Round(width),(int)Math.Round(height));}
- public void Show(bool on){if(on)Efl.evas_object_show(Item);else Efl.evas_object_hide(Item);}
- public void Delete(){Efl.evas_object_del(Item);Sheet.Marks.Remove(this);Sheet.Seen();}
+ public void Resize(double width,double height){Width=width;Height=height;Size();if(grown!=1)Place();}
+ public void Show(bool on){if(Gone)return;if(on)Efl.evas_object_show(Item);else Efl.evas_object_hide(Item);}
+ public void Delete(){if(Gone)return;Gone=true;Efl.evas_object_del(Item);Sheet.Marks.Remove(this);Sheet.Seen();}
 }
 /** Marks that move, fade and end at an edge together. */
 public sealed class Sheet {
@@ -23,7 +28,7 @@ public sealed class Sheet {
  public void Cut(double x,double y,double width,double height){Efl.evas_object_move(clip,(int)x,(int)y);Efl.evas_object_resize(clip,(int)width,(int)height);}
  public double Light{get=>light;set{light=Math.Clamp(value,0,1);int level=(int)Math.Round(light*255);Efl.evas_object_color_set(clip,level,level,level,level);}}
  public void Shift(double x,double y){OffsetX=x;OffsetY=y;foreach(var mark in Marks)mark.Place();}
- public void Clear(){foreach(var mark in Marks)Efl.evas_object_del(mark.Item);Marks.Clear();Seen();}
+ public void Clear(){foreach(var mark in Marks){mark.Gone=true;Efl.evas_object_del(mark.Item);}Marks.Clear();Seen();}
  public void Delete(){Clear();Efl.evas_object_del(clip);if(over!=null){over.inside--;over.Seen();}}
 }
 /** The window and everything that is painted on it. */
@@ -56,11 +61,11 @@ public sealed class MenuView {
   if(border>0)Efl.evas_object_image_border_set(item,border,border,border,border);
   return Add(sheet,item,mirrored?Across(x,width):x,y,width,height);
  }
- public void Change(Mark mark,string name){Efl.evas_object_image_file_set(mark.Item,Art(name+".png"),null);}
+ public void Change(Mark mark,string name){if(mark.Gone)return;Efl.evas_object_image_file_set(mark.Item,Art(name+".png"),null);}
  /** The part of a direction arrow that depends on the reading direction. */
  public string Onward=>rightToLeft?"arrow-left":"arrow-right";
  public string Backward=>rightToLeft?"arrow-right":"arrow-left";
- public static void Tint(Mark mark,int red,int green,int blue,double alpha){double a=Math.Clamp(alpha,0,1);Efl.evas_object_color_set(mark.Item,(int)(red*a),(int)(green*a),(int)(blue*a),(int)(255*a));}
+ public static void Tint(Mark mark,int red,int green,int blue,double alpha){if(mark.Gone)return;double a=Math.Clamp(alpha,0,1);Efl.evas_object_color_set(mark.Item,(int)(red*a),(int)(green*a),(int)(blue*a),(int)(255*a));}
  /** One line; x is the start of the line in the reading direction, y its middle. */
  public Mark Line(Sheet sheet,string text,double x,double y,int size,Tone tone,double room,bool heading=false,Side side=Side.Right){
   var item=Efl.evas_object_text_add(Evas);Efl.evas_object_text_font_set(item,Art(heading&&Leftward(text)?"kufi.ttf":"plex.ttf"),size);
@@ -73,7 +78,7 @@ public sealed class MenuView {
  /** Whether its first letter is of a script written from right to left: then the end that may be cut is the left one. */
  static bool Leftward(string text){foreach(char letter in text)if(char.IsLetter(letter))return letter>=0x590&&letter<0x900||letter>=0xfb1d&&letter<0xff00;return false;}
  public void Write(Mark mark,string text,double x,double y,double room,Side side=Side.Right){
-  mark.Text=text;Efl.evas_object_text_ellipsis_set(mark.Item,-1);Efl.SetText(mark.Item,text);
+  if(mark.Gone)return;mark.Text=text;Efl.evas_object_text_ellipsis_set(mark.Item,-1);Efl.SetText(mark.Item,text);
   Efl.evas_object_geometry_get(mark.Item,out _,out _,out int width,out int height);
   if(width>room){Efl.evas_object_text_ellipsis_set(mark.Item,Leftward(text)?0:1);Efl.evas_object_resize(mark.Item,(int)room,height);width=(int)room;}
   mark.Width=width;mark.Height=height;
