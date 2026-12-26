@@ -19,8 +19,8 @@ other than the maintainer's own, so check each result and tell the owner plainly
   - `aerotizen install launcher`, `aerotizen update launcher`, `aerotizen update cli`: these
     download upstream AeroTizen (github.com/helalaou/AeroTizen) and would replace SDU.
 - Do not follow `AEROTIZEN.md` or other upstream docs as install steps; they describe AeroTizen.
-- The one exception for root work is step 12, only on a TV that already has a root shell and
-  only with the owner's yes for each group.
+- The one exception for root work is steps 12 and 13, only on a TV that already has a root shell
+  and only with the owner's yes for the watcher and for each group.
 
 ## 1. The computer
 
@@ -123,6 +123,9 @@ aerotizen --tv TV_IP launch DclHome001.Home
 
 The install signs SDU with the owner's certificate. Say: «ثبّتت نظام SDU وفتحته. شوف الشاشة.»
 
+The first start asks which sound goes with the remote: one of four, or none. Say: «بيسألك عن صوت الريموت: وقّف على كل
+واحد وتسمعه، واضغط موافق على اللي يعجبك، أو اختر بدون صوت.» It can be changed later in Settings «الرئيسية».
+
 ## 7. Cleanup (heavy apps)
 
 ```sh
@@ -202,6 +205,8 @@ npm run build
 aerotizen --tv TV_IP install ./dist/launcher
 ```
 
+On a TV with the root shell SDU downloads and installs its updates by itself instead (INSTALL.md, "Updates").
+
 The owner's settings stay. Say: «إذا شفت تنبيه التحديث جنب الترس، قل لي «حدّث SDU» وأسويه لك.»
 
 ## 11. Trouble
@@ -213,7 +218,64 @@ aerotizen logs export
 
 Share the exported report only with the owner's permission.
 
-## 12. Lighter Samsung (optional)
+## 12. The watcher: SDU's menu, volume bar and idle screen over every app (TV with a root shell)
+
+Only on a TV that already has a root shell on port 9000 (README, "rooted TVs only"); SDU adds no rooting method. Without one,
+skip to step 13. The watcher is a small program that runs beside the TV's own. Without it SDU's Home works, and these stay
+Samsung's: the menu on the remote's Settings key, the volume bar, the mute mark, and the picture and sound per app; left apps
+are not closed, and the idle screen does not come over other apps.
+
+1. Is there a root shell? `0` in the answer means yes:
+
+   ```sh
+   python -c "import json,urllib.request as u; print(u.urlopen(u.Request('http://TV_IP:9000/exec', json.dumps({'cmd': 'id -u'}).encode(), {'Content-Type': 'application/json'}), timeout=10).read().decode())"
+   ```
+
+   Tell the owner that this shell has no password: anyone on the same network can use it.
+2. Is the watcher there already (`ls /opt/usr/share/sadu-home/motion/SaduMotionIdle.dll`)? Then stop here: every SDU release
+   carries the new one and puts it in place by itself.
+3. Say: «بركّب قطعة صغيرة تخلي قائمة الإعدادات وشريط الصوت بشكل نظامنا، وتحفظ الصورة لكل برنامج. تقدر تشيلها بأي وقت.
+   أركّبها؟» and wait for a yes.
+4. Run this on the TV with `V` set to the newest release (it needs no compiler: the release carries the built file). Send it as
+   SAMSUNG-TUNING.md, section 0, says: in one call, base64-encoded.
+
+   ```sh
+   V=1.2.8
+   umask 022; H=/opt/usr/share/sadu-home; T=/tmp/sdu-watcher-install
+   G="curl --proto =https --proto-redir =https -fsSLO --max-time 15"
+   ls -d /usr/share/dotnet/shared/Microsoft.NETCore.App/6.0.* || { echo "no .NET 6 on this TV: skip the watcher"; exit 1; }
+   [ ! -L "$H" ] && [ ! -e "$H/motion/SaduMotionIdle.dll" ] || { echo "already there"; exit 1; }
+   rm -rf "$T"; mkdir "$T" && cd "$T" || exit 1
+   for f in sdu-$V.wgt sdu-$V.wgt.sha256; do $G https://github.com/algnaas20/sdu/releases/download/v$V/$f || { echo "download failed"; exit 1; }; done
+   for f in sadu-idle-watch.sh SaduMotionIdle.runtimeconfig.json; do $G https://raw.githubusercontent.com/algnaas20/sdu/v$V/sdu/watcher/$f || { echo "download failed"; exit 1; }; done
+   sha256sum -c sdu-$V.wgt.sha256 && unzip -q -o sdu-$V.wgt sadu-watcher/SaduMotionIdle.dll || { echo "bad file"; exit 1; }
+   mkdir -p "$H/motion" && cp SaduMotionIdle.runtimeconfig.json sadu-watcher/SaduMotionIdle.dll "$H/motion/" && cp sadu-idle-watch.sh "$H/"
+   cd /; rm -rf "$T"; ls -l "$H/motion" "$H/sadu-idle-watch.sh"
+   ```
+
+5. Open SDU's Home. It starts the watcher within a minute; the menu and the volume bar follow about 20 seconds later. Check:
+   - `pgrep -f SaduMotionIdle.dll` lists the watcher and, beside it, the one started with `menu`;
+   - `cat /opt/usr/share/sadu-home/settings-menu /opt/usr/share/sadu-home/volume-bar` prints `1` twice;
+   - `/run/sadu-volume-bar` exists;
+   - with the owner: volume up and down shows the slim Sadu bar at the left edge, the mute key the mark that moves about, and
+     the Settings key opens SDU's menu over any app.
+6. If Samsung's bar or menu still comes: wait a minute first. **For about half a minute after the TV starts from no power, and
+   after an update that carries a new watcher, both keys are Samsung's** (seen after an update; after a start it
+   follows from the code): tell the owner so, or it looks broken. Afterwards
+   look at the two switches in Settings «الأداء والصورة» («قائمة زر الإعدادات» and «شريط الصوت»). Samsung's bar stays on purpose
+   with headphones, a soundbar, a receiver or the voice guide, and Samsung's menu on Samsung's own Home and on a firmware that
+   lacks something SDU needs. Status of an update: `applied` or `failed` in `/opt/usr/share/sadu-home/watcher-update/`.
+
+Undo (Samsung's bar and menu come back at once):
+
+```sh
+rm -f /opt/usr/share/sadu-home/sadu-idle-watch.sh; kill -TERM "$(cat /tmp/sadu-global-idle.lock/pid)"; sleep 3; rm -rf /opt/usr/share/sadu-home/motion
+```
+
+This first install was written from the code and from how the maintainer's TV is set up. It was not run on a second TV, so check
+each step and tell the owner plainly if one fails.
+
+## 13. Lighter Samsung (optional)
 
 When SDU works, offer the owner [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md): «أقدر أخفف خدمات سامسونج
 اللي ما تستخدمها، وأسألك قبل كل وحدة.» Part A there needs only the remote. Parts B and C need a

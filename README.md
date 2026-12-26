@@ -14,7 +14,7 @@ of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/h
   HDR, and handles motion-based idle detection.
 - On Samsung TVs with that watcher: SDU's own menu on the remote's Settings key, over any app or film, with the
   same settings as Samsung's in the look of the home screen; a volume bar and a mute mark in the same look.
-- A soft sound with every key of the remote, and one focus mark that travels from any place to the next.
+- A soft sound with every key of the remote (the first start asks: one of four, or none), and one focus mark that travels from any place to the next.
 
 It was built and tested on two TVs: a Samsung S90C (Tizen 9) and a TCL Google TV (Android 14).
 Other models may work, but are untested with the SDU changes.
@@ -94,7 +94,8 @@ rest of SDU works normally.
   `SaduAppProfiles.cs`, `SaduNativePicture.cs`, `SaduShell.cs`, `SaduIdleHost.cs` and `SaduMenuHost.cs`) run on a PC with any .NET 6+ runtime
   (`DOTNET_ROLL_FORWARD=Major`). `SaduMotionIdle.csproj` is provided but the tested path is the
   `csc` command above.
-- First install (once, through the root shell): create `/opt/usr/share/sadu-home/motion/`, copy
+- First install (once, through the root shell): [SDU-SETUP.md](SDU-SETUP.md), step 12, takes the built file out of the
+  release, so nothing has to be compiled. By hand: create `/opt/usr/share/sadu-home/motion/`, copy
   `SaduMotionIdle.dll` and `SaduMotionIdle.runtimeconfig.json` into it, and copy
   `sdu/watcher/sadu-idle-watch.sh` to `/opt/usr/share/sadu-home/sadu-idle-watch.sh`. The launcher
   starts the script on its next Home start.

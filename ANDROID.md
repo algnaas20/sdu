@@ -42,6 +42,8 @@ Everything here can be undone, and each step says how.
    `adb shell appops set io.github.algnaas20.sdu GET_USAGE_STATS allow`
 4. Open it beside the current Home first, so the owner can try it:
    `adb shell am start -n io.github.algnaas20.sdu/.MainActivity`
+   The first start asks which sound goes with the remote: one of four, or none (later in Settings «الرئيسية»).
+5. SDU's own settings menu, volume bar and mute mark are for Samsung TVs only; here those stay the TV's.
 
 ## C. Make SDU the Home screen
 

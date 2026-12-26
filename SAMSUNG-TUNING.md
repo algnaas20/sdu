@@ -102,8 +102,10 @@ for id in ID1 ID2; do
   printf '%s\n' "$running" | grep -q "^[[:space:]]*$id " && { pkgcmd -D -t app -n "$id" --global; app_launcher -k "$id"; } >/dev/null 2>&1
 done
 sqlite3 /opt/dbspace/.pkgmgr_parser.db "UPDATE package_app_info SET app_onboot='false',app_autorestart='false',app_disable='true' WHERE app_id IN ('ID1','ID2');"
-# Units that Samsung restarts on its own, 60 s after boot (C6):
-(sleep 60; systemctl stop UNIT1 UNIT2 >/dev/null 2>&1) >/dev/null 2>&1 &
+# Units (C6, C8), 60 s after boot. Masked anew each time, /run is empty after a start; only stopped, the TV starts some again.
+(sleep 60
+for u in UNIT1 UNIT2; do [ -e /run/systemd/system/$u ] || ln -s /dev/null /run/systemd/system/$u; done
+systemctl daemon-reload; systemctl stop UNIT1 UNIT2) >/dev/null 2>&1 &
 ```
 
 Then `printf 'enabled\n' > /opt/usr/share/sadu-home/samsung-tuning-enabled`. SDU's watcher
@@ -196,14 +198,16 @@ Present them in this order. The words in brackets say why the maintainer turned 
    `abnormal_user_behavior.service`, `org.tizen.tv.tagpro-service-tv.service`; and the ad units that run even when their apps
    are off: `adagent-service.service`, `pisa-service.service/.path/.socket`, `bms.service/.path` (Samsung TV Plus).
    Mask them in `/run` before stopping them (B3): only stopped, `slive-provider-daemon` was started again by the TV within a
-   day. The owner loses nothing he sees; Samsung's support has no logs to look at. Left on, because they do more than report:
+   day. On the maintainer's TV they were still off twelve hours later; a full restart had not been seen yet (26 December 2026), so
+   check once with `systemctl is-active <unit>`. The owner loses nothing he sees; Samsung's support has no logs to look at. Left on, because they do more than report:
    `stability-monitor` (ends programs that run wild), `data-service` (also the data of TV channels),
    `screen-analysis-service-manager` and `contents-cognition-service-manager` (subtitles and game type),
    `swu-auto-upgrade` (updates).
 
 ## D. What SDU does by itself (no setup; arrives with releases)
 
-With the root shell and the watcher installed (README), SDU itself:
+With the root shell and the watcher installed (SDU-SETUP.md, step 12: install it first if
+`/opt/usr/share/sadu-home/motion/SaduMotionIdle.dll` is not there), SDU itself:
 
 - stops Samsung's own Home helpers whenever SDU's Home is shown (they start again with Samsung's
   Home), and closes the old Vetro dashboard app (`vetrotvapp.app`, 30-60 MB) when it is not on
@@ -214,6 +218,11 @@ With the root shell and the watcher installed (README), SDU itself:
 - keeps picture and sound per app (SDR and HDR apart) from the owner's edits in Samsung's menus;
 - shows the idle screen and protects the panel, wakes straight back to the last app, and keeps
   Samsung's protection over HDMI unless the owner turns on «السكون فوق مداخل HDMI»;
+- opens its own menu on the remote's Settings key over any app, with Samsung's own settings in it (switch «قائمة زر
+  الإعدادات» in «الأداء والصورة»; on Samsung's own Home the key stays Samsung's);
+- draws the volume bar and the mute mark in its own look (switch «شريط الصوت», same page). Samsung's `volume-app` still does the
+  work and is only asked to hide its bar: never turn it off. With headphones, a soundbar, a receiver or the voice guide
+  Samsung's bar stays. For half a minute after a start from no power or an update, both keys are Samsung's;
 - has a sleep timer, and can move the remote's Prime Video and Disney+ keys to Emby and YouTube
   (off by default).
 
