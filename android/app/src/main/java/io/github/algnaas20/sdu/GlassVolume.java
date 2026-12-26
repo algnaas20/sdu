@@ -85,6 +85,13 @@ final class GlassVolume {
     private final BroadcastReceiver changed = new BroadcastReceiver() {
         @Override
         public void onReceive(Context from, Intent intent) {
+            // TCL's Android 14 never lets an app hear the volume keys. Its own bar is hidden, so ours comes with the change.
+            if (wanted && KeyAccess.barHidden(context)
+                    && intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) == AudioManager.STREAM_MUSIC
+                    && intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", 0)
+                    != intent.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", 0)) {
+                open();
+            }
             say();
         }
     };

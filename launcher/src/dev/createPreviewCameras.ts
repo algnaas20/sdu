@@ -49,7 +49,7 @@ export const createPreviewCameras = (): TvCameras => {
       return Promise.resolve(true);
     },
     tunes: () => Promise.resolve(tune),
-    read: () => ({ status: "ready", address: "192.168.1.20", model: "DS-7608NXI", cameras: CAMERAS }),
+    read: () => ({ status: "ready", address: "192.168.1.20", model: "NVR", cameras: CAMERAS }),
     subscribe: () => () => undefined,
     unlink: () => undefined,
   };

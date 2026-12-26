@@ -121,7 +121,10 @@ export const SaduDashboard = memo(
     // What may lie over the cameras of Home: the menu of an app, and the first question of all.
     const covered =
       useStoreSelector(env.state, (state) => state.menu !== null) || preferences.saduSound === null || (calling && tvSystem().cameras?.outside);
-    const cameras = preferences.saduCameras ? shownCameras(recorder.cameras, preferences.saduCameraHidden) : [];
+    // Refused or locked: nothing is asked of the recorder until he links it again, and the settings say why.
+    const barred = recorder.status === "refused" || recorder.status === "locked";
+    const cameras =
+      preferences.saduCameras && !barred ? shownCameras(recorder.cameras, preferences.saduCameraHidden) : [];
     // The camera that fills the screen.
     const [camera, setCamera] = useState<number>();
     const matchKeys = useRef<(key: string) => boolean>(null);

@@ -59,7 +59,7 @@ final class CamWatch {
     void choose() {
         choice = CamStore.object(CamStore.read(context, CamStore.CHOICE));
         stop();
-        if (choice.optBoolean("on") && !CamStore.read(context, CamStore.LINK).isEmpty()) {
+        if (choice.optBoolean("on") && !CamStore.read(context, CamStore.LINK).isEmpty() && !CamLink.barred(context)) {
             int mine = turn;
             thread = new Thread(() -> run(mine), "sdu-camera-events");
             thread.start();
@@ -90,17 +90,23 @@ final class CamWatch {
         CamEvents events = new CamEvents(context);
         for (int tries = 0; mine == turn; tries++) {
             CamRecorder asks = new CamRecorder(recorder);
+            long since = android.os.SystemClock.elapsedRealtime();
             try {
-                listen(asks, events, mine);
-                tries = 0;
-            } catch (CamRecorder.Again now) {
-                tries--;
-                continue;
+                try {
+                    listen(asks, events, mine);
+                } catch (CamRecorder.Again once) {
+                    // It hung up after its question; the same one knows the answer now.
+                    listen(asks, events, mine);
+                }
             } catch (CamStream.Refused no) {
                 Log.w("SDU", "Camera events: " + no.getMessage());
+                CamLink.sentAway(context, "refused");
                 return;
             } catch (IOException | RuntimeException gone) {
                 Log.i("SDU", "Camera events: " + gone);
+            }
+            if (android.os.SystemClock.elapsedRealtime() - since > SILENT_MS) {
+                tries = 0;
             }
             if (mine != turn) {
                 return;

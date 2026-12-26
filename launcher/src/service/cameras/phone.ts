@@ -1,6 +1,7 @@
 import * as crypto from "crypto";
 import * as fs from "fs";
 import * as http from "http";
+import type { Socket } from "net";
 import * as os from "os";
 import * as path from "path";
 
@@ -9,6 +10,7 @@ const PORTS = 5;
 const OPEN_MS = 10 * 60_000;
 const MOST_TRIES = 8;
 const LONGEST = 2048;
+const LAST_WORD_MS = 2000;
 /** The page itself, the same on every TV; beside the service in the package. */
 const PAGE = path.join(__dirname, "../assets/cameras/phone.html");
 
@@ -46,6 +48,9 @@ export const openPhone = (link: (typed: Typed) => Promise<string>, changed: () =
   const sum = (word: string, rest: Buffer) => crypto.createHash("sha256").update(key).update(word).update(rest).digest();
 
   const unlock = (body: string): Typed | undefined => {
+    if (closed) {
+      return undefined;
+    }
     const now = time++;
     const [hex, mac] = body.trim().split(".");
     if (!/^([0-9a-f]{2})+$/.test(hex) || !/^[0-9a-f]{64}$/.test(mac || "")) {
@@ -104,6 +109,11 @@ export const openPhone = (link: (typed: Typed) => Promise<string>, changed: () =
       say("text/plain", "", 404);
     }
   });
+  const lines = new Set<Socket>();
+  server.on("connection", (line) => {
+    lines.add(line);
+    line.on("close", () => lines.delete(line));
+  });
   const timer = setTimeout(() => close(), OPEN_MS);
   const close = () => {
     if (closed) {
@@ -113,6 +123,8 @@ export const openPhone = (link: (typed: Typed) => Promise<string>, changed: () =
     clearTimeout(timer);
     key.fill(0);
     server.close();
+    // Whoever still holds a line gets the time for his answer and no more.
+    setTimeout(() => lines.forEach((line) => line.destroy()), LAST_WORD_MS).unref();
     changed();
   };
   const listen = (wanted: number) => {

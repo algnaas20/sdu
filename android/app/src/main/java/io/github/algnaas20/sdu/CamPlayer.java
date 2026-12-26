@@ -76,6 +76,9 @@ final class CamPlayer implements AutoCloseable {
             long since = SystemClock.elapsedRealtime();
             try (CamStream live = from > 0 ? CamStream.kept(recorder, channel, from, to) : CamStream.live(recorder, channel, sharp)) {
                 stream = live;
+                if (closed) {
+                    return;
+                }
                 try (Decoder decoder = new Decoder()) {
                     live.run(decoder);
                 }

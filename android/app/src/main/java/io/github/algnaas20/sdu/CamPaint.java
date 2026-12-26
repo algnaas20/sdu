@@ -151,7 +151,11 @@ final class CamPaint implements AutoCloseable {
         GLES20.glUniform2f(of("one"), 1f / wides[0], 1f / highs[0]);
         GLES20.glUniform2f(of("lit"), crop.right / (float) wides[0], crop.bottom / (float) highs[0]);
         GLES20.glUniform2f(of("tinted"), crop.right / 2f / wides[1], crop.bottom / 2f / highs[1]);
+        // Nothing of the picture before is needed; and it is handed over whole: some TVs (PowerVR, TCL G10) show a picture
+        // while parts of it are still being painted, as black squares.
+        GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
+        GLES20.glFinish();
         EGL14.eglSwapBuffers(display, target);
     }
 

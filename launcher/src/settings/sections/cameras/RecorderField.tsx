@@ -83,7 +83,7 @@ export const RecorderField = ({ recorder, active }: { active: boolean; recorder:
           >
             {t(way === "remote" ? "cameras.cancel" : "cameras.linkRemote")}
           </ChoiceOption>
-          {recorder.cameras.length > 0 && (
+          {(recorder.cameras.length > 0 || recorder.address) && (
             <ChoiceOption id="recorder:unlink" inline onSelect={() => cameras?.unlink()}>
               {t("cameras.unlink")}
             </ChoiceOption>

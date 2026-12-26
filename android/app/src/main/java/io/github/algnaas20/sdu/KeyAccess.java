@@ -41,14 +41,22 @@ final class KeyAccess {
         return new File(context.getFilesDir(), BAR_HIDDEN).exists();
     }
 
+    private static boolean barComesEarly(Context context) {
+        try {
+            context.getPackageManager().getServiceInfo(EARLY_BAR, 0);
+            return true;
+        } catch (PackageManager.NameNotFoundException none) {
+            return false;
+        }
+    }
+
     /** Hides the TV's early volume bar while SDU shows its own, and gives it back afterwards. */
     private static void bar(Context context, LocalAdb adb, boolean hide) throws Exception {
         if (hide == barHidden(context) || !adb.allowed()) {
             return;
         }
-        try {
-            context.getPackageManager().getServiceInfo(EARLY_BAR, 0);
-        } catch (PackageManager.NameNotFoundException none) {
+        // TCL's TVs, Android 11 and 14 alike, draw their bar before any app hears the key.
+        if (!"TCL".equalsIgnoreCase(android.os.Build.MANUFACTURER) && !barComesEarly(context)) {
             return;
         }
         String now = adb.run("appops set com.android.systemui SYSTEM_ALERT_WINDOW " + (hide ? "ignore" : "default")

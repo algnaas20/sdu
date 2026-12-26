@@ -238,7 +238,7 @@ public final class SduKeyboard extends InputMethodService implements GlassKeys.F
         EditorInfo info = getCurrentInputEditorInfo();
         int action = info == null || (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0 ? EditorInfo.IME_ACTION_NONE
                 : info.imeOptions & EditorInfo.IME_MASK_ACTION;
-        boolean kept = !web;
+        boolean kept = !web && !secret;
         int mine = keys.came();
         // Gone before the app has understood: its answer may take a moment.
         keys.leave();

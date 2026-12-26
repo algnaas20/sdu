@@ -16,6 +16,9 @@ const KEEP_FILE = "sdu-cameras-keep.json";
 const KEY_FILE = "sdu-cameras-key.txt";
 const LONGEST = 16 * 1024;
 const FRESH_MS = 5 * 60_000;
+/** A recorder locks a user after a few wrong passwords: one that was refused is hardly ever tried by itself again. */
+const REFUSED_MS = 6 * 60 * 60_000;
+const LOCKED_MS = 40 * 60_000;
 /** The recorder says something at least every few seconds. */
 const SILENT_MS = 90_000;
 const AGAIN_MS = [2000, 5000, 15_000, 30_000, 60_000];
@@ -78,8 +81,10 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     revision++;
     const all = waiting;
     waiting = [];
-    all.forEach((answer) => answer());
+    all.slice().forEach((answer) => answer());
   };
+  /** The recorder does not want this user now: nothing is asked of it, or it locks him. */
+  const barred = () => state.status === "refused" || state.status === "locked";
   const write = (file: string, value: string) => {
     try {
       stores[file]?.setValue("", value);
@@ -108,6 +113,9 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
       const asks = createRecorder(next);
       await asks.check();
       const facts = await asks.facts();
+      if (!facts.model && !facts.cameras.length) {
+        throw new RecorderError("unreachable", "It is no recorder");
+      }
       recorder = { ...next, realm: asks.realm() };
       write(LINK_FILE, JSON.stringify(recorder));
       refreshed = Date.now();
@@ -134,10 +142,12 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     // A camera with an address of its own is one as well: the next is tried when the first does not know the user.
     let status: CameraState["status"] = "unreachable";
     for (let home = homes.shift(); home; home = homes.shift()) {
-      status = await linkAt(home, user, password);
-      if (status === "ready" || status === "locked") {
-        return status;
+      const now = await linkAt(home, user, password);
+      if (now === "ready" || now === "locked") {
+        return now;
       }
+      // One that knows the user but not the password says more than another that is silent.
+      status = status === "refused" ? status : now;
     }
     say({ status });
     return status;
@@ -156,21 +166,35 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     write(LINK_FILE, JSON.stringify(recorder));
     return true;
   };
-  const refresh = async (again = true): Promise<void> => {
-    if (!recorder || !choice?.on || Date.now() - refreshed < FRESH_MS) {
+  let refreshing: Promise<void> | undefined;
+  const look = async (again = true): Promise<void> => {
+    if (!recorder) {
       return;
     }
     refreshed = Date.now();
+    const was = barred();
     try {
       say({ ...(await createRecorder(recorder).facts()), address: recorder.host, status: "ready" });
+      if (was) {
+        watch();
+      }
     } catch (error) {
       const status = error instanceof RecorderError ? error.fault : "unreachable";
       if (status === "unreachable" && again && (await follow())) {
-        refreshed = 0;
-        return refresh(false);
+        return look(false);
       }
-      say({ status });
+      say({ status: status === "unreachable" && was ? state.status : status });
     }
+  };
+  /** One question for all who want to know, and seldom where the last answer was no. */
+  const refresh = (): Promise<void> => {
+    const rest = { refused: REFUSED_MS, locked: LOCKED_MS } as Partial<Record<CameraState["status"], number>>;
+    if (!refreshing && recorder && choice?.on && Date.now() - refreshed >= (rest[state.status] ?? FRESH_MS)) {
+      refreshing = look().then(() => {
+        refreshing = undefined;
+      });
+    }
+    return refreshing ?? Promise.resolve();
   };
 
   // ---- What it sees ------------------------------------------------------------------------------------------------------
@@ -185,7 +209,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     };
     const all = notices;
     notices = [];
-    all.forEach((answer) => answer());
+    all.slice().forEach((answer) => answer());
   };
   const hear = (xml: string) => {
     const seen = readEvent(xml);
@@ -222,6 +246,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
       } catch (error) {
         if (error instanceof RecorderError && error.fault !== "unreachable") {
           record("cameras.events_refused");
+          say({ status: error.fault });
           return;
         }
       }
@@ -236,7 +261,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     turn++;
     stopEvents?.();
     stopEvents = undefined;
-    if (choice?.on && recorder && !stopped) {
+    if (choice?.on && recorder && !stopped && !barred()) {
       void listen(turn);
     }
   };
@@ -245,7 +270,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
 
   const live = (query: Record<string, unknown>, request: IncomingMessage, reply: ServerResponse) => {
     const channel = Number(query.channel);
-    if (!recorder || !(channel > 0)) {
+    if (!recorder || !(channel > 0) || barred()) {
       reply.writeHead(409, { "Access-Control-Allow-Origin": "*" });
       reply.end();
       return;
@@ -280,8 +305,8 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
         reply.write(data);
       },
       ended(error) {
-        if (error instanceof RecorderError && error.fault === "refused") {
-          say({ status: "refused" });
+        if (error instanceof RecorderError && error.fault !== "unreachable") {
+          say({ status: error.fault });
         }
         reply.end();
       },
@@ -307,18 +332,23 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
   /** Answers when something is new, or after a while with what is known. */
   const later = (list: (() => void)[], reply: ServerResponse, answer: () => void) => {
     let done = false;
+    const end = () => {
+      done = true;
+      clearTimeout(timer);
+      // The service lives for weeks: what was answered is not kept.
+      const at = list.indexOf(once);
+      if (at >= 0) {
+        list.splice(at, 1);
+      }
+    };
     const once = () => {
       if (!done) {
-        done = true;
-        clearTimeout(timer);
+        end();
         answer();
       }
     };
     const timer = setTimeout(once, WAIT_MS);
-    reply.on("close", () => {
-      done = true;
-      clearTimeout(timer);
-    });
+    reply.on("close", end);
     list.push(once);
   };
 
@@ -431,7 +461,8 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
       }
       const name = pathname.slice(CAMERAS_PATH.length);
       if (name === "live") {
-        live(query, request, reply);
+        // After a while the first question is asked once, not by every picture at the same time.
+        void refresh().then(() => live(query, request, reply));
       } else if (name === "state") {
         if (Number(query.since) === revision) {
           later(waiting, reply, () => json(reply, { ...read(), events: log }));
@@ -453,7 +484,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
         } else {
           answer();
         }
-      } else if (name === "still" && recorder) {
+      } else if (name === "still" && recorder && !barred()) {
         createRecorder(recorder)
           .still(Number(query.channel))
           .then(

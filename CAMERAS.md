@@ -10,6 +10,7 @@ at each step on the TV before you say it works.
   or with the remote. Not in a chat, not in a command, not in a file.
 - A recorder locks a user for about half an hour after a few wrong passwords. When it says «رفض», stop: the owner checks the
   password; do not press «اربط» again and again.
+  SDU itself stops asking as soon as it is refused, and hides the cameras until the recorder is linked again.
 - Change nothing in the recorder. If something has to be set there, say what and where, and the owner does it.
 - Never open a port of the recorder or of the TV to the internet, and never switch on UPnP for this. It works at home only.
 - Pictures of the owner's home are private: no screenshots of the cameras in reports, issues or chats unless the owner asks.

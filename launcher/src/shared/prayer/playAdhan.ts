@@ -31,13 +31,16 @@ export const playAdhan = (
       ended(played);
     }
   };
+  let turn = 0;
   const start = (from: string) => {
+    const mine = ++turn;
     sound.src = from;
     sound.volume = volume;
-    sound.play().catch(failed);
+    sound.play().catch(() => failed(mine));
   };
-  const failed = () => {
-    if (over) {
+  /** One source fails twice, by its own event and by the promise: the second word is about the one before. */
+  const failed = (which: number) => {
+    if (over || which !== turn) {
       return;
     }
     if (held && !played) {
@@ -58,7 +61,11 @@ export const playAdhan = (
     }
   });
   sound.addEventListener("ended", finish);
-  sound.addEventListener("error", failed);
+  sound.addEventListener("error", () => {
+    if (sound.error) {
+      failed(turn);
+    }
+  });
   void readAdhan(url).then((blob) => {
     if (over) {
       return;

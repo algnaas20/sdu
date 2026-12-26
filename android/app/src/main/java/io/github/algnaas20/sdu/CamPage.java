@@ -30,6 +30,9 @@ import java.util.concurrent.Executors;
 final class CamPage {
     /** The corners of a picture in its card (--camera-radius in CamerasCard.module.css). */
     private static final float ROUND = 28;
+    private static final long FRESH_MS = 5 * 60_000;
+    /** A recorder locks a user after a few wrong passwords, for half an hour or so. */
+    private static final long BARRED_MS = 6 * 60 * 60_000;
     private final Activity home;
     private final FrameLayout root;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -42,6 +45,8 @@ final class CamPage {
     private int wanted;
     private boolean fromNotice;
     private long refreshed;
+    /** The recorder refused the user: no picture is asked for until it is linked again. */
+    private volatile boolean barred;
 
     private final class Screen implements SurfaceHolder.Callback {
         final String id;
@@ -96,9 +101,13 @@ final class CamPage {
         void start() {
             CamStore.Recorder at = recorder;
             SurfaceHolder holder = view.getHolder();
-            if (at != null && player == null && holder.getSurface() != null && holder.getSurface().isValid()) {
+            if (at != null && player == null && !barred && holder.getSurface() != null && holder.getSurface().isValid()) {
                 player = new CamPlayer(at, channel, sharp, from, to, holder.getSurface(),
                         ROUND * root.getWidth() / 1920f, state -> main.post(() -> {
+                    if (state == CamPlayer.State.REFUSED) {
+                        barred = true;
+                        worker.execute(() -> CamLink.sentAway(home, "refused"));
+                    }
                     if (screens.get(id) == this) {
                         tell("sdu-camera-picture", id, state.name().toLowerCase(java.util.Locale.ROOT));
                     }
@@ -124,7 +133,7 @@ final class CamPage {
         watch = new FileObserver(home.getFilesDir().getPath(), FileObserver.MOVED_TO) {
             @Override
             public void onEvent(int event, String path) {
-                if (CamStore.LINK.equals(path)) {
+                if (CamStore.LINK.equals(path) || CamStore.FACTS.equals(path) && barred != CamLink.barred(home)) {
                     know();
                 }
                 if (CamStore.FACTS.equals(path) || CamStore.EVENTS.equals(path) || CamStore.LINK.equals(path)) {
@@ -180,6 +189,7 @@ final class CamPage {
     /** Opens what is kept of the recorder; the pictures that waited for it begin. */
     private void know() {
         recorder = CamStore.recorder(home);
+        barred = CamLink.barred(home);
         main.post(() -> {
             for (Screen screen : screens.values()) {
                 screen.start();
@@ -190,9 +200,14 @@ final class CamPage {
     private void refresh() {
         long now = android.os.SystemClock.elapsedRealtime();
         if (recorder != null && CamStore.object(CamStore.read(home, CamStore.CHOICE)).optBoolean("on")
-                && (refreshed == 0 || now - refreshed > 5 * 60_000)) {
+                && (refreshed == 0 || now - refreshed > (barred ? BARRED_MS : FRESH_MS))) {
             refreshed = now;
+            boolean was = barred;
             CamLink.refresh(home);
+            barred = CamLink.barred(home);
+            if (was && !barred) {
+                know();
+            }
         }
     }
 

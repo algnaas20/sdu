@@ -14,6 +14,17 @@ import java.util.Map;
 final class CamLink {
     private CamLink() {}
 
+    /** The recorder does not want this user now: nothing is asked of it until he links again, or it locks him. */
+    static boolean barred(Context context) {
+        String status = CamStore.object(CamStore.read(context, CamStore.FACTS)).optString("status");
+        return status.equals("refused") || status.equals("locked");
+    }
+
+    /** Told by whoever was sent away: "refused" or "locked". */
+    static void sentAway(Context context, String status) {
+        say(context, status, null);
+    }
+
     private static void say(Context context, String status, JSONObject more) {
         JSONObject facts = CamStore.object(CamStore.read(context, CamStore.FACTS));
         try {
@@ -49,14 +60,14 @@ final class CamLink {
         String status = "unreachable";
         java.util.List<String> homes = CamRecorder.recorders();
         for (int index = 0; index < Math.min(3, homes.size()); index++) {
-            status = linkAt(context, homes.get(index), user, password);
-            if (status.equals("ready") || status.equals("locked")) {
-                return status;
+            String now = linkAt(context, homes.get(index), user, password);
+            if (now.equals("ready") || now.equals("locked")) {
+                return now;
             }
+            // One that knows the user but not the password says more than another that is silent.
+            status = status.equals("refused") ? status : now;
         }
-        if (homes.isEmpty()) {
-            say(context, status, null);
-        }
+        say(context, status, null);
         return status;
     }
 
@@ -75,8 +86,12 @@ final class CamLink {
         CamRecorder asks = new CamRecorder(wanted);
         try {
             asks.check();
+            JSONObject facts = asks.facts();
+            if (facts.optString("model").isEmpty() && facts.optJSONArray("cameras").length() == 0) {
+                throw new IOException("It is no recorder");
+            }
             CamStore.link(context, new CamStore.Recorder(host, port, web, user, password, asks.realm()));
-            say(context, "ready", asks.facts().put("address", host));
+            say(context, "ready", facts.put("address", host));
             return "ready";
         } catch (CamRecorder.Locked locked) {
             say(context, "locked", null);
@@ -116,7 +131,9 @@ final class CamLink {
                 Log.i("SDU", "Cameras: " + gone);
                 CamStore.Recorder there = times == 0 ? moved(context, recorder) : recorder;
                 if (there == recorder) {
-                    say(context, "unreachable", null);
+                    if (!barred(context)) {
+                        say(context, "unreachable", null);
+                    }
                     return;
                 }
                 recorder = there;
