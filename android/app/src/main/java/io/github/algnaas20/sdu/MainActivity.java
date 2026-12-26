@@ -1034,8 +1034,8 @@ public final class MainActivity extends Activity {
 
         /** The owner wants to see and hear it now. */
         @JavascriptInterface
-        public void prayerSample(boolean fajr) {
-            CamStore.write(MainActivity.this, PrayerWatch.SAMPLE, fajr ? "fajr" : "");
+        public void prayerSample() {
+            CamStore.write(MainActivity.this, PrayerWatch.SAMPLE, "");
         }
 
         /** True while SDU's service is there to call over every app; without it the page calls. */

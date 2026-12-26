@@ -1,10 +1,13 @@
 .field {
+  min-width: 0;
+}
+
+/* One stop for the remote: what lies over it (a switch, or the row of a ControlGroup) covers this line. */
+.line {
   position: relative;
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   box-sizing: border-box;
-  min-width: 0;
   min-height: 76px;
   padding: 10px 18px;
 }
@@ -27,7 +30,7 @@
     height: 24px;
   }
 
-  [data-on="true"] > & {
+  [data-on="true"] > .line > & {
     color: var(--sadu-gold);
 
     > svg {
@@ -75,7 +78,7 @@
 }
 
 .details {
-  flex: 0 0 100%;
+  position: relative;
   min-width: 0;
-  margin-top: 12px;
+  padding: 2px 18px 12px;
 }

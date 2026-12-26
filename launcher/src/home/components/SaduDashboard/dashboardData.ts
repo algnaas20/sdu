@@ -194,6 +194,8 @@ export interface Weather {
     relative_humidity_2m?: number;
     temperature_2m: number;
     weather_code: number;
+    /** km/h; the dust line needs it. */
+    wind_gusts_10m?: number;
     wind_speed_10m?: number;
   };
   daily?: {
@@ -259,7 +261,7 @@ const weatherUrl = () =>
   place.latitude +
   "&longitude=" +
   place.longitude +
-  "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m" +
+  "&current=temperature_2m,weather_code,is_day,apparent_temperature,relative_humidity_2m,wind_speed_10m,wind_gusts_10m" +
   "&hourly=temperature_2m,weather_code,precipitation_probability" +
   "&daily=temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max&timezone=" +
   encodeURIComponent(place.timezone) +

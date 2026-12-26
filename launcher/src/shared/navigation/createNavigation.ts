@@ -5,9 +5,13 @@ export type Direction = "left" | "right" | "up" | "down";
 export interface Navigation extends Store<string | undefined> {
   clear(): void;
   current(): HTMLElement | undefined;
+  /** Into the choices of a row, at this one. */
+  enter(row: string, key: string): void;
   firstKey(container?: HTMLElement): string | undefined;
   focus(): HTMLElement | undefined;
   invalidate(): void;
+  /** Back onto the row whose choices he was among; false when he was on none. */
+  leave(): boolean;
   move(direction: Direction): void;
   register(key: string, node: HTMLElement | null): void;
   reset(key: string): void;
@@ -31,6 +35,9 @@ const DIRECTION_OFFSETS = {
   down: { row: 1, column: 0 },
 } as const;
 
+/** The stop of a row that holds several choices (ControlGroup). */
+export const rowKey = (id: string) => "row:" + id;
+
 const nearestColumn = (targets: readonly Target[], left: number): number =>
   targets.reduce(
     (nearest, target, index) =>
@@ -48,13 +55,22 @@ export const createNavigation = (onFocus: (element: HTMLElement) => void): Navig
   let keys = new Map<string, Position>();
   let position: Position = { row: 0, column: 0 };
   let selected: string | undefined;
+  /** The row whose choices are being walked. The choices of all other rows are passed by: a row is one stop. */
+  let within: string | undefined;
+  const reachable = (node: HTMLElement) =>
+    node.dataset.inside === within || (node.dataset.inside === undefined && within === undefined);
+  /** A choice stands for its row, from outside. */
+  const stopOf = (key: string | undefined) => {
+    const inside = key === undefined ? undefined : nodes.get(key)?.dataset.inside;
+    return inside === undefined || inside === within ? key : rowKey(inside);
+  };
   const getRows = () => {
     if (!rows) {
       // These private layout buffers never change a published snapshot or caller data.
       const measuredRows: Target[][] = [];
       keys = new Map();
       const positions = [...nodes]
-        .filter(([, node]) => (!scope || scope.contains(node)) && node.offsetParent !== null)
+        .filter(([, node]) => (!scope || scope.contains(node)) && node.offsetParent !== null && reachable(node))
         .map(([key, node]) => {
           // Top and bottom come from the same measure: while a panel is still scaling in (settings drop out
           // of the gear), screen boxes are small, and mixing them with the full offsetHeight made rows overlap.
@@ -128,7 +144,9 @@ export const createNavigation = (onFocus: (element: HTMLElement) => void): Navig
             .filter((item) => container.contains(item.node))
             .reduce<Target | undefined>(
               (first, item) =>
-                first && first.node.compareDocumentPosition(item.node) & Node.DOCUMENT_POSITION_FOLLOWING ? first : item,
+                first && first.node.compareDocumentPosition(item.node) & Node.DOCUMENT_POSITION_FOLLOWING
+                  ? first
+                  : item,
               undefined,
             );
           if (target) {
@@ -144,13 +162,35 @@ export const createNavigation = (onFocus: (element: HTMLElement) => void): Navig
       rows = undefined;
     },
     select: (key) => {
+      const stop = stopOf(key);
+      if (within !== undefined && (stop === undefined || nodes.get(stop)?.dataset.inside !== within)) {
+        within = undefined;
+        rows = undefined;
+      }
+      selected = stop;
+      focused.set(stop);
+    },
+    enter(row, key) {
+      within = row;
+      rows = undefined;
       selected = key;
       focused.set(key);
     },
+    leave() {
+      if (within === undefined) {
+        return false;
+      }
+      selected = rowKey(within);
+      within = undefined;
+      rows = undefined;
+      focused.set(selected);
+      return true;
+    },
     reset: (key) => {
+      within = undefined;
       focused.set(undefined);
       position = { row: 0, column: 0 };
-      selected = key;
+      selected = stopOf(key);
       rows = undefined;
     },
     move: (direction) => {

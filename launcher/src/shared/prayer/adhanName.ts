@@ -5,12 +5,10 @@ import type { AdhanSound } from "./prayerCall";
 const MUEZZINS = {
   majed: "adhan.majed",
   mulla: "adhan.mulla",
-  sunbul: "adhan.sunbul",
   surayhi: "adhan.surayhi",
 } as const;
 const MOSQUES = {
   haram: "adhan.mosqueHaram",
-  nabawi: "adhan.mosqueNabawi",
   quba: "adhan.mosqueQuba",
   turki: "adhan.mosqueTurki",
 } as const;

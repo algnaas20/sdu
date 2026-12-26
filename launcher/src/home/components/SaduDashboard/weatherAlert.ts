@@ -9,8 +9,12 @@ export type WeatherAlert =
 
 const HOUR = 3600 * 1000;
 const AHEAD_HOURS = 6;
-/** Dust in the air, in micrograms per cubic metre: hazy from the first, a dust storm from the second. */
+/**
+ * The service works its dust out and hardly ever sees it: over Riyadh in 2026 it said more than this in 7670 hours, and the
+ * airport saw dust in 585 of them. With strong gusts besides it was right in 82 of 100 (docs of the owner, 2026-12-26).
+ */
 const DUSTY = 400;
+export const DUST_GUSTS = 50;
 const HEAVY_DUST = 1200;
 const HOT = 45;
 const LIKELY_RAIN = 50;
@@ -39,7 +43,7 @@ export const weatherAlert = (
   if (storm) {
     return { kind: "storm", at: Math.max(now, storm.at) };
   }
-  if (dust !== undefined && dust >= DUSTY) {
+  if (dust !== undefined && dust >= DUSTY && (weather.current.wind_gusts_10m ?? 0) >= DUST_GUSTS) {
     return { kind: "dust", heavy: dust >= HEAVY_DUST };
   }
   const rain = ahead.find((hour) => isRain(hour.code));

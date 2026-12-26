@@ -32,14 +32,13 @@ const HIJRI_SHIFTS = [
 const useKept = (adhan: Adhan, wanted: boolean) => {
   const [kept, setKept] = useState<boolean>();
   useEffect(() => {
-    const usual = adhanSound(adhan, false);
-    const fajr = adhanSound(adhan, true);
-    if (!wanted || !usual || !fajr) {
+    const sound = adhanSound(adhan);
+    if (!wanted || !sound) {
       return;
     }
     let here = true;
     setKept(undefined);
-    void keepAdhans([usual.url, fajr.url]).then((done) => here && setKept(done));
+    void keepAdhans([sound.url]).then((done) => here && setKept(done));
     return () => {
       here = false;
     };
@@ -104,7 +103,7 @@ export const PrayerSettings = ({
                   chosen={ADHANS.indexOf(settings.saduAdhan)}
                 >
                   {ADHANS.map((adhan) => {
-                    const sound = adhanSound(adhan, false);
+                    const sound = adhanSound(adhan);
                     const name = sound && adhanName(sound, t);
                     return (
                       <ChoiceOption
@@ -129,14 +128,9 @@ export const PrayerSettings = ({
             }
           >
             <ControlGroup id="prayer-try-actions">
-              <ChoiceOption id="prayer:try" inline onSelect={() => tryCall(false)}>
+              <ChoiceOption id="prayer:try" inline onSelect={tryCall}>
                 {t("prayer.try")}
               </ChoiceOption>
-              {sounds && (
-                <ChoiceOption id="prayer:try-fajr" inline onSelect={() => tryCall(true)}>
-                  {t("prayer.tryFajr")}
-                </ChoiceOption>
-              )}
             </ControlGroup>
           </SettingsField>
         )}
@@ -153,7 +147,7 @@ export const PrayerSettings = ({
           />
         </SettingsField>
       </SettingsGroup>
-      <SettingsGroup pairs>
+      <SettingsGroup>
         <SettingsField title={t("sadu.homePrayer")} icon={Sunset} on={settings.saduShowPrayer}>
           <SettingsToggle
             focusKey="home-prayer"

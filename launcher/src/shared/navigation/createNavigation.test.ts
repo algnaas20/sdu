@@ -1,49 +1,64 @@
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import { createNavigation } from "./createNavigation";
+import { createNavigation, type Navigation, rowKey } from "./createNavigation";
 
+const place = (key: string, top: number, left: number, inside?: string) => {
+  const node = document.createElement("div");
+  node.tabIndex = -1;
+  if (inside !== undefined) {
+    node.dataset.inside = inside;
+  }
+  Object.defineProperties(node, {
+    offsetParent: { get: () => document.body },
+    offsetTop: { get: () => top },
+    offsetLeft: { get: () => left },
+    offsetHeight: { get: () => 50 },
+  });
+  document.body.append(node);
+  return [key, node] as const;
+};
+let navigation: Navigation;
+beforeEach(() => {
+  navigation = createNavigation(vi.fn());
+  // A switch, a row with three choices, and one button at the other side.
+  [
+    place("switch", 0, 0),
+    place(rowKey("where"), 100, 0),
+    place("where:a", 100, 800, "where"),
+    place("where:b", 100, 500, "where"),
+    place("where:c", 100, 200, "where"),
+    place("last", 200, 0),
+  ].forEach(([key, node]) => navigation.register(key, node));
+  navigation.reset("switch");
+  navigation.focus();
+});
 afterEach(() => document.body.replaceChildren());
 
-test("only measures controls inside the active navigation scope", () => {
-  const scope = document.createElement("div");
-  const visible = document.createElement("div");
-  const inactive = document.createElement("div");
-  scope.append(visible);
-  document.body.append(scope, inactive);
-  Object.defineProperty(visible, "offsetParent", { get: () => scope });
-  Object.defineProperty(visible, "offsetHeight", { get: () => 40 });
-  const inactiveLayout = vi.fn(() => {
-    throw new Error("Inactive pane forced layout");
-  });
-  Object.defineProperty(inactive, "offsetParent", { get: inactiveLayout });
-  const focus = vi.fn();
-  const navigation = createNavigation(focus);
-  navigation.register("visible", visible);
-  navigation.register("inactive", inactive);
-  navigation.setScope?.(scope);
-  navigation.reset("visible");
-  navigation.focus();
-  expect(navigation.getSnapshot()).toBe("visible");
-  expect(focus).toHaveBeenCalledWith(visible);
-  expect(inactiveLayout).not.toHaveBeenCalled();
+it("passes a row in one step, whichever of its choices is on", () => {
+  navigation.move("down");
+  expect(navigation.getSnapshot()).toBe(rowKey("where"));
+  navigation.move("down");
+  expect(navigation.getSnapshot()).toBe("last");
+  navigation.move("up");
+  navigation.move("up");
+  expect(navigation.getSnapshot()).toBe("switch");
 });
 
-test("keeps rows apart while the scoped panel is still scaled in", () => {
-  // Settings drop out of the gear at a fifth of their size: screen boxes are small but offsetHeight is not.
-  const scope = document.createElement("div");
-  const items = [0, 1, 2].map(() => document.createElement("div"));
-  scope.append(...items);
-  document.body.append(scope);
-  items.forEach((item, index) => {
-    Object.defineProperty(item, "offsetParent", { get: () => scope });
-    Object.defineProperty(item, "offsetHeight", { get: () => 89 });
-    const top = 100 + index * 19;
-    vi.spyOn(item, "getBoundingClientRect").mockReturnValue({ top, bottom: top + 18, left: 0, right: 77 } as DOMRect);
-  });
-  const navigation = createNavigation(vi.fn());
-  items.forEach((item, index) => navigation.register("item" + index, item));
-  navigation.setScope?.(scope);
-  navigation.reset("item0");
-  navigation.move("down");
-  expect(navigation.getSnapshot()).toBe("item1");
+it("walks the choices only once he has gone in, and comes back onto the row", () => {
+  navigation.enter("where", "where:b");
+  navigation.move("left");
+  expect(navigation.getSnapshot()).toBe("where:c");
+  navigation.move("left");
+  expect(navigation.getSnapshot()).toBe("where:c");
+  expect(navigation.leave()).toBe(true);
+  expect(navigation.getSnapshot()).toBe(rowKey("where"));
+  expect(navigation.leave()).toBe(false);
+});
+
+it("takes a choice for its row when it is asked for from elsewhere", () => {
+  navigation.select("where:a");
+  expect(navigation.getSnapshot()).toBe(rowKey("where"));
+  navigation.reset("where:c");
+  navigation.focus();
+  expect(navigation.getSnapshot()).toBe(rowKey("where"));
 });

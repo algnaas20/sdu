@@ -34,20 +34,22 @@ export const SettingsField = ({
   title,
 }: Props) => (
   <section class={styles.field} hidden={hidden} data-settings-field data-on={on ? "true" : undefined}>
-    {icon && (
-      <span class={styles.icon}>
-        <Icon icon={icon} />
-      </span>
-    )}
-    <SettingsHeading class={styles.heading} title={title} description={description} variant="section">
-      {status !== undefined && (
-        <div class={styles.status} data-settings-field-status>
-          {status}
-        </div>
+    <div class={styles.line}>
+      {icon && (
+        <span class={styles.icon}>
+          <Icon icon={icon} />
+        </span>
       )}
-    </SettingsHeading>
-    <div class={styles.controls} data-settings-field-controls>
-      {children}
+      <SettingsHeading class={styles.heading} title={title} description={description} variant="section">
+        {status !== undefined && (
+          <div class={styles.status} data-settings-field-status>
+            {status}
+          </div>
+        )}
+      </SettingsHeading>
+      <div class={styles.controls} data-settings-field-controls>
+        {children}
+      </div>
     </div>
     {details !== undefined && (
       <div class={styles.details} hidden={detailsHidden} data-settings-field-details>

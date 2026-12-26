@@ -5,6 +5,7 @@ import type { SettingsSnapshot, WeatherLocation } from "../../../contracts/prefe
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { InputScopeContext } from "../../../shared/input/context";
 import { ChoiceOption } from "../../components/ChoiceOption/ChoiceOption";
+import { ControlGroup } from "../../components/ControlGroup/ControlGroup";
 import { SettingsField } from "../../components/SettingsField/SettingsField";
 import { SettingsHint } from "../../components/SettingsHint/SettingsHint";
 import { SettingsTextInput } from "../../components/SettingsTextInput/SettingsTextInput";
@@ -112,14 +113,16 @@ export const SaduCityField = ({
           </div>
         }
       >
-        <ChoiceOption
-          id="sadu-city:change"
-          onSelect={() => editor.toggle("sadu-city:query")}
-          controls="sadu-city-editor"
-          expanded={editor.editing}
-        >
-          {t(editor.editing ? "common.cancel" : "sadu.change")}
-        </ChoiceOption>
+        <ControlGroup id="sadu-city">
+          <ChoiceOption
+            id="sadu-city:change"
+            onSelect={() => editor.toggle("sadu-city:query")}
+            controls="sadu-city-editor"
+            expanded={editor.editing}
+          >
+            {t(editor.editing ? "common.cancel" : "sadu.change")}
+          </ChoiceOption>
+        </ControlGroup>
       </SettingsField>
     </InputScopeContext.Provider>
   );

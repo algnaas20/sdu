@@ -44,7 +44,7 @@ final class PrayerWatch {
     }
 
     static final String PLAN = "prayer-plan.json";
-    /** Written anew: show one now, "fajr" for the dawn's. */
+    /** Written anew: show the next one now. */
     static final String SAMPLE = "prayer-sample";
     private static final String FOLDER = "adhan";
     /** Later than this it is no longer the beginning of the prayer. */
@@ -138,16 +138,10 @@ final class PrayerWatch {
         main.postDelayed(look, next);
     }
 
-    /** The next one of its kind as if it began now, for the owner to see and hear it. */
+    /** The next one as if it began now, for the owner to see and hear it. */
     Moment sample() {
-        boolean fajr = "fajr".equals(CamStore.read(context, SAMPLE));
         JSONArray moments = plan.optJSONArray("moments");
-        for (int index = 0; moments != null && index < moments.length(); index++) {
-            if (moments.optJSONObject(index).optBoolean("fajr") == fajr) {
-                return read(moments.optJSONObject(index));
-            }
-        }
-        return null;
+        return moments == null || moments.length() == 0 ? null : read(moments.optJSONObject(0));
     }
 
     private Moment read(JSONObject from) {
@@ -157,7 +151,7 @@ final class PrayerWatch {
         moment.stop = words == null ? "" : words.optString("stop");
         moment.name = from.optString("name");
         moment.time = from.optString("time");
-        JSONObject sound = plan.optJSONObject(from.optBoolean("fajr") ? "fajr" : "usual");
+        JSONObject sound = plan.optJSONObject("usual");
         if (sound != null && sound.optString("url").startsWith("https://")) {
             File kept = file(sound.optString("url"));
             moment.sound = kept.isFile() ? kept.getPath() : sound.optString("url");
@@ -181,13 +175,11 @@ final class PrayerWatch {
         JSONObject wanted = plan;
         fetching = new Thread(() -> {
             Set<String> names = new HashSet<>();
-            for (String which : new String[] {"usual", "fajr"}) {
-                JSONObject sound = wanted.optJSONObject(which);
-                String url = sound == null ? "" : sound.optString("url");
-                if (url.startsWith("https://")) {
-                    names.add(file(url).getName());
-                    fetch(url);
-                }
+            JSONObject sound = wanted.optJSONObject("usual");
+            String url = sound == null ? "" : sound.optString("url");
+            if (url.startsWith("https://")) {
+                names.add(file(url).getName());
+                fetch(url);
             }
             File[] kept = new File(context.getFilesDir(), FOLDER).listFiles();
             for (File old : kept == null ? new File[0] : kept) {

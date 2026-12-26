@@ -30,7 +30,7 @@ export const TypedLink = ({ busy, onLink }: { busy: boolean; onLink(typed: typeo
       {field("user", t("cameras.user"))}
       {field("password", t("cameras.password"))}
       {field("address", t("cameras.address") + " · " + t("cameras.addressAuto"))}
-      <ControlGroup id="recorder-link">
+      <ControlGroup id="recorder-link" loose>
         <ChoiceOption id="recorder:link" inline busy={busy} onSelect={() => onLink(typed)}>
           {t("cameras.link")}
         </ChoiceOption>

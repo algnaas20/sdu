@@ -39,7 +39,7 @@ export const CastingSettings = ({ active }: { active: boolean }) => {
     return state.error === "failed" ? t("sadu.castFailed") : "";
   };
   return (
-    <SettingsGroup pairs>
+    <SettingsGroup>
       {KINDS.filter(({ kind }) => state[kind] !== undefined).map(({ kind, title, hint }) => (
         <SettingsField
           key={kind}

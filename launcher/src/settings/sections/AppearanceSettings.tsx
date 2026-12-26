@@ -33,7 +33,7 @@ export const AppearanceSettings = ({ settings, actions }: SettingsSectionProps) 
   const change = environment.settings.update;
   return (
     <>
-      <SettingsGroup pairs>
+      <SettingsGroup>
         <SettingsField title={t("sadu.homeTime")} icon={Clock} on={settings.showTime}>
           <SettingsToggle
             focusKey="home-time"

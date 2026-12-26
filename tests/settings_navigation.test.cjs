@@ -4,6 +4,7 @@ const { loadTypeScript } = require("./helpers/load_typescript.cjs");
 const { createNavigation } = loadTypeScript("launcher/src/shared/navigation/createNavigation.ts");
 
 const element = (top, left, height = 50) => ({
+  dataset: {},
   offsetParent: {},
   offsetTop: top,
   offsetLeft: left,

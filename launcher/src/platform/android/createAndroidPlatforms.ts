@@ -41,7 +41,7 @@ export interface SduAndroidBridge extends AndroidCameraBridge, AndroidUpdateBrid
   /** When to call to prayer over other apps: JSON of shared/prayer/prayerCall.ts, PrayerPlan. */
   prayerPlan(plan: string): void;
   /** Shows the next one now, for the owner to see and hear it. */
-  prayerSample(fajr: boolean): void;
+  prayerSample(): void;
   /** True while the app itself calls, over Home as well. */
   prayersEverywhere(): boolean;
   /** True when the last `allow()` came to nothing: refused, no answer, or network debugging is off. */
@@ -212,7 +212,7 @@ export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
     prayers: {
       configure: (plan) => bridge.prayerPlan(JSON.stringify(plan)),
       everywhere: () => bridge.prayersEverywhere(),
-      sample: (fajr) => bridge.prayerSample(fajr),
+      sample: () => bridge.prayerSample(),
     },
     casting: {
       open: (kind) => bridge.openCasting(kind),

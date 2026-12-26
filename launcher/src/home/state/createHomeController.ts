@@ -4,6 +4,7 @@ import { getHomeLayout } from "../../shared/homeLayout";
 import type { MessageKey } from "../../shared/i18n/catalogues";
 import { createInputScope } from "../../shared/input/createInputScope";
 import { focusControl } from "../../shared/navigation/focusControl";
+import { type Arrow, type Box, straightStep } from "../../shared/navigation/straightStep";
 import { createStore } from "../../shared/state/createStore";
 import { tvSystem } from "../../shared/tvSystem";
 import { cameraOfKey } from "../components/CamerasCard/cameraKeys";
@@ -21,13 +22,11 @@ import {
 } from "../saduApps";
 import type { HomeEnvironment, HomeMenuChoice, HomeState, Page } from "../types";
 
-import { cameraStep, type Stop } from "./cameraStep";
 import { revealHorizontalItem } from "./horizontalScroll";
 
 const HEADER_KEYS = ["gear", "samsung-home-shortcut"] as const;
 // The update label sits between the gear and the Samsung button and joins the row only while it can be pressed.
 const UPDATE_KEY = "sdu-update";
-const PRAYER_LEFT_SOURCES = new Set<string>([...TEAM_KEYS, "samsung-home-shortcut"]);
 // Reserve 16px for the focus outline beyond the 112px top and 80px bottom fades.
 const TOP_SCROLL_CLEARANCE = 128;
 const BOTTOM_SCROLL_CLEARANCE = 96;
@@ -97,52 +96,6 @@ const moveItem = (items: readonly string[], from: number, to: number, item: stri
   return [...remaining.slice(0, to), item, ...remaining.slice(to)];
 };
 
-const getVerticalColumn = ({
-  rows,
-  row,
-  target,
-  selected,
-  page,
-  nodes,
-  getViewport,
-}: {
-  rows: Rows;
-  row: number;
-  target: number;
-  selected: string;
-  page: Page;
-  nodes: ReadonlyMap<string, HTMLElement>;
-  getViewport(key: string): HTMLElement | null;
-}) => {
-  if (target === 0) {
-    return rows[0].indexOf(page === "home" ? "home-tab" : "apps-tab");
-  }
-  if (row === 0) {
-    return 0;
-  }
-  const column = row === 0 ? 0 : rows[row].indexOf(selected);
-  if (!getViewport(selected) && !getViewport(rows[target][0])) {
-    return column;
-  }
-  const from = nodes.get(selected)?.getBoundingClientRect();
-  if (!from) {
-    return column;
-  }
-  const bounds = getViewport(rows[target][0])?.getBoundingClientRect();
-  const nearest = rows[target].reduce(
-    (nearest, key, column) => {
-      const rect = nodes.get(key)?.getBoundingClientRect();
-      if (!rect || (bounds && (rect.right <= bounds.left || rect.left >= bounds.right))) {
-        return nearest;
-      }
-      const distance = Math.abs(rect.left + rect.right - from.left - from.right);
-      return distance < nearest.distance ? { column, distance } : nearest;
-    },
-    { column, distance: Infinity },
-  );
-  return nearest.column;
-};
-
 // Remote transactions publish state synchronously; Preact owns every rendered node.
 // No app/service commands are reimplemented here.
 export const createHomeController = (
@@ -170,45 +123,16 @@ export const createHomeController = (
   let started = false;
   let navigated = false;
   let saduFocusSet = false;
-  // The right column of the Sadu home, top to bottom, without the cards the owner hid.
-  const rightCards = () => {
-    const preferences = settings.getSnapshot();
-    return [
-      ...(preferences.showWeather ? ["sadu-weather"] : []),
-      ...(preferences.saduShowMatches ? TEAM_KEYS.slice(0, preferences.saduTeams.length) : []),
-    ];
-  };
-  const stops = (keys: readonly string[]) =>
-    keys.reduce<Stop[]>((found, key) => {
-      const rect = nodes.get(key)?.getBoundingClientRect();
-      return rect ? [...found, { key, left: rect.left, right: rect.right }] : found;
-    }, []);
   const cameraKeys = () => [...nodes.keys()].filter((key) => cameraOfKey(key) !== undefined);
-  const stepOverCameras = (code: number, selected: string) => {
-    const keys = cameraKeys();
-    const K = runtime.config.KEY;
-    const arrow = ([
-      [K.LEFT, "left"],
-      [K.RIGHT, "right"],
-      [K.UP, "up"],
-      [K.DOWN, "down"],
-    ] as const).find(([known]) => known === code)?.[1];
-    if (!keys.length || !arrow) {
-      return undefined;
-    }
-    const preferences = settings.getSnapshot();
-    return cameraStep({
-      arrow,
-      selected,
-      cameras: stops(keys),
-      place: preferences.saduCameraPlace,
-      prayer: preferences.saduShowPrayer ? "sadu-prayer" : undefined,
-      weather: preferences.showWeather ? "sadu-weather" : undefined,
-      matches: rightCards().filter((key) => key !== "sadu-weather"),
-      dock: stops(dockKeys()),
-    });
+  const ARROWS: Readonly<Partial<Record<number, Arrow>>> = {
+    [runtime.config.KEY.LEFT]: "left",
+    [runtime.config.KEY.RIGHT]: "right",
+    [runtime.config.KEY.UP]: "up",
+    [runtime.config.KEY.DOWN]: "down",
   };
-  let prayerReturn = "sadu-weather";
+  const BACK: Readonly<Record<Arrow, Arrow>> = { up: "down", down: "up", left: "right", right: "left" };
+  /** The last step: the arrow against it leads back to where it came from. */
+  let came: { readonly from: string; readonly to: string; readonly arrow: Arrow } | undefined;
   const cancelPress = () => {
     if (timer !== undefined) {
       window.clearTimeout(timer);
@@ -283,7 +207,6 @@ export const createHomeController = (
     // Weather first in both languages: it stands above the matches, so the way up from them ends on it. Sideways the
     // places themselves decide.
     const saduRows = [
-      // Where the cameras lead to and are reached from is cameraStep's.
       [
         ...(preferences.showWeather ? ["sadu-weather"] : []),
         ...cameraKeys(),
@@ -440,7 +363,14 @@ export const createHomeController = (
     endMove();
     const firstApp = libraryApps(inventory.getSnapshot().apps, homeIds())[0];
     const firstDock = dockKeys()[0];
-    const firstSource = inventory.getSnapshot().inputs[0];
+    // Straight down from the app he stood on: the inputs share the width of the screen among them.
+    const sources = inventory.getSnapshot().inputs;
+    const above = libraryEntry ? nodes.get(state.getSnapshot().selected)?.getBoundingClientRect() : undefined;
+    const width = document.documentElement.clientWidth || 1;
+    const across = above ? (above.left + above.right) / 2 / width : 0;
+    const share = document.documentElement.dir === "rtl" ? 1 - across : across;
+    const under = above ? Math.max(0, Math.min(sources.length - 1, Math.floor(share * sources.length))) : 0;
+    const firstSource = sources[under];
     const homeKey = fromDock ?? firstDock ?? "gear";
     let selected = homeKey;
     if (libraryEntry && firstSource) {
@@ -552,6 +482,47 @@ export const createHomeController = (
     }
     focus();
   };
+  const placeOf = (key: string): Box | undefined => {
+    const rect = nodes.get(key)?.getBoundingClientRect();
+    return rect && rect.width > 0 ? rect : undefined;
+  };
+  /** One rule for Home and for the page of the apps: straight on to what stands that way, and back the way he came. */
+  const step = (all: Rows, selected: string, arrow: Arrow): string | undefined => {
+    if (came && came.to === selected && BACK[came.arrow] === arrow && nodes.has(came.from)) {
+      return came.from;
+    }
+    const from = placeOf(selected);
+    if (!from) {
+      return undefined;
+    }
+    // Along a row of apps only the row is measured: a held key runs through it.
+    const own = all.find((row) => row.includes(selected));
+    const sideways = arrow === "left" || arrow === "right";
+    const among = (
+      sideways && own && selected.startsWith("app:")
+        ? own
+        : all.reduce<readonly string[]>((keys, row) => [...keys, ...row], [])
+    )
+      .filter((key) => key !== selected)
+      .reduce<{ readonly key: string; readonly box: Box }[]>((found, key) => {
+        const box = placeOf(key);
+        return box ? [...found, { key, box }] : found;
+      }, []);
+    // Down there is always a row; up from the apps the cards may stand beside the line.
+    const aside =
+      arrow === "down" || (own !== undefined && dockKeys().includes(selected)) || state.getSnapshot().page === "apps";
+    const found = straightStep(
+      from,
+      among.map(({ box }) => box),
+      arrow,
+      aside,
+    );
+    if (found !== undefined) {
+      return among[found].key;
+    }
+    // Nothing stands above the cameras and the prayer card; the gear is the way out at the top, and down leads back.
+    return arrow === "up" && state.getSnapshot().page === "home" && !all[0].includes(selected) ? "gear" : undefined;
+  };
   const K = runtime.config.KEY;
   const keydown = (code: number, event: Pick<KeyboardEvent, "preventDefault">) =>
     transaction(() => {
@@ -625,91 +596,33 @@ export const createHomeController = (
         focus();
         return;
       }
-      const camera = current.page === "home" ? stepOverCameras(code, current.selected) : undefined;
-      if (camera) {
-        select(camera, code === K.LEFT || code === K.RIGHT);
-        return;
-      }
-      if (code === K.LEFT && PRAYER_LEFT_SOURCES.has(current.selected) && settings.getSnapshot().saduShowPrayer) {
-        prayerReturn = current.selected;
-        if (current.page === "apps") {
-          showPage("home", false, "sadu-prayer");
-        } else {
-          select("sadu-prayer", true);
-        }
-        return;
-      }
-      if (current.page === "home" && current.selected === "sadu-prayer" && code === K.RIGHT) {
-        const right = rightCards();
-        const back = right.includes(prayerReturn) || prayerReturn === "samsung-home-shortcut" ? prayerReturn : right[0];
-        if (back) {
-          select(back, true);
-        }
-        return;
-      }
-      const horizontal = code === K.LEFT || code === K.RIGHT;
-      if (horizontal) {
-        const from = nodes.get(current.selected)?.getBoundingClientRect();
-        if (!from) {
-          return;
-        }
-        const center = from.left + from.width / 2;
-        const direction = code === K.RIGHT ? 1 : -1;
-        let distance = Infinity;
-        let next = "";
-        for (const key of all[row]) {
-          if (key === current.selected) {
-            continue;
-          }
-          const rect = nodes.get(key)?.getBoundingClientRect();
-          if (!rect) {
-            continue;
-          }
-          const step = direction * (rect.left + rect.width / 2 - center);
-          if (step > 2 && step < distance) {
-            next = key;
-            distance = step;
-          }
-        }
-        if (next) {
-          select(next, true);
-        }
+      const arrow = ARROWS[code];
+      if (!arrow) {
         return;
       }
       // With nothing in the dock the last row leads on to the apps by itself.
       const lowest = dockKeys().length ? dockKeys().includes(current.selected) : row === all.length - 1;
       if (current.page === "home" && lowest && code === K.DOWN) {
+        const from = current.selected;
         showPage("apps", true);
+        came = { from, to: state.getSnapshot().selected, arrow };
         return;
       }
       if (current.page === "apps" && code === K.UP && dockKeys().includes(current.selected)) {
-        const right = rightCards();
-        showPage(
-          "home",
-          false,
-          right[right.length - 1] ?? (settings.getSnapshot().saduShowPrayer ? "sadu-prayer" : "gear"),
-        );
+        // The same row of apps, at the foot of Home.
+        showPage("home", false, current.selected);
         return;
       }
-      const target = row + delta;
-      if (target < 0 || target >= all.length) {
+      const next = step(all, current.selected, arrow);
+      if (!next) {
         return;
       }
-      const column = getVerticalColumn({
-        rows: all,
-        row,
-        target,
-        selected: current.selected,
-        page: current.page,
-        nodes,
-        getViewport: (key) => getScroller(key)?.viewport || null,
-      });
-      const next = all[target][Math.max(0, Math.min(all[target].length - 1, column))];
-      if (current.page === "apps" && code === K.UP && dockKeys().includes(next)) {
+      if (current.page === "apps" && arrow === "up" && dockKeys().includes(next)) {
         showPage("home", false, next);
-      } else {
-        select(next);
+        return;
       }
+      came = { from: current.selected, to: next, arrow };
+      select(next, arrow === "left" || arrow === "right");
     });
   const keyup = (code: number) => {
     if (code !== K.ENTER) {

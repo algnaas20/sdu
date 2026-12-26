@@ -20,14 +20,3 @@
     border-top: 1px solid var(--settings-divider);
   }
 }
-
-.pairs {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-gap: 10px;
-
-  > * {
-    border-radius: 26px;
-    background: var(--settings-card);
-  }
-}

@@ -1,4 +1,20 @@
+/* The stop of the row: it lies over the whole line, under its choices. */
+.row {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  border-radius: 26px;
+  transition: background-color var(--motion-duration-feedback) linear;
+
+  &[data-focused="true"] {
+    background: var(--choice-focused-surface);
+  }
+}
+
 .group {
+  position: relative;
   display: flex;
   justify-content: flex-end;
   max-width: 100%;

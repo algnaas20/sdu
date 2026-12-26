@@ -4,6 +4,7 @@ import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
 import { useStore } from "../../shared/hooks/useStore";
 import { useTranslation } from "../../shared/i18n/useTranslation";
 import type { Direction } from "../../shared/navigation/createNavigation";
+import { enterRow } from "../components/ControlGroup/row";
 import { categories } from "../layout/categories";
 import type { SettingsInventorySnapshot } from "../types";
 
@@ -157,7 +158,14 @@ export const useSettingsNavigation = (
         }
         if (code === K.BACK || code === K.ESC) {
           event.preventDefault();
-          flushSync(() => drawer.set({ ...currentDrawer, expanded: false }));
+          flushSync(() => {
+            // From among the choices onto their row, from there to the sections.
+            if (navigation.leave()) {
+              navigation.focus();
+            } else {
+              drawer.set({ ...currentDrawer, expanded: false });
+            }
+          });
           return;
         }
         const role = current?.getAttribute("role");
@@ -171,20 +179,23 @@ export const useSettingsNavigation = (
         if (direction) {
           event.preventDefault();
           flushSync(() => {
-            navigation.move(direction);
-            if (direction === "up" || direction === "down") {
-              // Onto a bar of choices: at the one that is chosen, wherever he came from.
-              const next = navigation.current();
-              const bar = next?.closest("[data-columns]");
-              const chosen = bar?.querySelector<HTMLElement>('[data-key][aria-pressed="true"]');
-              if (chosen && chosen !== next && bar !== current?.closest("[data-columns]")) {
-                navigation.select(chosen.dataset.key);
-                navigation.focus();
-              }
+            const row = current?.dataset.rowOf;
+            if (code === into && row !== undefined && enterRow(navigation, row)) {
+              navigation.focus();
+              return;
             }
-            // Nothing further that way: back to the rail.
+            const inside = current?.dataset.inside !== undefined;
+            if (inside && (direction === "up" || direction === "down")) {
+              navigation.leave();
+            }
+            navigation.move(direction);
+            // Nothing further that way: out of the choices onto their row, or from the row back to the sections.
             if (code === out && navigation.current() === current) {
-              drawer.set({ ...currentDrawer, expanded: false });
+              if (navigation.leave()) {
+                navigation.focus();
+              } else {
+                drawer.set({ ...currentDrawer, expanded: false });
+              }
             }
           });
         }

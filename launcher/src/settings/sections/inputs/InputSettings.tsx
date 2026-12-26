@@ -25,7 +25,7 @@ export const InputSettings = ({ settings, actions, inputs, selectedPorts, slotsU
   const samsung = tvSystem().samsungFeatures;
   return (
     <>
-      <SettingsGroup pairs>
+      <SettingsGroup>
         {samsung && (
           <SettingsField
             title={t("inputs.liveTv")}
@@ -67,7 +67,6 @@ export const InputSettings = ({ settings, actions, inputs, selectedPorts, slotsU
         id="hdmi-keep-visible"
         label={t("inputs.keepVisible")}
         hidden={!settings.hideDisconnectedHdmi}
-        pairs
       >
         {inputs
           .filter((input) => /^HDMI \d+$/.test(input.port))
@@ -92,7 +91,7 @@ export const InputSettings = ({ settings, actions, inputs, selectedPorts, slotsU
             );
           })}
       </SettingsGroup>
-      <SettingsGroup label={t("sadu.sourcePins")} pairs>
+      <SettingsGroup label={t("sadu.sourcePins")}>
         {inputs.map((input) => {
           const pinned = selectedPorts
             ? selectedPorts.includes(input.port)

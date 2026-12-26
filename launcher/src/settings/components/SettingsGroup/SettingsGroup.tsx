@@ -7,15 +7,13 @@ interface Props {
   hidden?: boolean;
   id?: string;
   label?: string;
-  /** Short rows, two beside each other. */
-  pairs?: boolean;
 }
 
 /** Rows that belong together, on one card. */
-export const SettingsGroup = ({ children, hidden, id, label, pairs }: Props) => (
+export const SettingsGroup = ({ children, hidden, id, label }: Props) => (
   <section class={styles.group} hidden={hidden} aria-label={label}>
     {label && <h3 class={styles.label}>{label}</h3>}
-    <div id={id} class={pairs ? styles.pairs : styles.card}>
+    <div id={id} class={styles.card}>
       {children}
     </div>
   </section>

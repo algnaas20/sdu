@@ -11,8 +11,8 @@ import { tvSystem } from "../../../shared/tvSystem";
 import styles from "./PrayerCall.module.css";
 
 const TRY_CALL = "sadu-prayer-try";
-/** Settings ask to see and hear it at once: the dawn's own adhan, or the one of the other prayers. */
-export const tryCall = (fajr: boolean) => window.dispatchEvent(new CustomEvent(TRY_CALL, { detail: fajr }));
+/** Settings ask to see and hear it at once. */
+export const tryCall = () => window.dispatchEvent(new Event(TRY_CALL));
 const LONG_MS = 2 ** 31 - 1;
 
 /**
@@ -73,14 +73,13 @@ export const PrayerCall = ({ onCalling, plan }: { onCalling(calling: boolean): v
   }, [plan]);
 
   useEffect(() => {
-    const look = ({ detail }: Event & { detail?: boolean }) => {
-      const fajr = detail === true;
+    const look = () => {
       const prayers = tvSystem().prayers;
       if (prayers?.sample && prayers.everywhere()) {
-        prayers.sample(fajr);
+        prayers.sample();
         return;
       }
-      const first = latest.current.moments.find((one) => one.fajr === fajr);
+      const first = latest.current.moments[0];
       if (first) {
         setMoment({ ...first });
       }
@@ -96,7 +95,7 @@ export const PrayerCall = ({ onCalling, plan }: { onCalling(calling: boolean): v
     onCalling(true);
     setPart(0);
     const over = () => setMoment(undefined);
-    const sound = moment.fajr ? latest.current.fajr : latest.current.usual;
+    const sound = latest.current.usual;
     let timer = 0;
     const quiet = () => {
       window.clearTimeout(timer);
@@ -128,7 +127,7 @@ export const PrayerCall = ({ onCalling, plan }: { onCalling(calling: boolean): v
   if (!moment) {
     return null;
   }
-  const by = (moment.fajr ? plan.fajr : plan.usual)?.by;
+  const by = plan.usual?.by;
   return createPortal(
     <aside class={styles.call} role="alert" data-prayer-call>
       <GlassSurface depth={0.16} />

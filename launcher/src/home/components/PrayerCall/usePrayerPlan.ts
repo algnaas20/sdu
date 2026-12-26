@@ -35,14 +35,13 @@ export const usePrayerPlan = (preferences: SettingsSnapshot, now: number): Praye
   );
   useEffect(() => tvSystem().prayers?.configure(plan), [plan]);
   const usual = plan.usual?.url;
-  const fajr = plan.fajr?.url;
   useEffect(() => {
-    if (alerts === "off" || !usual || !fajr || tvSystem().prayers?.everywhere()) {
+    if (alerts === "off" || !usual || tvSystem().prayers?.everywhere()) {
       return;
     }
     // Home comes first; the recording has time until the next prayer.
-    const timer = window.setTimeout(() => void keepAdhans([usual, fajr]), FETCH_AFTER_MS);
+    const timer = window.setTimeout(() => void keepAdhans([usual]), FETCH_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [alerts, fajr, usual]);
+  }, [alerts, usual]);
   return plan;
 };

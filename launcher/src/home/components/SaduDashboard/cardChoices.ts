@@ -17,7 +17,7 @@ const next = <T>(all: readonly T[], now: T) => all[(all.indexOf(now) + 1) % all.
 // The apps he leaves out are chosen from a list, and that is in the settings.
 const PLACES = ["off", "all", "home"] as const;
 const voiceKeys = (adhan: Adhan): readonly MessageKey[] => {
-  const sound = adhanSound(adhan, false);
+  const sound = adhanSound(adhan);
   return sound ? adhanKeys(sound) : ["prayer.adhanNone"];
 };
 

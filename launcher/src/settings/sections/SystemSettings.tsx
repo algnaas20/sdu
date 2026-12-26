@@ -120,7 +120,7 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
           )}
         </SettingsField>
       </SettingsGroup>
-      <SettingsGroup pairs>
+      <SettingsGroup>
         {samsung && (
           <>
             <SettingsField

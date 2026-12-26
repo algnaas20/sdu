@@ -63,19 +63,19 @@ export const RemoteSettings = ({ settings }: Pick<SettingsSectionProps, "setting
         </SettingsField>
         {/* The remote's app keys run in the Samsung watcher. */}
         {samsung && (
-            <SettingsField
-              title={t("sadu.remoteRemap")}
-              description={t("sadu.remoteRemapHint")}
-              icon={Grid2x2}
-              on={settings.saduRemoteRemap}
-            >
-              <SettingsToggle
-                focusKey="sadu-remote-remap"
-                label={t("sadu.remoteRemap")}
-                checked={settings.saduRemoteRemap}
-                onChange={(saduRemoteRemap) => environment.settings.update({ saduRemoteRemap })}
-              />
-            </SettingsField>
+          <SettingsField
+            title={t("sadu.remoteRemap")}
+            description={t("sadu.remoteRemapHint")}
+            icon={Grid2x2}
+            on={settings.saduRemoteRemap}
+          >
+            <SettingsToggle
+              focusKey="sadu-remote-remap"
+              label={t("sadu.remoteRemap")}
+              checked={settings.saduRemoteRemap}
+              onChange={(saduRemoteRemap) => environment.settings.update({ saduRemoteRemap })}
+            />
+          </SettingsField>
         )}
       </SettingsGroup>
       {/* Android lets SDU hear these keys only once the owner has allowed it. */}
