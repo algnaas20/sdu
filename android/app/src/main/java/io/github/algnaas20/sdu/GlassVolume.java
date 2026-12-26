@@ -11,7 +11,12 @@ import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.util.Random;
+import java.util.regex.Pattern;
 
 /**
  * The volume in SDU's look, as on the Samsung (sdu/watcher/menu/VolumeBar.cs): a slim drop of glass at the left edge
@@ -34,6 +39,7 @@ final class GlassVolume {
     private static final int BY_ITSELF_MS = 90;
     /** So many presses it did nothing: from then on ours comes at once. */
     private static final int LEARNED = 3;
+    private static final Pattern DOWN = Pattern.compile("KeyDowns: [1-9]");
 
     private static final int MARK = 68;
     private static final int MARK_LEFT = 25;
@@ -71,6 +77,7 @@ final class GlassVolume {
     private long wentAt;
     private int quiet;
     private int held;
+    private boolean following;
     private int turn;
     private final Runnable hide = this::hide;
 
@@ -86,11 +93,12 @@ final class GlassVolume {
         @Override
         public void onReceive(Context from, Intent intent) {
             // TCL's Android 14 never lets an app hear the volume keys. Its own bar is hidden, so ours comes with the change.
-            if (wanted && KeyAccess.barHidden(context)
-                    && intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) == AudioManager.STREAM_MUSIC
-                    && intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", 0)
-                    != intent.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", 0)) {
+            int now = intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_VALUE", 0);
+            int before = intent.getIntExtra("android.media.EXTRA_PREV_VOLUME_STREAM_VALUE", now);
+            if (wanted && now != before && KeyAccess.barHidden(context)
+                    && intent.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) == AudioManager.STREAM_MUSIC) {
                 open();
+                follow(now > before ? KeyEvent.KEYCODE_VOLUME_UP : KeyEvent.KEYCODE_VOLUME_DOWN);
             }
             say();
         }
@@ -185,6 +193,49 @@ final class GlassVolume {
         }
         press(code);
         main.postDelayed(() -> again(code, mine, since), AGAIN_MS);
+    }
+
+    /**
+     * A held volume key we never hear: while an app filters keys the TV turns one step and no more. But it knows which keys
+     * are down, so as long as one is, the steps go on from here.
+     */
+    private void follow(int code) {
+        if (held != 0 || following) {
+            return;
+        }
+        following = true;
+        Thread steps = new Thread(() -> {
+            try {
+                Thread.sleep(HOLD_MS);
+                for (int step = 0; step < 200 && keyDown(); step++) {
+                    main.post(() -> press(code));
+                    // The question itself takes a moment: two steps for each.
+                    Thread.sleep(AGAIN_MS * 2 / 3);
+                    main.post(() -> press(code));
+                }
+            } catch (InterruptedException | IOException end) {
+                // The next press begins anew.
+            }
+            // What the last step changed is told a moment later, and is no new press.
+            main.postDelayed(() -> following = false, BY_ITSELF_MS * 2);
+        }, "sdu-volume");
+        steps.setDaemon(true);
+        steps.start();
+    }
+
+    /** Needs the right to dump, which SDU gives itself with the others. */
+    private static boolean keyDown() throws IOException {
+        Process asks = new ProcessBuilder("dumpsys", "input").redirectErrorStream(true).start();
+        try (BufferedReader lines = new BufferedReader(new InputStreamReader(asks.getInputStream(), StandardCharsets.UTF_8))) {
+            for (String line = lines.readLine(); line != null; line = lines.readLine()) {
+                if (DOWN.matcher(line).find()) {
+                    return true;
+                }
+            }
+            return false;
+        } finally {
+            asks.destroy();
+        }
     }
 
     private int now() {
