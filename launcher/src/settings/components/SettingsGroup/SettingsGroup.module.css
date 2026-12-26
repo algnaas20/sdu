@@ -1,0 +1,33 @@
+.group {
+  & + & {
+    margin-top: 12px;
+  }
+}
+
+.label {
+  margin: 0;
+  padding: 4px 18px 8px;
+  color: var(--sadu-gold);
+  font-size: 21px;
+  font-weight: 500;
+}
+
+.card {
+  border-radius: 26px;
+  background: var(--settings-card);
+
+  > * + * {
+    border-top: 1px solid var(--settings-divider);
+  }
+}
+
+.pairs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-gap: 10px;
+
+  > * {
+    border-radius: 26px;
+    background: var(--settings-card);
+  }
+}

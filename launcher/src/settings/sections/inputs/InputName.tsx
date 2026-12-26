@@ -1,3 +1,5 @@
+import { PencilLine } from "lucide-preact";
+
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { SettingsField } from "../../components/SettingsField/SettingsField";
 import { SettingsTextInput } from "../../components/SettingsTextInput/SettingsTextInput";
@@ -15,7 +17,7 @@ interface Props {
 export const InputName = ({ port, name, placeholder, actions }: Props) => {
   const { t } = useTranslation();
   return (
-    <SettingsField title={port}>
+    <SettingsField title={port} icon={PencilLine}>
       <SettingsTextInput
         focusKey={"name:" + port}
         value={name || ""}

@@ -1,17 +1,34 @@
 .help {
-  border-top: 1px solid var(--border-control);
-  padding: 18px 2px 0;
   display: flex;
-  justify-content: center;
-  flex-wrap: wrap;
-  font-size: 19px;
+  flex: 0 0 72px;
+  align-items: center;
+  box-sizing: border-box;
+  height: 72px;
+  margin: 0 18px;
+  border-top: 1px solid var(--settings-divider);
   color: var(--settings-muted);
+  font-size: 20px;
+  line-height: 1.35;
+}
+
+.words {
+  margin: 0;
+  animation: say var(--motion-duration-enter) linear;
+}
+
+@keyframes say {
+  from {
+    opacity: 0.2;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 .command {
   display: inline-flex;
   align-items: center;
-  margin: 0 10px;
+  -webkit-margin-end: 26px;
 }
 
 .icon {
@@ -19,6 +36,6 @@
   height: 20px;
 
   &:last-of-type {
-    margin-right: 3px;
+    -webkit-margin-end: 5px;
   }
 }

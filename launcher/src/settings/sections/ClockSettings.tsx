@@ -42,7 +42,7 @@ export const ClockSettings = ({ settings, actions, clock, openedAt }: Props) => 
   const now = new Date(openedAt);
   return (
     <>
-      <SettingsField title={t("clock.layout")} topAligned>
+      <SettingsField title={t("clock.layout")}>
         <ChoiceGroup
           id="clock-layouts"
           label={t("clock.layout")}
@@ -76,7 +76,6 @@ export const ClockSettings = ({ settings, actions, clock, openedAt }: Props) => 
               <ChoiceOption
                 key={format}
                 id={"time:" + format}
-                fill
                 selected={settings.showTime !== false && settings.timeFormat === format}
                 onSelect={() => actions.setTimeFormat(format)}
                 ariaLabel={t("clock.timeExample", { time: example, hours: format })}
@@ -95,13 +94,12 @@ export const ClockSettings = ({ settings, actions, clock, openedAt }: Props) => 
           onChange={actions.setDateVisible}
         />
       </SettingsField>
-      <SettingsField title={t("clock.dateFormat")} hidden={!isDateVisible(settings)} topAligned>
+      <SettingsField title={t("clock.dateFormat")} hidden={!isDateVisible(settings)}>
         <ControlGroup id="date-formats" label={t("clock.dateFormat")}>
           {clock.DATE_FORMATS.filter((format) => format.id !== "none").map((format) => (
             <ChoiceOption
               key={format.id}
               id={"date:" + format.id}
-              fill
               selected={settings.dateFormat === format.id}
               onSelect={() => actions.setDateFormat(format.id)}
             >

@@ -26,7 +26,6 @@
         <provider android:authorities="com.tcl.settings.slice" />
         <package android:name="com.android.tv.settings" />
         <package android:name="com.tcl.settings" />
-        <package android:name="com.tcl.suspension" />
         <package android:name="com.tcl.tv" />
         <intent>
             <action android:name="android.intent.action.MAIN" />

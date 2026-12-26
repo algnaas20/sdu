@@ -1,3 +1,4 @@
+import { Shield } from "lucide-preact";
 import { flushSync } from "preact/compat";
 import { useLayoutEffect, useMemo, useState } from "preact/hooks";
 
@@ -57,10 +58,10 @@ export const SaduTeamField = ({
     <InputScopeContext.Provider value={editor.inputScope}>
       <SettingsField
         title={title}
-        description={named(team)}
+        icon={Shield}
+        status={named(team)}
         hidden={!settings.saduShowMatches}
         detailsHidden={!editor.editing}
-        fullWidthDetails
         details={
           <div id={id + "-editor"} class={styles.editor} hidden={!editor.editing}>
             <SettingsHint>{t("sadu.countryStep", { country: named(country) })}</SettingsHint>
@@ -129,17 +130,14 @@ export const SaduTeamField = ({
           </div>
         }
       >
-        <div class={styles.change}>
-          <ChoiceOption
-            fill
-            id={id + ":change"}
-            onSelect={() => editor.toggle(id + ":team")}
-            controls={id + "-editor"}
-            expanded={editor.editing}
-          >
-            {t(editor.editing ? "common.cancel" : "sadu.change")}
-          </ChoiceOption>
-        </div>
+        <ChoiceOption
+          id={id + ":change"}
+          onSelect={() => editor.toggle(id + ":team")}
+          controls={id + "-editor"}
+          expanded={editor.editing}
+        >
+          {t(editor.editing ? "common.cancel" : "sadu.change")}
+        </ChoiceOption>
       </SettingsField>
     </InputScopeContext.Provider>
   );

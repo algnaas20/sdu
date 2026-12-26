@@ -1,8 +1,10 @@
+import { Cast } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { type CastingState, type CastKind, tvSystem } from "../../../shared/tvSystem";
 import { SettingsField } from "../../components/SettingsField/SettingsField";
+import { SettingsGroup } from "../../components/SettingsGroup/SettingsGroup";
 import { SettingsToggle } from "../../components/SettingsToggle/SettingsToggle";
 
 const KINDS = [
@@ -37,9 +39,16 @@ export const CastingSettings = ({ active }: { active: boolean }) => {
     return state.error === "failed" ? t("sadu.castFailed") : "";
   };
   return (
-    <>
+    <SettingsGroup pairs>
       {KINDS.filter(({ kind }) => state[kind] !== undefined).map(({ kind, title, hint }) => (
-        <SettingsField key={kind} title={t(title)} description={[t(hint), status(kind)].filter(Boolean).join(" ")}>
+        <SettingsField
+          key={kind}
+          title={t(title)}
+          description={t(hint)}
+          icon={Cast}
+          on={state[kind] === true}
+          status={status(kind) || undefined}
+        >
           <SettingsToggle
             focusKey={"cast-" + kind}
             label={t(title)}
@@ -51,6 +60,6 @@ export const CastingSettings = ({ active }: { active: boolean }) => {
           />
         </SettingsField>
       ))}
-    </>
+    </SettingsGroup>
   );
 };

@@ -16,7 +16,8 @@ import java.util.Random;
 /**
  * The volume in SDU's look, as on the Samsung (sdu/watcher/menu/VolumeBar.cs): a slim drop of glass at the left edge
  * whose Sadu band is woven higher as it gets louder, and while the sound is off a small mark that says so. With
- * headphones, a soundbar or a receiver the TV's own bar stays: it knows their names and what they can do.
+ * headphones, a soundbar or a receiver the TV's own bar stays: it knows their names and what they can do, unless that
+ * bar is hidden (KeyAccess).
  */
 final class GlassVolume {
     private static final int ROOM = 36;
@@ -29,6 +30,10 @@ final class GlassVolume {
     private static final int REST_MS = 2200;
     private static final int HOLD_MS = 380;
     private static final int AGAIN_MS = 60;
+    /** Some TVs (TCL G05) turn the volume by the first press themselves, whoever takes the key. So long it may take. */
+    private static final int BY_ITSELF_MS = 90;
+    /** So many presses it did nothing: from then on ours comes at once. */
+    private static final int LEARNED = 3;
 
     private static final int MARK = 68;
     private static final int MARK_LEFT = 25;
@@ -55,6 +60,11 @@ final class GlassVolume {
     private double slide;
     private int level = -1;
     private boolean silent;
+    /** What was read last, and the way it went since without us: the TV's own answer to the press on its way here. */
+    private int known = -1;
+    private int went;
+    private long wentAt;
+    private int quiet;
     private int held;
     private int turn;
     private final Runnable hide = this::hide;
@@ -114,6 +124,9 @@ final class GlassVolume {
         if (!wanted || audio.isVolumeFixed()) {
             return false;
         }
+        if (KeyAccess.barHidden(context)) {
+            return true;
+        }
         for (AudioDeviceInfo device : audio.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
             switch (device.getType()) {
                 case AudioDeviceInfo.TYPE_BLUETOOTH_A2DP:
@@ -135,7 +148,11 @@ final class GlassVolume {
     void down(int code) {
         held = code;
         int mine = ++turn;
-        press(code);
+        if (code == KeyEvent.KEYCODE_VOLUME_MUTE) {
+            press(code);
+        } else {
+            first(code);
+        }
         if (code != KeyEvent.KEYCODE_VOLUME_MUTE) {
             main.postDelayed(() -> again(code, mine, SystemClock.uptimeMillis()), HOLD_MS);
         }
@@ -156,6 +173,51 @@ final class GlassVolume {
         main.postDelayed(() -> again(code, mine, since), AGAIN_MS);
     }
 
+    private int now() {
+        return audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+    }
+
+    /** Looks whether the volume moved without us. */
+    private void look() {
+        int now = now();
+        if (known >= 0 && now != known) {
+            went = now > known ? 1 : -1;
+            wentAt = SystemClock.uptimeMillis();
+        }
+        known = now;
+    }
+
+    /** One press is one step, on TVs that turn the volume themselves and on those that leave it to us. */
+    private void first(int code) {
+        int way = code == KeyEvent.KEYCODE_VOLUME_UP ? 1 : -1;
+        look();
+        if (went == way && SystemClock.uptimeMillis() - wentAt < BY_ITSELF_MS * 2) {
+            went = 0;
+            quiet = 0;
+            open();
+            say();
+            return;
+        }
+        if (quiet >= LEARNED) {
+            press(code);
+            return;
+        }
+        int before = known;
+        open();
+        say();
+        main.postDelayed(() -> {
+            look();
+            if (known == before) {
+                quiet++;
+                press(code);
+            } else {
+                went = 0;
+                quiet = 0;
+                say();
+            }
+        }, BY_ITSELF_MS);
+    }
+
     private void press(int code) {
         int way = code == KeyEvent.KEYCODE_VOLUME_UP ? AudioManager.ADJUST_RAISE
                 : code == KeyEvent.KEYCODE_VOLUME_DOWN ? AudioManager.ADJUST_LOWER : AudioManager.ADJUST_TOGGLE_MUTE;
@@ -164,6 +226,7 @@ final class GlassVolume {
         } catch (SecurityException refused) {
             // Not while the TV is set to "do not disturb".
         }
+        known = now();
         open();
         say();
     }
@@ -227,7 +290,8 @@ final class GlassVolume {
 
     /** What the TV says now, on the bar when it is there. */
     private void say() {
-        int now = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        look();
+        int now = known;
         silent = audio.isStreamMute(AudioManager.STREAM_MUSIC);
         if (!shown) {
             mark(silent && wanted && ours());

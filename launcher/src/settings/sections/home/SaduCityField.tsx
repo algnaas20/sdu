@@ -1,3 +1,4 @@
+import { MapPin } from "lucide-preact";
 import { useLayoutEffect, useMemo } from "preact/hooks";
 
 import type { SettingsSnapshot, WeatherLocation } from "../../../contracts/preferences";
@@ -53,9 +54,9 @@ export const SaduCityField = ({
     <InputScopeContext.Provider value={editor.inputScope}>
       <SettingsField
         title={t("sadu.city")}
-        description={t("sadu.cityHint", { city: current ? current.name : t("sadu.riyadh") })}
+        icon={MapPin}
+        status={current ? current.name : t("sadu.riyadh")}
         detailsHidden={!editor.editing}
-        fullWidthDetails
         details={
           <div id="sadu-city-editor" class={styles.editor} hidden={!editor.editing}>
             <SettingsHint>{t("sadu.citySearchHint")}</SettingsHint>
@@ -111,17 +112,14 @@ export const SaduCityField = ({
           </div>
         }
       >
-        <div class={styles.change}>
-          <ChoiceOption
-            fill
-            id="sadu-city:change"
-            onSelect={() => editor.toggle("sadu-city:query")}
-            controls="sadu-city-editor"
-            expanded={editor.editing}
-          >
-            {t(editor.editing ? "common.cancel" : "sadu.change")}
-          </ChoiceOption>
-        </div>
+        <ChoiceOption
+          id="sadu-city:change"
+          onSelect={() => editor.toggle("sadu-city:query")}
+          controls="sadu-city-editor"
+          expanded={editor.editing}
+        >
+          {t(editor.editing ? "common.cancel" : "sadu.change")}
+        </ChoiceOption>
       </SettingsField>
     </InputScopeContext.Provider>
   );

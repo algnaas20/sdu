@@ -22,6 +22,10 @@ final class PageReader {
         final Rect bounds = new Rect();
         /** A field is being typed in: the TV's keyboard is up. */
         boolean typing;
+        /** A list to pick one from; the TV opens it on the one that is chosen, and says it nowhere else. */
+        boolean choice;
+        /** Only a slider at the bottom, so that the film can be seen while it is moved. */
+        boolean strip;
     }
 
     private static final int DEEPEST = 40;
@@ -36,6 +40,14 @@ final class PageReader {
             focused = standing(root, 0);
         }
         AccessibilityNodeInfo part = focused == null ? root : panel(focused, root);
+        AccessibilityNodeInfo slider = named(root, "seek_bar_array_view", 0);
+        if (slider != null) {
+            page.strip = true;
+            page.bounds.set(place(slider.getParent() == null ? slider : slider.getParent()));
+            gather(slider, page, 0);
+            return page.rows.isEmpty() ? null : page;
+        }
+        page.choice = named(root, "lv_popview_list", 0) != null;
         if (wholeScreen) {
             page.bounds.set(place(root));
         } else {
@@ -59,7 +71,30 @@ final class PageReader {
                 }
             }
         }
+        if (page.choice) {
+            for (int index = 0; index < page.rows.size(); index++) {
+                TvSettings.Setting row = page.rows.get(index);
+                TvSettings.Setting one = new TvSettings.Setting(row.id, row.name, TvSettings.Kind.CHOICE);
+                one.help = row.help.isEmpty() ? row.shown : row.help;
+                one.enabled = row.enabled;
+                page.rows.set(index, one);
+            }
+        }
         return page.rows.isEmpty() ? null : page;
+    }
+
+    private static AccessibilityNodeInfo named(AccessibilityNodeInfo node, String id, int depth) {
+        if (id(node).equals(id)) {
+            return node;
+        }
+        for (int index = 0; depth < DEEPEST && index < node.getChildCount(); index++) {
+            AccessibilityNodeInfo child = node.getChild(index);
+            AccessibilityNodeInfo found = child == null ? null : named(child, id, depth + 1);
+            if (found != null) {
+                return found;
+            }
+        }
+        return null;
     }
 
     private static Rect place(AccessibilityNodeInfo node) {
@@ -85,7 +120,7 @@ final class PageReader {
 
     private static boolean titleId(String id) {
         return id.equals("decor_title") || id.equals("second_title") || id.equals("guidance_title") || id.equals("alertTitle")
-                || id.equals("title_template") || id.equals("lb_guidance_title");
+                || id.equals("title_template") || id.equals("lb_guidance_title") || id.equals("popview_title");
     }
 
     /** Some pages do not say where the remote stands: then what is lit says it. */
@@ -115,7 +150,7 @@ final class PageReader {
                 return root;
             }
             at = above;
-            if (hasTitle(at, 0)) {
+            if (hasTitle(at, 0) && (isRow(focused) || holdsStops(at, 0))) {
                 return at;
             }
         }
@@ -181,7 +216,7 @@ final class PageReader {
             }
             return;
         }
-        if (isRow(node)) {
+        if (isRow(node) || page.strip && holdsSlider(node)) {
             row(node, page);
             return;
         }
@@ -198,6 +233,16 @@ final class PageReader {
                 gather(child, page, depth + 1);
             }
         }
+    }
+
+    private static boolean holdsSlider(AccessibilityNodeInfo node) {
+        for (int index = 0; index < node.getChildCount(); index++) {
+            AccessibilityNodeInfo child = node.getChild(index);
+            if (child != null && type(child).endsWith("SeekBar")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /** What one row is made of. */

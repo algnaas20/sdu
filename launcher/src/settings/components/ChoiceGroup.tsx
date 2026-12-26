@@ -15,13 +15,17 @@ interface Props<T extends string | boolean> {
 export const ChoiceGroup = <T extends string | boolean>({ id, value, options, onSelect, label }: Props<T>) => {
   const { t } = useTranslation();
   return (
-    <ControlGroup id={id} label={label} columns={options.length <= 5 ? options.length : undefined}>
+    <ControlGroup
+      id={id}
+      label={label}
+      columns={options.length}
+      chosen={options.findIndex((option) => option.value === value)}
+    >
       {options.map((option) => (
         <ChoiceOption
           key={String(option.value)}
           id={id + ":" + option.value}
           selected={value === option.value}
-          fill
           onSelect={() => onSelect(option.value)}
         >
           {"labelKey" in option ? t(option.labelKey) : option.label}

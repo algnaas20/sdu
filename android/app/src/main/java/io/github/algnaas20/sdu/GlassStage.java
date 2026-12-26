@@ -6,10 +6,14 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
 import android.graphics.LightingColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
+import android.graphics.PorterDuff;
+import android.graphics.PorterDuffXfermode;
 import android.graphics.Rect;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.text.Layout;
 import android.text.StaticLayout;
@@ -55,6 +59,8 @@ final class GlassStage {
         String text = "";
         private Bitmap picture;
         private int border;
+        /** A plain round plate in one colour; 0 for everything else. */
+        private float radius;
         private TextPaint letters;
         private StaticLayout block;
         private int colour = 0xFFFFFFFF;
@@ -103,6 +109,13 @@ final class GlassStage {
                 paint.setAlpha(alpha);
                 paint.setColorFilter((colour & 0xFFFFFF) == 0xFFFFFF ? null : new LightingColorFilter(colour, 0));
                 stretch(canvas, left, top, paint);
+                return;
+            }
+            if (radius > 0) {
+                paint.setColorFilter(null);
+                paint.setColor(colour);
+                paint.setAlpha(alpha);
+                canvas.drawRoundRect(left, top, left + (float) width, top + (float) height, radius, radius, paint);
                 return;
             }
             letters.setColor(colour);
@@ -230,6 +243,18 @@ final class GlassStage {
         protected void onDraw(Canvas canvas) {
             canvas.scale(unit, unit);
             stage.draw(canvas, 1, paint);
+            fade(canvas, 0, softLeft);
+            fade(canvas, getWidth() / unit, -softRight);
+        }
+
+        /** Out of nothing at the edge to all of it so far inside. */
+        private void fade(Canvas canvas, float edge, float inside) {
+            if (inside != 0) {
+                Paint nothing = new Paint();
+                nothing.setXfermode(new PorterDuffXfermode(PorterDuff.Mode.DST_IN));
+                nothing.setShader(new LinearGradient(edge, 0, edge + inside, 0, 0, 0xFF000000, Shader.TileMode.CLAMP));
+                canvas.drawRect(Math.min(edge, edge + inside), 0, Math.max(edge, edge + inside), getHeight() / unit, nothing);
+            }
         }
     }
 
@@ -242,6 +267,8 @@ final class GlassStage {
     private final Face view;
     private final WindowManager.LayoutParams place;
     private boolean shown;
+    private int softLeft;
+    private int softRight;
 
     /** Its place and size in pixels of a screen 1920 wide. */
     GlassStage(Context context, String name, boolean rightToLeft, int x, int y, int width, int height) {
@@ -285,6 +312,13 @@ final class GlassStage {
             shown = false;
             windows().removeViewImmediate(view);
         }
+    }
+
+    /** So wide the glass comes out of nothing at its left and right end. */
+    void soften(int left, int right) {
+        softLeft = left;
+        softRight = right;
+        view.invalidate();
     }
 
     /** Only this part of it is a window: the rest of the screen stays the film's. What is painted keeps its place. */
@@ -372,6 +406,20 @@ final class GlassStage {
     /** A border keeps its corners while the rest is stretched. */
     Mark picture(Sheet sheet, String name, double x, double y, double wide, double high, int border) {
         return placed(sheet, name, across(x, wide), y, wide, high, border);
+    }
+
+    /** A plate nothing shines through. */
+    Mark plate(Sheet sheet, double x, double y, double wide, double high, double radius, int colour) {
+        Mark mark = new Mark(sheet);
+        mark.radius = (float) radius;
+        mark.colour = colour;
+        mark.x = across(x, wide);
+        mark.y = y;
+        mark.width = wide;
+        mark.height = high;
+        sheet.marks.add(mark);
+        sheet.changed();
+        return mark;
     }
 
     /** At a place that is the screen's own, the same in every language. */

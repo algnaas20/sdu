@@ -1,3 +1,4 @@
+import { Activity, AppWindow, Gauge, Keyboard, PanelRight, SlidersHorizontal, Volume2 } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { freeSaduMemory, readSaduHealth } from "../../platform/tizen/saduMaintenance";
@@ -8,6 +9,7 @@ import { ChoiceGroup } from "../components/ChoiceGroup";
 import { ChoiceOption } from "../components/ChoiceOption/ChoiceOption";
 import { ControlGroup } from "../components/ControlGroup/ControlGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
+import { SettingsGroup } from "../components/SettingsGroup/SettingsGroup";
 import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../types";
@@ -86,92 +88,124 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
     value: String(hours),
     labelKey: hours ? (`sadu.close${hours}` as const) : ("sadu.closeNever" as const),
   }));
+  const samsung = tvSystem().samsungFeatures;
   return (
     <>
       {/* First on the page: on the TV a status at the bottom wrapped below the panel's edge, out of reach. */}
-      <SettingsField
-        title={t("sadu.systemHealth")}
-        topAligned
-        description={
-          <span role="status" data-sadu-health>
-            {healthLines().map((line) => (
-              <span key={line} class={styles.healthLine}>
-                {line}
-              </span>
-            ))}
-          </span>
-        }
-      >
-        {freeMemory() && (
-          <ControlGroup id="system-health-actions">
-            <ChoiceOption
-              id="system:free-memory"
-              fill
-              inline
-              busy={freeing === "busy"}
-              disabled={!health || freeing === "busy" || !health.background?.length}
-              onSelect={() => void free()}
+      <SettingsGroup>
+        <SettingsField
+          title={t("sadu.systemHealth")}
+          icon={Activity}
+          status={
+            <span role="status" data-sadu-health>
+              {healthLines().map((line) => (
+                <span key={line} class={styles.healthLine}>
+                  {line}
+                </span>
+              ))}
+            </span>
+          }
+        >
+          {freeMemory() && (
+            <ControlGroup id="system-health-actions">
+              <ChoiceOption
+                id="system:free-memory"
+                inline
+                busy={freeing === "busy"}
+                disabled={!health || freeing === "busy" || !health.background?.length}
+                onSelect={() => void free()}
+              >
+                {t("sadu.freeMemory")}
+              </ChoiceOption>
+            </ControlGroup>
+          )}
+        </SettingsField>
+      </SettingsGroup>
+      <SettingsGroup pairs>
+        {(samsung || tvSystem().configureRemote) && (
+          <>
+            <SettingsField
+              title={t("sadu.settingsMenu")}
+              description={t(samsung ? "sadu.settingsMenuHint" : "sadu.settingsMenuHintAndroid")}
+              icon={PanelRight}
+              on={settings.saduSettingsMenu}
             >
-              {t("sadu.freeMemory")}
-            </ChoiceOption>
-          </ControlGroup>
+              <SettingsToggle
+                focusKey="sadu-settings-menu"
+                label={t("sadu.settingsMenu")}
+                checked={settings.saduSettingsMenu}
+                onChange={(saduSettingsMenu) => environment.settings.update({ saduSettingsMenu })}
+              />
+            </SettingsField>
+            <SettingsField
+              title={t("sadu.volumeBar")}
+              description={t("sadu.volumeBarHint")}
+              icon={Volume2}
+              on={settings.saduVolumeBar}
+            >
+              <SettingsToggle
+                focusKey="sadu-volume-bar"
+                label={t("sadu.volumeBar")}
+                checked={settings.saduVolumeBar}
+                onChange={(saduVolumeBar) => environment.settings.update({ saduVolumeBar })}
+              />
+            </SettingsField>
+          </>
         )}
-      </SettingsField>
-      <SettingsField title={t("appearance.performanceMode")} description={t("sadu.performanceHint")}>
-        <SettingsToggle
-          focusKey="performance-mode"
-          label={t("appearance.performanceMode")}
-          checked={settings.performanceMode}
-          onChange={actions.setPerformanceMode}
-        />
-      </SettingsField>
-      {tvSystem().samsungFeatures && (
-        <SettingsField title={t("sadu.appProfiles")} description={t("sadu.appProfilesHint")}>
+        {samsung && (
+          <>
+            <SettingsField
+              title={t("sadu.appProfiles")}
+              description={t("sadu.appProfilesHint")}
+              icon={SlidersHorizontal}
+              on={settings.saduAppProfilesEnabled}
+            >
+              <SettingsToggle
+                focusKey="app-profiles"
+                label={t("sadu.appProfiles")}
+                checked={settings.saduAppProfilesEnabled}
+                onChange={actions.setSaduAppProfilesEnabled}
+              />
+            </SettingsField>
+            {/* The remote's app keys and the closing of left apps run in the Samsung watcher. */}
+            <SettingsField
+              title={t("sadu.remoteRemap")}
+              description={t("sadu.remoteRemapHint")}
+              icon={Keyboard}
+              on={settings.saduRemoteRemap}
+            >
+              <SettingsToggle
+                focusKey="sadu-remote-remap"
+                label={t("sadu.remoteRemap")}
+                checked={settings.saduRemoteRemap}
+                onChange={(saduRemoteRemap) => environment.settings.update({ saduRemoteRemap })}
+              />
+            </SettingsField>
+          </>
+        )}
+        <SettingsField
+          title={t("appearance.performanceMode")}
+          description={t("sadu.performanceHint")}
+          icon={Gauge}
+          on={settings.performanceMode}
+        >
           <SettingsToggle
-            focusKey="app-profiles"
-            label={t("sadu.appProfiles")}
-            checked={settings.saduAppProfilesEnabled}
-            onChange={actions.setSaduAppProfilesEnabled}
+            focusKey="performance-mode"
+            label={t("appearance.performanceMode")}
+            checked={settings.performanceMode}
+            onChange={actions.setPerformanceMode}
           />
         </SettingsField>
-      )}
-      {(tvSystem().samsungFeatures || tvSystem().configureRemote) && (
-        <>
+      </SettingsGroup>
+      {/* Android lets SDU hear these keys only once the owner has allowed it. */}
+      {!samsung && tvSystem().configureRemote && <IdlePermission titleKey="sadu.keysAllow" />}
+      {samsung && (
+        <SettingsGroup>
           <SettingsField
-            title={t("sadu.settingsMenu")}
-            description={t(tvSystem().samsungFeatures ? "sadu.settingsMenuHint" : "sadu.settingsMenuHintAndroid")}
+            title={t("sadu.backgroundClose")}
+            description={t("sadu.backgroundCloseHint")}
+            icon={AppWindow}
           >
-            <SettingsToggle
-              focusKey="sadu-settings-menu"
-              label={t("sadu.settingsMenu")}
-              checked={settings.saduSettingsMenu}
-              onChange={(saduSettingsMenu) => environment.settings.update({ saduSettingsMenu })}
-            />
-          </SettingsField>
-          <SettingsField title={t("sadu.volumeBar")} description={t("sadu.volumeBarHint")}>
-            <SettingsToggle
-              focusKey="sadu-volume-bar"
-              label={t("sadu.volumeBar")}
-              checked={settings.saduVolumeBar}
-              onChange={(saduVolumeBar) => environment.settings.update({ saduVolumeBar })}
-            />
-          </SettingsField>
-          {/* Android lets SDU hear these keys only once the owner has allowed it. */}
-          <IdlePermission titleKey="sadu.keysAllow" />
-        </>
-      )}
-      {/* The remote's app keys and the closing of left apps run in the Samsung watcher. */}
-      {tvSystem().samsungFeatures && (
-        <>
-          <SettingsField title={t("sadu.remoteRemap")} description={t("sadu.remoteRemapHint")}>
-            <SettingsToggle
-              focusKey="sadu-remote-remap"
-              label={t("sadu.remoteRemap")}
-              checked={settings.saduRemoteRemap}
-              onChange={(saduRemoteRemap) => environment.settings.update({ saduRemoteRemap })}
-            />
-          </SettingsField>
-          <SettingsField title={t("sadu.backgroundClose")} description={t("sadu.backgroundCloseHint")} topAligned>
             <ChoiceGroup
               id="background-close"
               label={t("sadu.backgroundClose")}
@@ -180,7 +214,7 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
               onSelect={(hours) => environment.settings.update({ saduBackgroundCloseHours: Number(hours) })}
             />
           </SettingsField>
-        </>
+        </SettingsGroup>
       )}
     </>
   );

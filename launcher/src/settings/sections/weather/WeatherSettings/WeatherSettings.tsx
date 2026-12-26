@@ -69,7 +69,6 @@ export const WeatherSettings = ({ settings, actions, active }: Props) => {
         }
         hidden={!settings.showWeather}
         detailsHidden={!search.editing}
-        fullWidthDetails
         details={
           <div id="weather-location-editor" class={styles.editor} hidden={!search.editing}>
             <SettingsHint>{t("weather.searchHelp")}</SettingsHint>
@@ -122,7 +121,6 @@ export const WeatherSettings = ({ settings, actions, active }: Props) => {
       >
         <div class={styles.change}>
           <ChoiceOption
-            fill
             id="weather:change"
             onSelect={search.toggleEditing}
             controls="weather-location-editor"

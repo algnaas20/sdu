@@ -20,8 +20,6 @@ export interface SettingsNavigationLayout extends SettingsInventorySnapshot {
   weatherEnabled: boolean;
 }
 const SPACE_KEY = 32;
-const SIDEBAR_EDGE_TOLERANCE_PX = 64;
-const FIELD_CONTROLS_SELECTOR = "[data-settings-field-controls], [data-settings-field-details]";
 
 export const useSettingsNavigation = (
   active: boolean,
@@ -62,7 +60,7 @@ export const useSettingsNavigation = (
         categoryScroll.current.scrollTop = 0;
       }
       const key = category.expanded
-        ? navigation.firstKey(panes.get(category.category)) || "settings-close"
+        ? navigation.firstKey(panes.get(category.category)) || ""
         : "section:" + category.category;
       navigation.reset(key);
     }
@@ -157,19 +155,7 @@ export const useSettingsNavigation = (
           }
           return;
         }
-        const pane = categoryContent.current?.getBoundingClientRect();
-        const field = current?.closest(FIELD_CONTROLS_SELECTOR);
-        const edge = field?.querySelector("[data-key]")?.getBoundingClientRect() ?? pane;
-        const atSidebarEdge = (box: DOMRect) =>
-          rtl
-            ? box.right >= (edge?.right || 0) - SIDEBAR_EDGE_TOLERANCE_PX
-            : box.left <= (edge?.left || 0) + SIDEBAR_EDGE_TOLERANCE_PX;
-        const leavesPane =
-          code === out &&
-          current &&
-          (atSidebarEdge(current.getBoundingClientRect()) ||
-            (current.dataset.key === "settings-close" && !navigation.firstKey(panes.get(currentDrawer.category))));
-        if (code === K.BACK || code === K.ESC || leavesPane) {
+        if (code === K.BACK || code === K.ESC) {
           event.preventDefault();
           flushSync(() => drawer.set({ ...currentDrawer, expanded: false }));
           return;
@@ -186,7 +172,17 @@ export const useSettingsNavigation = (
           event.preventDefault();
           flushSync(() => {
             navigation.move(direction);
-            // An incomplete row can start inside the field's first column.
+            if (direction === "up" || direction === "down") {
+              // Onto a bar of choices: at the one that is chosen, wherever he came from.
+              const next = navigation.current();
+              const bar = next?.closest("[data-columns]");
+              const chosen = bar?.querySelector<HTMLElement>('[data-key][aria-pressed="true"]');
+              if (chosen && chosen !== next && bar !== current?.closest("[data-columns]")) {
+                navigation.select(chosen.dataset.key);
+                navigation.focus();
+              }
+            }
+            // Nothing further that way: back to the rail.
             if (code === out && navigation.current() === current) {
               drawer.set({ ...currentDrawer, expanded: false });
             }

@@ -1,3 +1,4 @@
+import { ShieldCheck } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { useTranslation } from "../../shared/i18n/useTranslation";
@@ -5,6 +6,7 @@ import { tvSystem } from "../../shared/tvSystem";
 import { ChoiceOption } from "../components/ChoiceOption/ChoiceOption";
 import { ControlGroup } from "../components/ControlGroup/ControlGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
+import { SettingsGroup } from "../components/SettingsGroup/SettingsGroup";
 
 const ALLOWED_LOOK_MS = 1500;
 
@@ -31,12 +33,18 @@ export const IdlePermission = ({ titleKey = "sadu.idleAllow" }: { titleKey?: "sa
     return null;
   }
   return (
-    <SettingsField title={t(titleKey)} description={t(refused ? "sadu.castNotAllowed" : "sadu.idleAllowHint")}>
-      <ControlGroup id="idle-permission">
-        <ChoiceOption id="idle:allow" fill inline onSelect={() => permission.ask()}>
-          {t("sadu.idleAllowPress")}
-        </ChoiceOption>
-      </ControlGroup>
-    </SettingsField>
+    <SettingsGroup>
+      <SettingsField
+        title={t(titleKey)}
+        icon={ShieldCheck}
+        status={t(refused ? "sadu.castNotAllowed" : "sadu.idleAllowHint")}
+      >
+        <ControlGroup id="idle-permission">
+          <ChoiceOption id="idle:allow" inline onSelect={() => permission.ask()}>
+            {t("sadu.idleAllowPress")}
+          </ChoiceOption>
+        </ControlGroup>
+      </SettingsField>
+    </SettingsGroup>
   );
 };

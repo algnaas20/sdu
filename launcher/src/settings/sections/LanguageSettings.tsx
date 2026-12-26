@@ -1,3 +1,5 @@
+import { Languages } from "lucide-preact";
+
 import { catalogues } from "../../shared/i18n/catalogues";
 import { useTranslation } from "../../shared/i18n/useTranslation";
 import { ChoiceGroup } from "../components/ChoiceGroup";
@@ -16,7 +18,7 @@ export const LanguageSettings = ({ language }: { language: string }) => {
   const { settings } = useSettingsEnvironment();
   const { t } = useTranslation();
   return (
-    <SettingsField title={t("settings.language.hint")} description={t("settings.language.note")} topAligned>
+    <SettingsField title={t("settings.language.hint")} description={t("settings.language.note")} icon={Languages}>
       <ChoiceGroup
         id="language"
         label={t("settings.language.title")}

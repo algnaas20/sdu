@@ -13,7 +13,6 @@ interface Props {
   controls?: string;
   disabled?: boolean;
   expanded?: boolean;
-  fill?: boolean;
   id: string;
   inline?: boolean;
   onSelect(): void;
@@ -32,7 +31,6 @@ export const ChoiceOption = ({
   controls,
   disabled,
   expanded,
-  fill = false,
   align = "center",
   ariaLabel,
 }: Props) => {
@@ -44,7 +42,6 @@ export const ChoiceOption = ({
       data-settings-choice="true"
       aria-label={ariaLabel}
       data-align={align}
-      data-fill={fill ? "true" : undefined}
       aria-pressed={selected}
       aria-busy={busy}
       aria-controls={controls}

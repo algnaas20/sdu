@@ -1,3 +1,4 @@
+import { DownloadCloud, RefreshCw } from "lucide-preact";
 import { useEffect } from "preact/hooks";
 
 import type { LauncherUpdateCheck, LauncherUpdateInstall } from "../../../contracts/updates";
@@ -9,6 +10,7 @@ import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { ChoiceOption } from "../../components/ChoiceOption/ChoiceOption";
 import { ControlGroup } from "../../components/ControlGroup/ControlGroup";
 import { SettingsField } from "../../components/SettingsField/SettingsField";
+import { SettingsGroup } from "../../components/SettingsGroup/SettingsGroup";
 import { SettingsHint } from "../../components/SettingsHint/SettingsHint";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
 import { LanguageSettings } from "../LanguageSettings";
@@ -59,42 +61,44 @@ export const AboutSettings = ({ active }: { active: boolean }) => {
   }, [active, drawer, state, unread, updates]);
   return (
     <>
-      <LanguageSettings language={language} />
-      <SettingsField
-        title={t("sadu.aboutVersion") + " " + installedVersion}
-        detailsHidden={!message}
-        details={
-          <SettingsHint class={styles.checkStatus} role="status" data-update-install={install} hidden={!message}>
-            {message && t(message, { version: latestVersion ?? "" })}
-          </SettingsHint>
-        }
-      >
-        <ControlGroup id="about-update-actions">
-          <ChoiceOption
-            id="about:update"
-            fill
-            inline
-            busy={busy}
-            disabled={busy}
-            onSelect={installable ? updates.install : updates.checkNow}
-          >
-            {installable
-              ? t("sadu.updateInstall", { version: latestVersion ?? "" })
-              : t("settings.about.checkForUpdates")}
-          </ChoiceOption>
-        </ControlGroup>
-      </SettingsField>
-      <SettingsField title={t("sadu.updateMode")} description={t("sadu.updateModeHint")} topAligned>
-        <ChoiceGroup
-          id="update-mode"
-          label={t("sadu.updateMode")}
-          value={saduUpdateMode}
-          options={MODES}
-          onSelect={(mode) => settings.update({ saduUpdateMode: mode })}
-        />
-      </SettingsField>
+      <SettingsGroup>
+        <SettingsField
+          title={t("sadu.aboutVersion") + " " + installedVersion}
+          icon={RefreshCw}
+          detailsHidden={!message}
+          details={
+            <SettingsHint class={styles.checkStatus} role="status" data-update-install={install} hidden={!message}>
+              {message && t(message, { version: latestVersion ?? "" })}
+            </SettingsHint>
+          }
+        >
+          <ControlGroup id="about-update-actions">
+            <ChoiceOption
+              id="about:update"
+              inline
+              busy={busy}
+              disabled={busy}
+              onSelect={installable ? updates.install : updates.checkNow}
+            >
+              {installable
+                ? t("sadu.updateInstall", { version: latestVersion ?? "" })
+                : t("settings.about.checkForUpdates")}
+            </ChoiceOption>
+          </ControlGroup>
+        </SettingsField>
+        <SettingsField title={t("sadu.updateMode")} description={t("sadu.updateModeHint")} icon={DownloadCloud}>
+          <ChoiceGroup
+            id="update-mode"
+            label={t("sadu.updateMode")}
+            value={saduUpdateMode}
+            options={MODES}
+            onSelect={(mode) => settings.update({ saduUpdateMode: mode })}
+          />
+        </SettingsField>
+        <LanguageSettings language={language} />
+      </SettingsGroup>
       <div class={styles.info}>
-        <p class={styles.paragraph + " " + styles.lead}>{t("sadu.aboutLead")}</p>
+        <p class={styles.lead}>{t("sadu.aboutLead")}</p>
         <dl class={styles.facts} data-about-facts>
           <dt class={styles.term}>{t("sadu.aboutVersion")}</dt>
           <dd class={styles.definition}>

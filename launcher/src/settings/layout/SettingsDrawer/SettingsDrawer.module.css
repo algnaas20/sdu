@@ -1,30 +1,14 @@
-@keyframes enter {
-  from {
-    opacity: 0;
-    transform: translate3d(0, -12px, 0);
-  }
-  to {
-    opacity: 1;
-    transform: translate3d(0, 0, 0);
-  }
-}
-
 .frame {
-  --settings-sidebar-width: 430px;
-
   position: absolute;
-  top: 128px;
+  top: 116px;
   left: 60px;
   display: flex;
-  width: 1520px;
-  height: 912px;
+  box-sizing: border-box;
+  width: 1240px;
+  height: 890px;
   max-width: calc(100% - 120px);
-  max-height: calc(100% - 170px);
+  max-height: calc(100% - 150px);
   overflow: hidden;
-
-  &[data-expanded="false"] {
-    width: calc(var(--settings-sidebar-width) + 2px);
-  }
 
   [dir="rtl"] & {
     left: auto;
@@ -34,70 +18,31 @@
 
 .sidebar {
   display: flex;
+  flex: 0 0 292px;
   flex-direction: column;
   box-sizing: border-box;
-  flex: 0 0 var(--settings-sidebar-width);
-  min-width: 0;
   height: 100%;
-  padding: 40px 18px 24px;
-  line-height: var(--settings-sidebar-line-height, normal);
-  background: transparent;
-  border-right: 1px solid var(--border-control);
-
-  &[data-expanded="false"] {
-    border-right-color: transparent;
-  }
-
-  [dir="rtl"] & {
-    border-right: 0;
-    border-left: 1px solid var(--border-control);
-
-    &[data-expanded="false"] {
-      border-left-color: transparent;
-    }
-  }
-}
-
-.head {
-  padding: 0 14px 8px;
-
-  /* The kit's uwairjan cut into the glass, on its own line under the title. */
-  &::after {
-    content: "";
-    display: block;
-    height: 24px;
-    margin-bottom: 12px;
-    background: var(--sadu-cut) center / auto 24px round no-repeat;
-    opacity: 0.85;
-    -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent);
-  }
-}
-
-.kicker {
-  font-size: 18px;
-  color: var(--sadu-gold);
-  font-weight: 600;
+  padding: 30px 14px 20px;
 }
 
 .sidebarTitle {
+  margin: 0 14px 22px;
+  color: var(--settings-muted);
   font-family: "Sadu Kufi", "Sadu Plex", sans-serif;
-  font-size: 42px;
+  font-size: 28px;
   font-weight: 600;
-  text-transform: var(--settings-title-transform, none);
-  letter-spacing: var(--settings-title-tracking, normal);
-  margin: 4px 0 18px;
 }
 
 .menu {
   position: relative;
   display: flex;
-  flex-direction: column;
   flex: 1 1 auto;
-  min-height: 0;
+  flex-direction: column;
   isolation: isolate;
-  padding: 10px 4px 12px;
-  overflow-y: auto;
+  min-height: 0;
+  padding: 10px 4px;
   overflow-x: hidden;
+  overflow-y: auto;
 
   /* The light comes in from outside the list (shared/focusMark): no bar for that moment. */
   &::-webkit-scrollbar {
@@ -111,7 +56,7 @@
   z-index: 0;
   top: 0;
   left: 0;
-  border-radius: var(--control-radius);
+  border-radius: 28px;
   background: #ffffff29;
   box-shadow: inset 0 1px 1px #ffffff80;
   transform-origin: 0 0;
@@ -124,22 +69,15 @@
   }
 }
 
-.return {
-  flex: 0 0 auto;
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-control);
-}
-
 .main {
   position: relative;
   display: flex;
-  flex-direction: column;
   flex: 1 1 auto;
-  min-width: 0;
+  flex-direction: column;
   box-sizing: border-box;
+  min-width: 0;
   height: 100%;
-  padding: 40px 40px 30px 44px;
+  padding: 30px 22px 10px;
   background: var(--settings-main-surface);
   border-radius: 0 var(--settings-radius) var(--settings-radius) 0;
 
@@ -148,56 +86,49 @@
   }
 }
 
-.contentHead {
-  position: relative;
+.head {
+  display: flex;
   flex: 0 0 auto;
-  border-bottom: 1px solid var(--settings-heading-divider);
-  padding-bottom: 18px;
+  align-items: baseline;
+  margin: 0 18px;
+
+  /* The kit's uwairjan cut into the glass, on its own line under the title. */
+  flex-wrap: wrap;
+
+  &::after {
+    content: "";
+    flex: 0 0 100%;
+    height: 22px;
+    margin: 12px 0 8px;
+    background: var(--sadu-cut) center / auto 22px round no-repeat;
+    opacity: 0.85;
+    -webkit-mask-image: linear-gradient(90deg, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+  }
 }
 
-.close {
-  position: absolute;
-  top: 0;
-  right: 0;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  width: 56px;
-  height: 56px;
-  border: 2px solid var(--border-control);
-  border-radius: 18px;
-  font-size: 32px;
-  color: var(--control-text);
-  background: var(--settings-close-surface);
+.title {
+  margin: 0;
+  -webkit-margin-end: 20px;
+  font-family: "Sadu Kufi", "Sadu Plex", sans-serif;
+  font-size: 36px;
+  font-weight: 600;
+}
 
-  [dir="rtl"] & {
-    right: auto;
-    left: 0;
-  }
+.hint {
+  color: var(--settings-muted);
+  font-size: 21px;
 }
 
 .scroll {
   position: relative;
   flex: 1 1 auto;
   min-height: 0;
-  overflow-y: scroll;
+  padding: 10px 0 20px;
   overflow-x: hidden;
-  margin-left: calc(-1 * var(--settings-scroll-ring-room, 0px));
-  padding: 24px 9px 25px calc(4px + var(--settings-scroll-ring-room, 0px));
+  overflow-y: scroll;
 
   &::-webkit-scrollbar {
-    width: 12px;
-  }
-
-  &::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  &::-webkit-scrollbar-thumb {
-    border: 3px solid transparent;
-    border-radius: 12px;
-    background: var(--settings-subtitle);
-    background-clip: padding-box;
+    width: 0;
   }
 }
 
@@ -205,20 +136,32 @@
   --settings-control-focus-z-index: 2;
 
   &:not([hidden]) {
-    animation: revealPane var(--motion-duration-sadu-panel) var(--motion-easing-sadu) backwards;
+    animation: rise var(--motion-duration-sadu-panel) var(--motion-easing-sadu) backwards;
     /* It slides as one piece when the list scrolls (shared/navigation/glideScroll.ts). */
     will-change: transform;
   }
 
-  &[data-section-pane="apps"] {
-    --settings-section-spacing: 30px;
+  /* Up the rail it comes down from above. */
+  &[data-from="above"]:not([hidden]) {
+    animation-name: sink;
   }
 }
 
-@keyframes revealPane {
+@keyframes rise {
   from {
-    opacity: 0.85;
-    transform: translate3d(0, 4px, 0);
+    opacity: 0;
+    transform: translate3d(0, 26px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sink {
+  from {
+    opacity: 0;
+    transform: translate3d(0, -26px, 0);
   }
   to {
     opacity: 1;
@@ -239,9 +182,8 @@
   --settings-subtitle: var(--sadu-cream-2);
   --settings-kicker: var(--sadu-gold);
   --settings-category-text: var(--sadu-cream-2);
-  --settings-divider: #e9d6bf26;
-  --settings-heading-divider: #e9d6bf38;
-  --settings-close-surface: #f4ecdc12;
+  --settings-divider: #e9d6bf1f;
+  --settings-card: #fff1dc0f;
   --settings-focused-surface: #ffffff26;
   --selection-surface: linear-gradient(160deg, #ffe2b0, #d99a5a);
   --selection-text: #2a1510;

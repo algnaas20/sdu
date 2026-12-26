@@ -1,3 +1,4 @@
 .healthLine {
-  display: block;
+  display: inline-block;
+  -webkit-margin-end: 18px;
 }

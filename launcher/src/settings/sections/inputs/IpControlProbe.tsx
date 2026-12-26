@@ -44,7 +44,7 @@ export const IpControlProbe = () => {
       }
     >
       <ControlGroup id="ip-control-probe-actions">
-        <ChoiceOption id="ip-control-probe" fill onSelect={() => void run()}>
+        <ChoiceOption id="ip-control-probe" onSelect={() => void run()}>
           {t("inputs.ipProbeStart")}
         </ChoiceOption>
       </ControlGroup>

@@ -62,6 +62,8 @@ final class TvSettings {
         /** The page further in, the app or page of the TV's own, or what it does. */
         String page = "";
         Intent away;
+        /** It is a service of the TV's that shows the page. */
+        boolean served;
         PendingIntent press;
         Runnable run;
         Writer writer;
@@ -255,19 +257,11 @@ final class TvSettings {
 
     // ---- The first panel --------------------------------------------------------------------------------------------------
 
-    private static final String ANDROID = "com.android.tv.settings";
-    private static final String TCL_PANEL = "com.tcl.suspension";
 
-    /** Above the panel: the maker's own quick panel, and Android's settings as they came. */
+    /** Above the panel: Android's settings as they came. The maker's own quick panel is on the maker's Home. */
     List<Setting> pills() {
         List<Setting> pills = new ArrayList<>();
         away(pills, "android", say("إعدادات أندرويد", "Android settings"), "", Settings.ACTION_SETTINGS);
-        Intent maker = there(new Intent("com.tcl.suspension.action.main").setPackage(TCL_PANEL));
-        if (maker != null) {
-            Setting pill = new Setting("maker", say("قائمة TCL", "TCL menu"), Kind.AWAY);
-            pill.away = maker;
-            pills.add(pill);
-        }
         return pills;
     }
 
@@ -306,9 +300,7 @@ final class TvSettings {
         tile(tiles, one("accounts", say("الحسابات", "Accounts"), "", ACCOUNTS), "account");
         tile(tiles, one("apps", say("التطبيقات", "Apps"), "", Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS,
                 Settings.ACTION_APPLICATION_SETTINGS), "apps");
-        Setting off = new Setting("power", say("إطفاء وتشغيل", "Power"), Kind.RUN);
-        off.run = power::menu;
-        tile(tiles, off, "power");
+        tile(tiles, page("power", say("إطفاء وتشغيل", "Power"), ""), "power");
         return tiles;
     }
 
@@ -317,8 +309,7 @@ final class TvSettings {
     private static final String[] ACCOUNTS = {"android.settings.USER_SETTINGS", Settings.ACTION_SYNC_SETTINGS};
 
     private Setting picture(String name) {
-        return one("picture-mode", name, say("وضع الصورة والسطوع والألوان تتغير من صفحة الشاشة نفسها.",
-                "Picture mode, brightness and colours change on the TV's own page."), Settings.ACTION_DISPLAY_SETTINGS);
+        return one("picture-mode", name, "", Settings.ACTION_DISPLAY_SETTINGS);
     }
 
     private Setting captions() {
@@ -414,6 +405,8 @@ final class TvSettings {
             case "apps": apps(page); break;
             case "system": system(page); break;
             case "support": support(page); break;
+            case "power": power(page); break;
+            case "restart": restart(page); break;
             default: page.addAll(slice(id)); break;
         }
         page.removeIf(List::isEmpty);
@@ -471,9 +464,21 @@ final class TvSettings {
                         setting.on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0)));
         List<Setting> own = new ArrayList<>();
         page.add(own);
-        away(own, "sound-mode", say("وضع الصوت ومخرجه", "Sound mode and output"),
-                say("وضع الصوت والسماعات تتغير من صفحة الشاشة نفسها.", "Sound mode and speakers change on the TV's own page."),
-                "com.android.tv.action.VIEW_SOUND_SETTINGS", Settings.ACTION_SOUND_SETTINGS);
+        String mode = say("وضع الصوت ومخرجه", "Sound mode and output");
+        Intent window = new Intent("com.tcl.settings.SHOW_WINDOW").setClassName("com.tcl.settings",
+                "com.tcl.settings.ShowWindowService").putExtra("Type", "sound")
+                // Back leads to the film, not to Android's settings.
+                .putExtra("exitStartGoogleSettings", false);
+        ResolveInfo shows = context.getPackageManager().resolveService(window, 0);
+        if (shows != null && shows.serviceInfo.exported) {
+            // On TCL's Android 11 the page is a window of this service, and Android's own page of that name ends at once.
+            Setting setting = new Setting("sound-mode", mode, Kind.AWAY);
+            setting.away = window;
+            setting.served = true;
+            own.add(setting);
+        } else {
+            away(own, "sound-mode", mode, "", "com.android.tv.action.VIEW_SOUND_SETTINGS", Settings.ACTION_SOUND_SETTINGS);
+        }
         inline(page, "intelligent_setting/intelligent_sound");
         List<Setting> keys = new ArrayList<>();
         page.add(keys);
@@ -585,12 +590,33 @@ final class TvSettings {
         List<Setting> last = new ArrayList<>();
         page.add(last);
         away(last, "developer", say("خيارات المطوّر", "Developer options"), "", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
-        Setting off = new Setting("power", say("إعادة التشغيل والإطفاء", "Restart and power off"), Kind.RUN);
-        off.run = power::menu;
-        last.add(off);
+        last.add(page("power", say("إطفاء وتشغيل", "Power"), ""));
         away(last, "reset", say("إعادة ضبط المصنع", "Factory reset"),
                 say("تمسح كل شي في الشاشة. تسألك صفحة أندرويد قبل ما تبدأ.", "Erases the TV. Android asks before it starts."),
                 "android.settings.FACTORY_RESET_TV_OEM_LINK");
+    }
+
+    private static Setting run(String id, String name, Runnable does) {
+        Setting setting = new Setting(id, name, Kind.RUN);
+        setting.run = does;
+        return setting;
+    }
+
+    private void power(List<List<Setting>> page) {
+        List<Setting> group = new ArrayList<>();
+        page.add(group);
+        group.add(run("off", say("أطفئ الشاشة", "Turn the TV off"), power::turnOff));
+        Setting again = page("restart", say("أعد التشغيل", "Restart"), "");
+        again.help = say("تفيد إذا صار شي يعلّق.", "Helps when something hangs.");
+        group.add(again);
+    }
+
+    private void restart(List<List<Setting>> page) {
+        List<Setting> group = new ArrayList<>();
+        page.add(group);
+        group.add(new Setting("restart-note", say("الشاشة تطفى وترجع لحالها خلال دقيقة تقريبًا.",
+                "The TV goes dark and comes back by itself in about a minute."), Kind.NOTE));
+        group.add(run("restart-now", say("إيه، أعد التشغيل", "Yes, restart"), power::restart));
     }
 
     private void support(List<List<Setting>> page) {

@@ -55,7 +55,7 @@ public final class KeyService extends AccessibilityService {
         power = new PowerPlan(this, () -> !player.isEmpty() && front.equals(player));
         menu = new GlassMenu(this, power);
         volume = new GlassVolume(this);
-        skin = new SettingsSkin(this, power);
+        skin = new SettingsSkin(this, power, next -> front = next);
         menu.skin(skin);
         power.start();
         choose();
@@ -143,7 +143,7 @@ public final class KeyService extends AccessibilityService {
         if (menu.shown() && SettingsSkin.knows(app)) {
             menu.close(null);
         }
-        skin.front(choice.menu && !makersPage ? app : "");
+        skin.front(choice.menu && !makersPage ? app : "", String.valueOf(event.getClassName()));
     }
 
     @Override
@@ -171,6 +171,9 @@ public final class KeyService extends AccessibilityService {
         if (taken.contains(code)) {
             // A remote that repeats by itself: the menu and the bar keep their own time.
             return true;
+        }
+        if (code == KeyEvent.KEYCODE_DPAD_CENTER || code == KeyEvent.KEYCODE_ENTER) {
+            main.post(skin::entered);
         }
         boolean onlyForNotice = power.touched(code);
         Runnable does = onlyForNotice ? null : does(code);

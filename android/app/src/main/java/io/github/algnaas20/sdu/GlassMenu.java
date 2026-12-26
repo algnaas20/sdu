@@ -99,6 +99,13 @@ final class GlassMenu {
 
     private boolean reflecting;
 
+    void veil(boolean behind) {
+        if (shown) {
+            double from = glass.stage.light();
+            Motion.run("veil", .16, part -> glass.stage.light(from + ((behind ? 0 : 1) - from) * part));
+        }
+    }
+
     /** The TV's keyboard is up from here on: the panel stands above it, as if it came out from behind. */
     void above(int keyboard) {
         prepare();
@@ -182,6 +189,9 @@ final class GlassMenu {
                 return;
             }
             shown = true;
+            if (skin != null) {
+                skin.veil(true);
+            }
             main.postDelayed(this::second, 1000);
         }
         GlassScreen first = new GlassTiles(this, wantsSources);
@@ -216,6 +226,9 @@ final class GlassMenu {
         if (shown) {
             shown = false;
             held = 0;
+            if (skin != null) {
+                skin.veil(false);
+            }
             main.removeCallbacksAndMessages(null);
             double from = glass.stage.light();
             Motion.run("stage", .12, part -> glass.stage.light(from * (1 - part)), () -> {
@@ -276,8 +289,12 @@ final class GlassMenu {
                 skin.expect(page.getPackageName().equals("com.android.tv.settings"));
             }
             try {
-                context.startActivity(setting.away);
-            } catch (ActivityNotFoundException | SecurityException refused) {
+                if (setting.served) {
+                    context.startService(setting.away);
+                } else {
+                    context.startActivity(setting.away);
+                }
+            } catch (ActivityNotFoundException | SecurityException | IllegalStateException refused) {
                 android.util.Log.w("SDU", "Menu: " + refused);
             }
         });

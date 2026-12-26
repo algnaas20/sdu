@@ -119,12 +119,23 @@ final class PowerPlan {
         main.post(look);
     }
 
-    /** Android's own question: restart or power off. */
-    void menu() {
-        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG);
+    /** Only the TV's own shell may start it anew; where SDU was never allowed there, Android's own question comes. */
+    void restart() {
+        new Thread(() -> {
+            LocalAdb adb = new LocalAdb(service);
+            try {
+                if (adb.allowed()) {
+                    adb.run("reboot", 15000);
+                    return;
+                }
+            } catch (Exception refused) {
+                android.util.Log.w("SDU", "Restart: " + refused);
+            }
+            main.post(() -> service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG));
+        }, "sdu-restart").start();
     }
 
-    private void turnOff() {
+    void turnOff() {
         service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN);
     }
 

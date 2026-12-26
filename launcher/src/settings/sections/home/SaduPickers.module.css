@@ -1,7 +1,3 @@
-.change {
-  width: var(--settings-button-width);
-}
-
 .editor {
   min-width: 0;
 }

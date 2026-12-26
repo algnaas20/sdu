@@ -123,7 +123,14 @@ export const createNavigation = (onFocus: (element: HTMLElement) => void): Navig
     firstKey(container) {
       if (container) {
         for (const row of getRows()) {
-          const target = row.find((item) => container.contains(item.node));
+          // The first as it is read, which in Arabic is the one furthest to the right.
+          const target = row
+            .filter((item) => container.contains(item.node))
+            .reduce<Target | undefined>(
+              (first, item) =>
+                first && first.node.compareDocumentPosition(item.node) & Node.DOCUMENT_POSITION_FOLLOWING ? first : item,
+              undefined,
+            );
           if (target) {
             return target.key;
           }

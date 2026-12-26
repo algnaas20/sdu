@@ -1,30 +1,49 @@
 .group {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-gap: 12px;
+  display: flex;
+  justify-content: flex-end;
   max-width: 100%;
-  width: 100%;
-  margin: 0;
+}
 
-  > :nth-child(3n + 1):nth-last-child(2) {
-    grid-column: 2;
+/* A few to choose from: one bar of glass, and a light that slides under the chosen one. */
+.choices {
+  --toward: 1;
+
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
+  box-sizing: border-box;
+  width: calc(var(--columns) * 116px + 8px);
+  max-width: 100%;
+  padding: 4px;
+  border-radius: 20px;
+  background: #0000002e;
+
+  [dir="rtl"] & {
+    --toward: -1;
   }
 
-  > :nth-child(3n + 1):last-child {
-    grid-column: 3;
-  }
-
-  /* A short choice set (2 to 4) stays on one row as a segmented control. */
   &[data-columns="2"] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 330px;
   }
 
-  &[data-columns="4"] {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+  &[data-columns="3"] {
+    width: 480px;
   }
+}
 
-  &[data-columns="2"] > :nth-child(n),
-  &[data-columns="4"] > :nth-child(n) {
-    grid-column: auto;
+.light {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc((100% - 8px) / var(--columns));
+  border-radius: 16px;
+  background: var(--choice-selected-surface);
+  transform: translateX(calc(var(--chosen) * var(--toward) * 100%));
+  transition: transform var(--motion-duration-sadu-panel) var(--motion-easing-sadu-grow);
+
+  [dir="rtl"] & {
+    left: auto;
+    right: 4px;
   }
 }

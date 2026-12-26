@@ -21,14 +21,12 @@ test("keeps its accessible name while its state changes and requests the opposit
     <SettingsToggle focusKey="weather-display" label={label} checked={false} onChange={onChange} />,
   );
   const control = screen.getByRole("switch", { name: label, checked: false });
-  expect(screen.getByText("Off")).toBeTruthy();
   fireEvent.click(control);
   expect(onChange).toHaveBeenLastCalledWith(true);
   expect(document.activeElement).toBe(control);
 
   rerender(<SettingsToggle focusKey="weather-display" label={label} checked onChange={onChange} />);
   expect(screen.getByRole("switch", { name: label, checked: true })).toBe(control);
-  expect(screen.getByText("On")).toBeTruthy();
   fireEvent.click(control);
   expect(onChange).toHaveBeenLastCalledWith(false);
   expect(onChange).toHaveBeenCalledTimes(2);

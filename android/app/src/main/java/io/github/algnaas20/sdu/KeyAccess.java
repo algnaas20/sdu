@@ -7,6 +7,8 @@ import android.content.pm.PackageManager;
 import android.provider.Settings;
 import android.view.accessibility.AccessibilityManager;
 
+import java.io.File;
+import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -22,7 +24,39 @@ final class KeyAccess {
         return "pm grant " + me + " android.permission.WRITE_SECURE_SETTINGS; appops set " + me + " WRITE_SETTINGS allow";
     }
 
+    /**
+     * TCL's own volume bar on Android 11: the TV asks for it before any app hears the key, so it would stand beside ours.
+     * It is a window over all others, and without that right it is not shown. Other TVs leave the bar to who takes the key.
+     */
+    private static final ComponentName EARLY_BAR = new ComponentName("com.android.systemui",
+            "com.android.systemui.volume.vendor.tcl.audioinvoke.AudioInvokeService");
+    private static final String BAR_HIDDEN = "volume-bar-hidden";
+
     private KeyAccess() {}
+
+    static boolean barHidden(Context context) {
+        return new File(context.getFilesDir(), BAR_HIDDEN).exists();
+    }
+
+    /** Hides the TV's early volume bar while SDU shows its own, and gives it back afterwards. */
+    private static void bar(Context context, LocalAdb adb, boolean hide) throws Exception {
+        if (hide == barHidden(context) || !adb.allowed()) {
+            return;
+        }
+        try {
+            context.getPackageManager().getServiceInfo(EARLY_BAR, 0);
+        } catch (PackageManager.NameNotFoundException none) {
+            return;
+        }
+        String now = adb.run("appops set com.android.systemui SYSTEM_ALERT_WINDOW " + (hide ? "ignore" : "default")
+                + "; appops get com.android.systemui SYSTEM_ALERT_WINDOW", 20000);
+        File hidden = new File(context.getFilesDir(), BAR_HIDDEN);
+        if (hide && now.contains("ignore")) {
+            Files.write(hidden.toPath(), new byte[0]);
+        } else if (!hide && !now.contains("ignore")) {
+            Files.deleteIfExists(hidden.toPath());
+        }
+    }
 
     private static boolean may(Context context) {
         return context.checkSelfPermission("android.permission.WRITE_SECURE_SETTINGS") == PackageManager.PERMISSION_GRANTED;
@@ -41,7 +75,12 @@ final class KeyAccess {
 
     /** Blocks for a moment: call it off the page's thread. */
     static void apply(Context context, LocalAdb adb) throws Exception {
-        boolean wanted = GlassChoice.read(context).anything();
+        GlassChoice choice = GlassChoice.read(context);
+        service(context, adb, choice.anything());
+        bar(context, adb, choice.volume && running(context));
+    }
+
+    private static void service(Context context, LocalAdb adb, boolean wanted) throws Exception {
         String mine = new ComponentName(context, KeyService.class).flattenToString();
         String now = Settings.Secure.getString(context.getContentResolver(), Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES);
         List<String> on = new ArrayList<>(now == null || now.isEmpty() || now.equals("null") ? new ArrayList<>()
