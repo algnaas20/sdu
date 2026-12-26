@@ -1,3 +1,6 @@
+// First of all: while a prayer is called the remote belongs to the call.
+// eslint-disable-next-line simple-import-sort/imports -- the order is the point
+import "./shared/prayer/callKeys";
 import { bindLauncherKeys } from "./app/bindLauncherKeys";
 import { createLauncherApp } from "./app/createLauncherApp";
 import { createLauncherInputScopes } from "./app/createLauncherInputScopes";
@@ -31,6 +34,7 @@ import { createStremioContinueWatchingProvider } from "./platform/tizen/createSt
 import { type CameraTizen, createTizenCameras } from "./platform/tizen/createTizenCameras";
 import { createWeatherPlatform } from "./platform/tizen/createWeatherPlatform";
 import { defaultTemperatureUnit } from "./platform/tizen/defaultTemperatureUnit";
+import { createTizenPrayers } from "./platform/tizen/createTizenPrayers";
 import { createSaduUpdateInstaller } from "./platform/tizen/saduUpdate";
 import { createCinemetaArtworkLookup } from "./services/continueWatching/createCinemetaArtworkLookup";
 import { createAppsService } from "./services/createAppsService";
@@ -244,6 +248,7 @@ if (runtime.tizen && !tvSystem().cameras) {
       files: filesystem,
       hide: () => application?.getCurrentApplication?.().hide?.(),
     }),
+    prayers: createTizenPrayers(),
   });
 }
 const updates = createLauncherUpdates(

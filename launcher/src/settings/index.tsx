@@ -11,6 +11,7 @@ import { createNavigation } from "../shared/navigation/createNavigation";
 import { focusControl } from "../shared/navigation/focusControl";
 import { glideScroll } from "../shared/navigation/glideScroll";
 import { restingPlace } from "../shared/navigation/restingPlace";
+import { onSettingsAt } from "../shared/settingsAt";
 import { createStore } from "../shared/state/createStore";
 
 import { createSettingsBridge } from "./services/createSettingsBridge";
@@ -91,7 +92,25 @@ export const mountSettings = (
     categoryScroll,
     panes: new Map(),
   };
+  // From a card of Home, straight to one row.
+  const stopListening = onSettingsAt(({ category, key }) => {
+    bridge.open();
+    bridge.focus();
+    flushSync(() => drawer.set({ category, expanded: true }));
+    if (key) {
+      navigation.select(key);
+      navigation.focus();
+    }
+  });
+  const home = () => {
+    if (bridge.isOpen()) {
+      bridge.close();
+    }
+  };
+  window.addEventListener("sdu-home", home);
   const dispose = () => {
+    window.removeEventListener("sdu-home", home);
+    stopListening();
     render(null, mount);
     inventory.dispose();
   };

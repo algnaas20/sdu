@@ -212,18 +212,18 @@ With the root shell and the watcher installed (SDU-SETUP.md, step 12: install it
 - stops Samsung's own Home helpers whenever SDU's Home is shown (they start again with Samsung's
   Home), and closes the old Vetro dashboard app (`vetrotvapp.app`, 30-60 MB) when it is not on
   screen (Vetro's service and root shell stay);
-- closes apps left in the background longer than the owner's limit, standby included (Settings «الأداء والصورة»,
+- closes apps left in the background longer than the owner's limit, standby included (Settings «السرعة والصورة»,
   12 hours by default; one that has been running for more than a day goes two hours after it was left, and opens fresh; never the app on screen, Home, the idle screen or services), and has a
   «حرّر الذاكرة الآن» button;
 - keeps picture and sound per app (SDR and HDR apart) from the owner's edits in Samsung's menus;
 - shows the idle screen and protects the panel, wakes straight back to the last app, and keeps
   Samsung's protection over HDMI unless the owner turns on «السكون فوق مداخل HDMI»;
 - opens its own menu on the remote's Settings key over any app, with Samsung's own settings in it (switch «قائمة زر
-  الإعدادات» in «الأداء والصورة»; on Samsung's own Home the key stays Samsung's);
+  الإعدادات» in «الريموت والكيبورد»; on Samsung's own Home the key stays Samsung's);
 - draws the volume bar and the mute mark in its own look (switch «شريط الصوت», same page). Samsung's `volume-app` still does the
   work and is only asked to hide its bar: never turn it off. With headphones, a soundbar, a receiver or the voice guide
   Samsung's bar stays. For half a minute after a start from no power or an update, both keys are Samsung's;
-- turns the TV off after four hours without the remote (never, 2, 4 or 6 hours; Settings «السكون»), with a notice that counts
+- turns the TV off after four hours without the remote (never, 2, 4 or 6 hours; Settings «السكون والإطفاء»), with a notice that counts
   down two minutes and goes with any key; on HDMI with a moving picture two hours later. While it is on, Samsung's own auto
   power off stands at eight hours; its earlier value comes back when the owner turns ours off;
 - has a sleep timer, and can move the remote's Prime Video and Disney+ keys to Emby and YouTube

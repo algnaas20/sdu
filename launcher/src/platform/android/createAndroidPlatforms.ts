@@ -38,6 +38,12 @@ export interface SduAndroidBridge extends AndroidCameraBridge, AndroidUpdateBrid
   openStore(): void;
   /** Opens the TV maker's own home screen, or the TV settings when it has none. */
   openTvHome(): void;
+  /** When to call to prayer over other apps: JSON of shared/prayer/prayerCall.ts, PrayerPlan. */
+  prayerPlan(plan: string): void;
+  /** Shows the next one now, for the owner to see and hear it. */
+  prayerSample(fajr: boolean): void;
+  /** True while the app itself calls, over Home as well. */
+  prayersEverywhere(): boolean;
   /** True when the last `allow()` came to nothing: refused, no answer, or network debugging is off. */
   refused(): boolean;
   /** True while the idle screen lies over Home itself, not over another app. */
@@ -203,6 +209,11 @@ export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
     readHealth: () => Promise.resolve(readAndroidHealth(bridge)),
     updates: createAndroidUpdates(bridge),
     cameras: createAndroidCameras(bridge),
+    prayers: {
+      configure: (plan) => bridge.prayerPlan(JSON.stringify(plan)),
+      everywhere: () => bridge.prayersEverywhere(),
+      sample: (fajr) => bridge.prayerSample(fajr),
+    },
     casting: {
       open: (kind) => bridge.openCasting(kind),
       read: () => readAndroidCasting(bridge),

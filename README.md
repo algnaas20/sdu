@@ -5,6 +5,7 @@
 >
 > - **Samsung**: [SDU-SETUP.md](SDU-SETUP.md) (install, then the watcher in step 12 and a lighter Samsung in step 13)
 > - **Android TV** (any maker, Android 8 or later): [ANDROID.md](ANDROID.md)
+> - **Cameras, prayer notice and adhan**, on both: [CAMERAS.md](CAMERAS.md)
 >
 > You need to run commands on a computer in the same network as the TV. If you cannot, say so, and tell the owner to give this
 > link to an assistant that can, on their computer (such as Claude Code). SDU is there already: step 10 for updates, 12 and 13
@@ -20,7 +21,11 @@ of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/h
   with English available.
 - Home cards for prayer times (computed on the TV for any of the built-in cities), weather and
   football matches for one to four teams you pick (with line-ups, table, cup rounds and scorers). Each card grows into its details.
-- A settings panel that drops from the gear: a rail of round glass, and beside it the section it stands on, at once.
+- A settings panel that drops from the gear: three groups (Home's cards, what you open, the TV), each section with a line
+  that says what is in it. Each card opens its own settings from inside it as well.
+- Security cameras from a Hikvision recorder at home, live on Home and over the whole screen, with a notice for a person or a
+  car over any app and a log ([CAMERAS.md](CAMERAS.md)). Off until the owner links a recorder.
+- A prayer notice with the adhan in one of three voices and a dawn of its own, over any app or only on Home. Off until chosen.
 - A screen-saver app (`SaduIdle`) that drifts a calm card around the screen.
 - An optional native watcher that remembers picture settings per app, separately for SDR and
   HDR, and handles motion-based idle detection.
@@ -103,13 +108,14 @@ rest of SDU works normally.
   ```powershell
   csc -nostdlib -noconfig -target:exe -optimize+ -langversion:10 -out:sdu/watcher/bin/SaduMotionIdle.dll `
       -r:<each reference .dll> sdu/watcher/SaduMotionIdle.cs sdu/watcher/SaduAppProfiles.cs sdu/watcher/SaduNativePicture.cs sdu/watcher/SaduShell.cs sdu/watcher/SaduIdleHost.cs `
-      sdu/watcher/SaduMenuHost.cs sdu/watcher/SaduRemote.cs sdu/watcher/SaduVolumeApp.cs sdu/watcher/SaduLeftApps.cs sdu/watcher/SaduAway.cs sdu/watcher/menu/*.cs `
+      sdu/watcher/SaduMenuHost.cs sdu/watcher/SaduRemote.cs sdu/watcher/SaduVolumeApp.cs sdu/watcher/SaduLeftApps.cs sdu/watcher/SaduAway.cs `
+      sdu/watcher/SaduService.cs sdu/watcher/SaduCameras.cs sdu/watcher/SaduPrayers.cs sdu/watcher/menu/*.cs `
       -resource:<each file of sdu/watcher/menu/art and android/app/src/main/assets/idle/*.ttf>,<its file name>
   ```
 
   The tests (`sdu/watcher/tests/*.cs`, compiled the same way together with
-  `SaduAppProfiles.cs`, `SaduNativePicture.cs`, `SaduShell.cs`, `SaduIdleHost.cs`, `SaduMenuHost.cs`, `SaduLeftApps.cs`
-  and `SaduAway.cs`) run on a PC with any .NET 6+ runtime
+  `SaduAppProfiles.cs`, `SaduNativePicture.cs`, `SaduShell.cs`, `SaduIdleHost.cs`, `SaduMenuHost.cs`, `SaduLeftApps.cs`,
+  `SaduAway.cs`, `SaduService.cs`, `SaduCameras.cs` and `SaduPrayers.cs`) run on a PC with any .NET 6+ runtime
   (`DOTNET_ROLL_FORWARD=Major`). `SaduMotionIdle.csproj` is provided but the tested path is the
   `csc` command above.
 - First install (once, through the root shell): [SDU-SETUP.md](SDU-SETUP.md), step 12, takes the built file out of the
@@ -135,31 +141,38 @@ rest of SDU works normally.
   are drawn here too (`SettingsExtras.cs`); what can only be done on Samsung's page (joining a network, Bluetooth, PIN,
   updates, calibration) says «صفحة سامسونج» under its name and opens that page at the right entry. It takes the key only after it has read the TV; if it
   ever stops or hangs, or a firmware lacks one of the functions it needs, the key is Samsung's again. While Samsung's own
-  Home is on the screen (the button at the top) the key stays Samsung's as well. Switch it off in Settings «الأداء والصورة», «قائمة زر الإعدادات». Its pictures are drawn by
+  Home is on the screen (the button at the top) the key stays Samsung's as well. Switch it off in Settings «الريموت والكيبورد», «قائمة زر الإعدادات». Its pictures are drawn by
   `node tools/menu-art.mjs`. For a trial without changing anything on the TV, start it with `SADU_MENU_DRY=1`.
 - The same process draws the volume bar and the mute mark. Samsung's `org.tizen.volume-app` still changes the volume; it is
   only asked, with its own `disable` command, not to show its bars, and asked back whenever ours is not there (`SaduVolumeApp.cs`).
-  With headphones, a soundbar, a receiver or the voice guide Samsung's bar stays. Off: Settings, «الأداء والصورة», «شريط الصوت».
-- After four hours without a key of the remote the watcher turns the TV off (`SaduAway.cs`; Settings «السكون»,
+  With headphones, a soundbar, a receiver or the voice guide Samsung's bar stays. Off: Settings, «الريموت والكيبورد», «شريط الصوت».
+- After four hours without a key of the remote the watcher turns the TV off (`SaduAway.cs`; Settings «السكون والإطفاء»,
   «إطفاء الشاشة إذا ما فيه أحد»). Two minutes before, a small notice counts down (`menu/AwayNotice.cs`); any key ends it. On
   an HDMI source whose picture moves it waits two hours more. Samsung's own auto power off is moved to eight hours while this
   is on, as the safety net, and put back when it is turned off (the value before is in
   `/opt/usr/share/sadu-home/auto-power-off-before`). Status: `/tmp/sadu-away-status`.
 - Apps left in the background for 12 hours are closed to free memory (never Home, the screen saver
   or services); one that has been running for more than a day goes two hours after it was left and opens fresh. The hours
-  the TV spends in standby count. Choose never, 4, 8, 12 or 24 hours in Settings «الأداء والصورة», which opens with the
+  the TV spends in standby count. Choose never, 4, 8, 12 or 24 hours in Settings «السرعة والصورة», which opens with the
   system status (processor use, free memory, apps in the background, watcher; refreshed every 5 s
   while the page is open) and a button that closes background apps now.
 - From SDU 1.0.3: the launcher reaches the root shell on `127.0.0.1` first, so nothing needs the
   network or the router; the always-running background service restarts the watcher within a minute
   if it stops (a watcher whose heartbeat `/tmp/sadu-watcher-beat` is older than 90 s is restarted).
-- Settings «السكون» also has a sleep timer (30 minutes to 2 hours, carried out by the watcher
+- Settings «السكون والإطفاء» also has a sleep timer (30 minutes to 2 hours, carried out by the watcher
   with the power key, also inside apps) and «السكون فوق مداخل HDMI» (off by default: Samsung keeps
-  protecting the panel on HDMI sources). «الأداء والصورة» can move the remote's Prime Video key to
+  protecting the panel on HDMI sources). «الريموت والكيبورد» can move the remote's Prime Video key to
   Emby and its Disney+ key to YouTube (off by default).
+
+- From SDU 1.3.0 it also brings the notices of the cameras and of the prayers over other apps (`SaduCameras.cs`,
+  `SaduPrayers.cs`, `menu/CameraNotice.cs`, `menu/PrayerNotice.cs`). It asks SDU's own background service on `127.0.0.1`, with a
+  key that only the two of them know; it never talks to the recorder itself.
 
 ### Security
 
+- The recorder's user and password are typed by the owner on a page the TV serves for ten minutes at most, locked with a key
+  that only the code on the screen carries, and kept on that TV. The TV speaks to the recorder at home and to nobody else
+  about it. Details and what to set in the recorder: [CAMERAS.md](CAMERAS.md).
 - A root shell on port 9000 has no password: anyone on the same network can run any command on
   the TV, and a web page opened on a device in the house can send it one unseen. It comes from the
   program that rooted the TV. Use it only on a network you trust; SDU itself needs it on 127.0.0.1 only.
@@ -239,10 +252,10 @@ apps mentioned in the code are trademarks of their owners. See [NOTICE.md](NOTIC
 
 نظام SDU واجهة رئيسية لتلفزيونات سامسونج وشاشات أندرويد بتصميم السدو: نقشة السدو وخيوط ذهبية وحمراء، والواجهة
 عربية من اليمين لليسار وفيها الإنجليزي. فيه بطاقات الصلاة والطقس والمباريات، وإعدادات تنزل من
-الترس، وشاشة سكون، ومراقب اختياري يحفظ إعدادات الصورة لكل برنامج، للعادي ولـHDR كل واحد لحاله.
+الترس، وكاميرات البيت من مسجّل هيك فيجن مع تنبيه شخص أو سيارة، وتنبيه الصلاة والأذان، وشاشة سكون، ومراقب اختياري يحفظ إعدادات الصورة لكل برنامج، للعادي ولـHDR كل واحد لحاله.
 جُرّب على تلفزيون سامسونج S90C وشاشة TCL بنظام أندرويد. رقم النسخة واحد للاثنين، وكل إصدار
 `v<رقم>` فيه ملف سامسونج `sdu-<رقم>.wgt` وملف أندرويد `sdu-android-<رقم>.apk`، وكل شاشة تاخذ ملفها
-بس. تعليمات أندرويد للذكاء الاصطناعي في [ANDROID.md](ANDROID.md). المشروع مفتوح المصدر برخصة MIT، وتقدر تعدّل عليه بحرية.
+بس. تعليمات أندرويد للذكاء الاصطناعي في [ANDROID.md](ANDROID.md)، والكاميرات والأذان في [CAMERAS.md](CAMERAS.md). المشروع مفتوح المصدر برخصة MIT، وتقدر تعدّل عليه بحرية.
 
 شعارات البرامج في `launcher/assets/dock/` ملك أصحابها، وما تدخل في رخصة MIT. نستخدم كل
 شعار بس على خانة برنامجه نفسه في الرئيسية، عشان يتحسن شكلها.

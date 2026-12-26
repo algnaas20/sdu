@@ -1,7 +1,9 @@
 import type { SaduTeam, SettingsDefaults, SettingsPreferences, WeatherLocation } from "../../contracts/preferences";
-import { CAMERA_ALERTS, CAMERA_CARES, CAMERA_PLACES, type CameraCares } from "../../shared/cameras/cameras";
+import { ALERTS } from "../../shared/alerts";
+import { CAMERA_CARES, CAMERA_PLACES, type CameraCares } from "../../shared/cameras/cameras";
 import { HOME_LAYOUT_IDS } from "../../shared/homeLayout";
 import { SOUND_CHOICES } from "../../shared/navigationSound/tones";
+import { ADHANS } from "../../shared/prayer/prayerCall";
 
 import { normalizeColour, normalizeGradient } from "./storedBackground";
 
@@ -163,7 +165,10 @@ export const normalizeSettings = (
         ? data.saduBackgroundCloseHours
         : defaults.saduBackgroundCloseHours,
     saduCameras: boolean(data.saduCameras, defaults.saduCameras),
-    saduCameraAlerts: choice(data.saduCameraAlerts, CAMERA_ALERTS, defaults.saduCameraAlerts),
+    saduAdhan: choice(data.saduAdhan, ADHANS, defaults.saduAdhan),
+    saduPrayerAlerts: choice(data.saduPrayerAlerts, ALERTS, defaults.saduPrayerAlerts),
+    saduPrayerExcept: dictionary<boolean>(data.saduPrayerExcept, "boolean"),
+    saduCameraAlerts: choice(data.saduCameraAlerts, ALERTS, defaults.saduCameraAlerts),
     saduCameraCares: Object.entries(dictionary<string>(data.saduCameraCares, "string")).reduce<
       Record<string, CameraCares>
     >((cares, [channel, care]) => ({ ...cares, [channel]: choice(care, CAMERA_CARES, "both") }), {}),

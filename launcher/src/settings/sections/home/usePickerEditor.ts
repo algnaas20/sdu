@@ -8,10 +8,11 @@ import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
 // The editor that is open now; opening another one closes it.
 const openEditors = new Set<(id: string) => void>();
 
-// One open editor in the الرئيسية pane at a time; Back closes it and returns to its button.
+// One open editor in a pane at a time; Back closes it and returns to its button.
 export const usePickerEditor = (id: string, active: boolean) => {
   const { navigation, drawer } = useSettingsEnvironment();
-  const shown = useStoreSelector(drawer, (state) => state.expanded && state.category === "appearance");
+  // Whether its own section is the open one is what "active" says.
+  const shown = useStoreSelector(drawer, (state) => state.expanded);
   const enabled = active && shown;
   const [editing, setEditing] = useState(false);
   const close = () =>

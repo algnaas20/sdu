@@ -27,6 +27,8 @@ export interface AndroidCameraBridge {
   cameraPhone(on: boolean): void;
   /** JSON `{ status, address?, model?, cameras, phone? }`. */
   cameras(): string;
+  /** Shows a notice as if a camera had just seen somebody. */
+  cameraSample(): void;
   /** JSON `[{ id, channel, sharp, behind, from?, to?, x, y, w, h }]` in pixels of a page 1920 wide: these, no others. */
   cameraShow(views: string): void;
   cameraUnlink(): void;
@@ -159,6 +161,7 @@ export const createAndroidCameras = (bridge: AndroidCameraBridge): TvCameras => 
     outside: true,
     back: () => bridge.cameraBack(),
     configure: (choice) => bridge.cameraChoice(JSON.stringify(choice)),
+    sample: () => bridge.cameraSample(),
     events() {
       const rows = parse(bridge.cameraEvents());
       return Array.isArray(rows) ? (rows as CameraEvent[]) : [];

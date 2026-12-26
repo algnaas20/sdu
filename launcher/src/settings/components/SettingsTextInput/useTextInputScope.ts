@@ -4,6 +4,7 @@ import { useCallback, useLayoutEffect } from "preact/hooks";
 
 import type { InputResult, ScopedInputEvent } from "../../../contracts/remoteInput";
 import { useInputScope } from "../../../shared/input/useInputScope";
+import { tvSystem } from "../../../shared/tvSystem";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
 import { useSettingsNavigationOwner } from "../../hooks/useSettingsNavigationOwner";
 
@@ -55,12 +56,18 @@ export const useTextInputScope = ({ active, autoFocus, input, keyboard, onSubmit
       if (keyboard?.(event) === "handled") {
         return "handled";
       }
-      if (phase === "up" || (nativeEvent.isComposing && action !== "done")) {
+      // Android's keyboards still call the last word unfinished when their own "done" comes, and it comes as Enter.
+      const unfinished = nativeEvent.isComposing && action !== "done" && !tvSystem().configureRemote;
+      if (phase === "up" || unfinished) {
         return "native";
       }
       const submit = code === services.config.KEY.ENTER || nativeEvent.key === NATIVE_CONFIRM_KEY || action === "done";
       if (!submit && action !== "back" && action !== "cancel") {
         return "native";
+      }
+      if (event.repeat) {
+        // Still the press that opened the field.
+        return "handled";
       }
       finish(submit);
       return "handled";

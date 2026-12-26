@@ -1,3 +1,5 @@
+import type { Alerts } from "../alerts";
+
 // The owner's security cameras: pictures live from his own recorder, over his own network and nowhere else. What
 // talks to the recorder is the app around the page (Android: android/.../cam, Samsung: service/cameras); the page only
 // says which cameras it wants to see and where.
@@ -5,10 +7,6 @@
 /** Where the cameras stand on Home. */
 export const CAMERA_PLACES = ["sky", "side", "wide", "pair"] as const;
 export type CameraPlace = (typeof CAMERA_PLACES)[number];
-
-/** When a notice tells of what a camera saw; the log keeps it in any case. */
-export const CAMERA_ALERTS = ["all", "except", "home", "off"] as const;
-export type CameraAlerts = (typeof CAMERA_ALERTS)[number];
 
 /** What a camera's notices are for: both, one of the two, or none from this one. */
 export const CAMERA_CARES = ["both", "person", "car", "none"] as const;
@@ -34,7 +32,9 @@ export type CameraStatus =
   | "refused"
   /** It has already locked the user for a while. */
   | "locked"
-  | "unreachable";
+  | "unreachable"
+  /** The part of SDU that talks to the recorder is still the one from before the update (Samsung). */
+  | "restart";
 
 export interface CameraState {
   /** The recorder's address at home. */
@@ -75,7 +75,7 @@ export interface CameraLook {
 }
 
 export interface CameraChoice {
-  readonly alerts: CameraAlerts;
+  readonly alerts: Alerts;
   /** By channel; both when it is not there. */
   readonly cares: Readonly<Record<string, CameraCares>>;
   /** Apps he wants no notice over, by their id. */
@@ -123,6 +123,10 @@ export interface TvCameras {
   /** Opens or closes the way for his phone. */
   phone(on: boolean): void;
   read(): CameraState;
+  /** Starts the TV anew, where the state asks for it. */
+  restart?(): void;
+  /** Shows a notice as if a camera had just seen somebody. */
+  sample?(): void;
   subscribe(changed: () => void): () => void;
   /** Changes one thing in the camera; false when it or the user's rights do not allow it. */
   tune(channel: number, change: CameraTune): Promise<boolean>;

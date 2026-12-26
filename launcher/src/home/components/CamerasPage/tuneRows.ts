@@ -1,10 +1,11 @@
 import type { SettingsSnapshot } from "../../../contracts/preferences";
-import { CAMERA_CARES, type CameraTune } from "../../../shared/cameras/cameras";
+import { ALERTS } from "../../../shared/alerts";
+import { CAMERA_CARES, CAMERA_PLACES, type CameraTune } from "../../../shared/cameras/cameras";
 import type { MessageKey } from "../../../shared/i18n/catalogues";
 
 export type TunePreferences = Pick<
   SettingsSnapshot,
-  "saduCameraCares" | "saduCameraHidden" | "saduCameraNames"
+  "saduCameraAlerts" | "saduCameraCares" | "saduCameraHidden" | "saduCameraNames" | "saduCameraPlace"
 >;
 
 /** What a row stands on now: a word of the catalogue, his own word, or a share in percent. */
@@ -32,6 +33,12 @@ const CARE_NAMES = {
   person: "cameras.caresPerson",
   car: "cameras.caresCar",
   none: "cameras.caresNone",
+} as const;
+const PLACE_NAMES = {
+  sky: "cameras.placeSky",
+  side: "cameras.placeSide",
+  wide: "cameras.placeWide",
+  pair: "cameras.placePair",
 } as const;
 const LIGHTS = ["auto", "day", "night"] as const;
 const LIGHT_NAMES = { auto: "cameras.lightAuto", day: "cameras.lightDay", night: "cameras.lightNight" } as const;
@@ -103,6 +110,29 @@ export const tuneRows = (
       });
     }
   }
+  // What goes for all of them: last, and the apps he leaves out are chosen in the settings.
+  const common: TuneRow[] = [
+    {
+      id: "alerts",
+      title: "cameras.tuneAlerts",
+      value: { key: `alerts.${preferences.saduCameraAlerts}` },
+      change: (step) => ({
+        own: {
+          saduCameraAlerts: turn(
+            ALERTS.filter((where) => where !== "except" || preferences.saduCameraAlerts === "except"),
+            preferences.saduCameraAlerts,
+            step,
+          ),
+        },
+      }),
+    },
+    {
+      id: "place",
+      title: "cameras.place",
+      value: { key: PLACE_NAMES[preferences.saduCameraPlace] },
+      change: (step) => ({ own: { saduCameraPlace: turn(CAMERA_PLACES, preferences.saduCameraPlace, step) } }),
+    },
+  ];
   if (tune?.turned !== undefined) {
     rows.push({
       id: "turned",
@@ -111,5 +141,5 @@ export const tuneRows = (
       change: () => ({ camera: { turned: !tune.turned } }),
     });
   }
-  return rows;
+  return [...rows, ...common];
 };

@@ -1,6 +1,8 @@
-import type { CameraAlerts, CameraCares, CameraPlace } from "../shared/cameras/cameras";
+import type { Alerts } from "../shared/alerts";
+import type { CameraCares, CameraPlace } from "../shared/cameras/cameras";
 import type { HomeAppArrangement, HomeLayoutId } from "../shared/homeLayout";
 import type { SoundChoice } from "../shared/navigationSound/tones";
+import type { Adhan } from "../shared/prayer/prayerCall";
 import type { Store } from "../shared/state/createStore";
 
 import type { SduUpdateMode } from "./updates";
@@ -51,13 +53,15 @@ export interface SettingsValues {
   language: string;
   numerals: "latn" | "arab";
   performanceMode: boolean;
+  /** Which recording of the adhan he hears. */
+  saduAdhan: Adhan;
   saduAppProfilesEnabled: boolean;
   /** Apps left in the background longer than this are closed by the watcher; 0 never closes them. */
   /** After how many hours without the remote the TV is turned off, with a notice first; 0 is never. */
   saduAwayHours: number;
   saduBackgroundCloseHours: number;
   /** When a notice comes that a camera saw a person or a car. */
-  saduCameraAlerts: CameraAlerts;
+  saduCameraAlerts: Alerts;
   /** Which notices he wants of each camera, by channel. */
   saduCameraCares: Record<string, CameraCares>;
   /** Apps over which no notice comes. */
@@ -81,6 +85,10 @@ export interface SettingsValues {
   saduIdleOverHdmi: boolean;
   /** SDU's own keyboard: in every app on Android, on SDU's pages elsewhere. */
   saduKeyboard: boolean;
+  /** Where the notice shows itself when a prayer begins, and with it the adhan. */
+  saduPrayerAlerts: Alerts;
+  /** The apps over which he wants none. */
+  saduPrayerExcept: Record<string, boolean>;
   /** The remote's Prime Video key opens Emby and its Disney+ key opens YouTube (off by default). */
   saduRemoteRemap: boolean;
   /** The remote's Settings key opens SDU's own menu, not the maker's (sdu/watcher/menu; on Android GlassMenu.java, where

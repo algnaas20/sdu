@@ -27,7 +27,12 @@ export const CamerasCard = ({
 }) => {
   const { t } = useTranslation();
   return (
-    <div class={styles.card} data-place={place} data-count={cameras.length} aria-label={t("cameras.title")}>
+    <div
+      class={styles.card}
+      data-place={place}
+      data-count={cameras.length}
+      aria-label={t("cameras.title")}
+    >
       <GlassSurface place={place + cameras.length} />
       {cameras.map((camera) => (
         <HomeControl
@@ -39,10 +44,6 @@ export const CamerasCard = ({
           title={cameraName(camera, names)}
         >
           <CameraPicture channel={camera.channel} active={active} />
-          <span class={styles.caption}>
-            <i class={styles.live} aria-hidden="true" />
-            <bdi>{cameraName(camera, names)}</bdi>
-          </span>
         </HomeControl>
       ))}
     </div>

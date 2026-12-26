@@ -124,7 +124,7 @@ aerotizen --tv TV_IP launch DclHome001.Home
 The install signs SDU with the owner's certificate. Say: «ثبّتت نظام SDU وفتحته. شوف الشاشة.»
 
 The first start asks which sound goes with the remote: one of four, or none. Say: «بيسألك عن صوت الريموت: وقّف على كل
-واحد وتسمعه، واضغط موافق على اللي يعجبك، أو اختر بدون صوت.» It can be changed later in Settings «الرئيسية».
+واحد وتسمعه، واضغط موافق على اللي يعجبك، أو اختر بدون صوت.» It can be changed later in Settings «شكل الرئيسية».
 
 ## 7. Cleanup (heavy apps)
 
@@ -207,6 +207,9 @@ aerotizen --tv TV_IP install ./dist/launcher
 
 On a TV with the root shell SDU downloads and installs its updates by itself instead (INSTALL.md, "Updates").
 
+The first update to 1.3.0 or later needs one restart of the TV afterwards (switch it off at the wall for ten seconds, or SDU's own
+button): Samsung keeps the old background service until then, and the cameras wait for the new one. Everything else works at once.
+
 The owner's settings stay. Say: «إذا شفت تنبيه التحديث جنب الترس، قل لي «حدّث SDU» وأسويه لك.»
 
 ## 11. Trouble
@@ -240,7 +243,7 @@ are not closed, and the idle screen does not come over other apps.
    SAMSUNG-TUNING.md, section 0, says: in one call, base64-encoded.
 
    ```sh
-   V=1.2.8
+   V=1.3.0
    umask 022; H=/opt/usr/share/sadu-home; T=/tmp/sdu-watcher-install
    G="curl --proto =https --proto-redir =https -fsSLO --max-time 15"
    ls -d /usr/share/dotnet/shared/Microsoft.NETCore.App/6.0.* || { echo "no .NET 6 on this TV: skip the watcher"; exit 1; }
@@ -262,7 +265,7 @@ are not closed, and the idle screen does not come over other apps.
 6. If Samsung's bar or menu still comes: wait a minute first. **For about half a minute after the TV starts from no power, and
    after an update that carries a new watcher, both keys are Samsung's** (seen after an update; after a start it
    follows from the code): tell the owner so, or it looks broken. Afterwards
-   look at the two switches in Settings «الأداء والصورة» («قائمة زر الإعدادات» and «شريط الصوت»). Samsung's bar stays on purpose
+   look at the two switches in Settings «الريموت والكيبورد» («قائمة زر الإعدادات» and «شريط الصوت»). Samsung's bar stays on purpose
    with headphones, a soundbar, a receiver or the voice guide, and Samsung's menu on Samsung's own Home and on a firmware that
    lacks something SDU needs. Status of an update: `applied` or `failed` in `/opt/usr/share/sadu-home/watcher-update/`.
 
@@ -281,3 +284,8 @@ When SDU works, offer the owner [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md): «أقد
 اللي ما تستخدمها، وأسألك قبل كل وحدة.» Part A there needs only the remote. Parts B and C need a
 TV that already has a root shell on port 9000; without one, do part A and stop. After that the
 owner only installs SDU's updates.
+
+## 14. Cameras, prayer notice and adhan (from 1.3.0, optional)
+
+Offer them: «تبي كاميرات بيتك على الشاشة، أو تنبيه الصلاة والأذان؟» Then follow [CAMERAS.md](CAMERAS.md). Pictures on Home and the
+adhan on Home need no root shell; notices over other apps need step 12.

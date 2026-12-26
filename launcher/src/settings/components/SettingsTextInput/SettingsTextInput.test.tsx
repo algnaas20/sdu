@@ -249,3 +249,14 @@ test("SDU's keyboard writes with the remote, rubs out, and hands the text over",
   expect(document.querySelector("[data-sdu-keyboard]")).toBeNull();
   expect(field.onCommit).toHaveBeenLastCalledWith("g");
 });
+
+test("the keyboard's done is heard at once although the OK that opened the field never came up", () => {
+  const h = harness();
+  h.control.focus();
+  h.dispatch("keydown", KEY.ENTER);
+  h.focus();
+  // Android's browser keeps the release for its keyboard.
+  h.dispatch("keydown", KEY.ENTER);
+  expect(h.onSubmit).toHaveBeenCalledOnce();
+  expect(document.activeElement).toBe(h.control);
+});

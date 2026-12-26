@@ -1,4 +1,4 @@
-import { Activity, AppWindow, Gauge, Grid2x2, Keyboard, PanelRight, SlidersHorizontal, Volume2 } from "lucide-preact";
+import { Activity, AppWindow, Gauge, SlidersHorizontal } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { freeSaduMemory, readSaduHealth } from "../../platform/tizen/saduMaintenance";
@@ -14,7 +14,6 @@ import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../types";
 
-import { IdlePermission } from "./IdlePermission";
 import styles from "./SystemSettings.module.css";
 
 type Freeing = "idle" | "busy" | { closed: number; freedMb: number };
@@ -122,49 +121,6 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
         </SettingsField>
       </SettingsGroup>
       <SettingsGroup pairs>
-        {(samsung || tvSystem().configureRemote) && (
-          <>
-            <SettingsField
-              title={t("sadu.settingsMenu")}
-              description={t(samsung ? "sadu.settingsMenuHint" : "sadu.settingsMenuHintAndroid")}
-              icon={PanelRight}
-              on={settings.saduSettingsMenu}
-            >
-              <SettingsToggle
-                focusKey="sadu-settings-menu"
-                label={t("sadu.settingsMenu")}
-                checked={settings.saduSettingsMenu}
-                onChange={(saduSettingsMenu) => environment.settings.update({ saduSettingsMenu })}
-              />
-            </SettingsField>
-            <SettingsField
-              title={t("sadu.volumeBar")}
-              description={t("sadu.volumeBarHint")}
-              icon={Volume2}
-              on={settings.saduVolumeBar}
-            >
-              <SettingsToggle
-                focusKey="sadu-volume-bar"
-                label={t("sadu.volumeBar")}
-                checked={settings.saduVolumeBar}
-                onChange={(saduVolumeBar) => environment.settings.update({ saduVolumeBar })}
-              />
-            </SettingsField>
-          </>
-        )}
-        <SettingsField
-          title={t("sadu.keyboard")}
-          description={t(tvSystem().configureRemote ? "sadu.keyboardHintAndroid" : "sadu.keyboardHint")}
-          icon={Keyboard}
-          on={settings.saduKeyboard}
-        >
-          <SettingsToggle
-            focusKey="sadu-keyboard"
-            label={t("sadu.keyboard")}
-            checked={settings.saduKeyboard}
-            onChange={(saduKeyboard) => environment.settings.update({ saduKeyboard })}
-          />
-        </SettingsField>
         {samsung && (
           <>
             <SettingsField
@@ -178,20 +134,6 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
                 label={t("sadu.appProfiles")}
                 checked={settings.saduAppProfilesEnabled}
                 onChange={actions.setSaduAppProfilesEnabled}
-              />
-            </SettingsField>
-            {/* The remote's app keys and the closing of left apps run in the Samsung watcher. */}
-            <SettingsField
-              title={t("sadu.remoteRemap")}
-              description={t("sadu.remoteRemapHint")}
-              icon={Grid2x2}
-              on={settings.saduRemoteRemap}
-            >
-              <SettingsToggle
-                focusKey="sadu-remote-remap"
-                label={t("sadu.remoteRemap")}
-                checked={settings.saduRemoteRemap}
-                onChange={(saduRemoteRemap) => environment.settings.update({ saduRemoteRemap })}
               />
             </SettingsField>
           </>
@@ -210,8 +152,6 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
           />
         </SettingsField>
       </SettingsGroup>
-      {/* Android lets SDU hear these keys only once the owner has allowed it. */}
-      {!samsung && tvSystem().configureRemote && <IdlePermission titleKey="sadu.keysAllow" />}
       {samsung && (
         <SettingsGroup>
           <SettingsField title={t("sadu.backgroundClose")} description={t("sadu.backgroundCloseHint")} icon={AppWindow}>

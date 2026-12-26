@@ -23,5 +23,7 @@
     <Compile Include="CameraChecks.cs" />
     <Compile Include="../SaduService.cs" />
     <Compile Include="../SaduCameras.cs" />
+    <Compile Include="PrayerChecks.cs" />
+    <Compile Include="../SaduPrayers.cs" />
   </ItemGroup>
 </Project>

@@ -35,18 +35,33 @@ final class CamLink {
 
     /**
      * Tries the user once and keeps it only when the recorder takes it. An empty address: the recorder at home is looked
-     * for. Gives back the status.
+     * for, and where there are two (a camera with an address of its own is one as well) the next is tried. Gives back the
+     * status.
      */
     static String link(Context context, String address, String user, String password) {
         if (!user.matches("[^\"\\\\\\p{Cntrl}]{1,64}") || password.isEmpty() || password.length() > 128) {
             return "refused";
         }
         say(context, "connecting", null);
-        String host = address.trim();
-        if (host.isEmpty()) {
-            Map<String, String> found = CamRecorder.find();
-            host = found.isEmpty() ? "" : found.keySet().iterator().next();
+        if (!address.trim().isEmpty()) {
+            return linkAt(context, address.trim(), user, password);
         }
+        String status = "unreachable";
+        java.util.List<String> homes = CamRecorder.recorders();
+        for (int index = 0; index < Math.min(3, homes.size()); index++) {
+            status = linkAt(context, homes.get(index), user, password);
+            if (status.equals("ready") || status.equals("locked")) {
+                return status;
+            }
+        }
+        if (homes.isEmpty()) {
+            say(context, status, null);
+        }
+        return status;
+    }
+
+    private static String linkAt(Context context, String address, String user, String password) {
+        String host = address;
         // A recorder with other ports is written address:web:pictures.
         String[] parts = host.split(":");
         host = parts[0];

@@ -10,8 +10,10 @@ public sealed class SaduIdleHost {
  public const int AnswerMs=5000;public const long RefusedMs=600000;
  readonly string folder,flag;readonly Action<string> shell;readonly Action<int> wait;readonly Func<long> clock;
  long refusedUntil=0;
- public SaduIdleHost(string root,string folder,Action<string> shell,Action<int> wait,Func<long> clock){this.folder=folder;this.shell=shell;this.wait=wait;this.clock=clock;flag=Path.Combine(root,"idle-in-home");}
- string At(string name)=>Path.Combine(folder,"sadu-idle-"+name);
+ readonly string name;
+ /** name: "idle", or "prayer" for the adhan (SaduPrayers.cs), which comes up the same way. */
+ public SaduIdleHost(string root,string folder,Action<string> shell,Action<int> wait,Func<long> clock,string name="idle"){this.name=name;this.folder=folder;this.shell=shell;this.wait=wait;this.clock=clock;flag=Path.Combine(root,"idle-in-home");}
+ string At(string name)=>Path.Combine(folder,"sadu-"+this.name+"-"+name);
  static void Drop(string path){try{File.Delete(path);}catch{}}
  static string Text(string path){try{return File.ReadAllText(path).Trim();}catch{return "";}}
  public bool Active{get;private set;}

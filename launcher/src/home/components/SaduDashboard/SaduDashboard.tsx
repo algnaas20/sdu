@@ -17,6 +17,7 @@ import { useCameras } from "../../../shared/cameras/useCameras";
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { isMediaPlaying } from "../../../shared/mediaPlaying";
+import { openSettingsAt, type SettingsPlace } from "../../../shared/settingsAt";
 import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 import { tvSystem } from "../../../shared/tvSystem";
 import type { HomeEnvironment } from "../../types";
@@ -24,7 +25,11 @@ import { cameraOfKey } from "../CamerasCard/cameraKeys";
 import { CamerasCard } from "../CamerasCard/CamerasCard";
 import { CamerasPage } from "../CamerasPage/CamerasPage";
 import { HomeControl } from "../HomeControl/HomeControl";
+import { PrayerCall } from "../PrayerCall/PrayerCall";
+import { usePrayerPlan } from "../PrayerCall/usePrayerPlan";
 
+import { type CardChoice, matchChoices, prayerChoices, weatherChoices } from "./cardChoices";
+import { CardSettings } from "./CardSettings";
 import {
   calledOff,
   displayScore,
@@ -56,6 +61,7 @@ import styles from "./SaduDashboard.module.css";
 import { idleFeed } from "./SaduIdle/idleFeed";
 import { SaduIdleCard } from "./SaduIdle/SaduIdleCard";
 import { useSaduIdle } from "./SaduIdle/useSaduIdle";
+import { stepCard } from "./stepCard";
 import { TeamBadge } from "./TeamBadge";
 import { TEAM_KEYS, teamSlot } from "./teamKeys";
 import { type WeatherAlert, weatherAlert } from "./weatherAlert";
@@ -98,6 +104,8 @@ export const SaduDashboard = memo(
     setHijriShift(hijriShift);
     const now = useStore(env.status.time);
     const preferences = useStore(env.settings);
+    // A prayer is being called on the page.
+    const [calling, setCalling] = useState(false);
     const inputPlayback = useStoreSelector(env.runtime.inputs, (snapshot) => snapshot.playback);
     const {
       idle,
@@ -106,12 +114,13 @@ export const SaduDashboard = memo(
     } = useSaduIdle({
       enabled: preferences.saduIdleEnabled,
       minutes: preferences.saduIdleMinutes,
-      mediaPlaying: () => camera !== undefined || isMediaPlaying(inputPlayback),
+      mediaPlaying: () => camera !== undefined || calling || isMediaPlaying(inputPlayback),
     });
     const recorder = useCameras();
+    const plan = usePrayerPlan(preferences, now);
     // What may lie over the cameras of Home: the menu of an app, and the first question of all.
     const covered =
-      useStoreSelector(env.state, (state) => state.menu !== null) || preferences.saduSound === null;
+      useStoreSelector(env.state, (state) => state.menu !== null) || preferences.saduSound === null || (calling && tvSystem().cameras?.outside);
     const cameras = preferences.saduCameras ? shownCameras(recorder.cameras, preferences.saduCameraHidden) : [];
     // The camera that fills the screen.
     const [camera, setCamera] = useState<number>();
@@ -171,6 +180,18 @@ export const SaduDashboard = memo(
         window.removeEventListener("sdu-camera-open", notice);
       };
     }, []);
+    // As high as the weather and the games beside it, where nothing stands under it and there are games enough.
+    const tall =
+      preferences.showWeather &&
+      preferences.saduShowMatches &&
+      preferences.saduTeams.length > 1 &&
+      (!cameras.length || preferences.saduCameraPlace === "sky");
+    const roomy = cameras.length > 0 && preferences.saduCameraPlace === "sky";
+    useLayoutEffect(() => {
+      // The clock and the gear stand in line with the cards below them.
+      document.documentElement.toggleAttribute("data-home-roomy", roomy);
+      return () => document.documentElement.removeAttribute("data-home-roomy");
+    }, [roomy]);
     const closeCamera = useCallback(() => {
       setCamera(undefined);
       tvSystem().cameras?.back?.();
@@ -206,6 +227,16 @@ export const SaduDashboard = memo(
       return () => document.removeEventListener("visibilitychange", update);
     }, []);
     const close = useRef<HTMLButtonElement>(null);
+    /** Where the settings open once the sheet has gone back into its card. */
+    const settingsAfter = useRef<SettingsPlace>();
+    const press = (choice: CardChoice) => {
+      if ("change" in choice.press) {
+        env.settings.update(choice.press.change);
+      } else {
+        settingsAfter.current = choice.press.open;
+        onClose();
+      }
+    };
     const fixtures = preferences.saduTeams.map((_, slot) => upcomingMatches(data.fixtures?.[slot], now));
     // When two of the teams meet, the second one's row shows its following game instead of a copy.
     const rows = fixtures.reduce<(Match | undefined)[]>(
@@ -376,8 +407,8 @@ export const SaduDashboard = memo(
           }
         } else if (teamSlot(card) >= 0) {
           matchKeys.current?.(event.key);
-        } else if (event.key === "Enter") {
-          onClose();
+        } else {
+          stepCard(event.key, document.documentElement.dir === "rtl");
         }
       };
       window.addEventListener("keydown", handle, true);
@@ -395,17 +426,22 @@ export const SaduDashboard = memo(
 
     return (
       <>
-        <section class={styles.dashboard} aria-label={t("sadu.dashboard")} aria-hidden={!visible}>
+        <section
+          class={styles.dashboard}
+          data-cameras={cameras.length ? preferences.saduCameraPlace : undefined}
+          aria-label={t("sadu.dashboard")}
+          aria-hidden={!visible}
+        >
           <div class={styles.left}>
             {preferences.saduShowPrayer && (
               <HomeControl
                 env={env}
                 registered={visible}
                 controlKey="sadu-prayer"
-                className={styles.card + " " + styles.prayer}
+                className={styles.card + " " + styles.prayer + (tall ? " " + styles.tall : "")}
                 title={titleOf("sadu-prayer")}
               >
-                <PrayerSummary active={visible && pageVisible && !idle && !card} />
+                <PrayerSummary active={visible && pageVisible && !idle && !card} tall={tall} />
               </HomeControl>
             )}
           </div>
@@ -559,7 +595,14 @@ export const SaduDashboard = memo(
           origin={shown ? env.nodes.get(shown) : undefined}
           label={shown ? titleOf(shown) : ""}
           onBroken={onClose}
-          onClosed={() => setShown(undefined)}
+          onClosed={() => {
+            setShown(undefined);
+            const place = settingsAfter.current;
+            settingsAfter.current = undefined;
+            if (place) {
+              openSettingsAt(place);
+            }
+          }}
         >
           {shown && teamSlot(shown) < 0 && (
             <div class={styles.heading}>
@@ -569,9 +612,15 @@ export const SaduDashboard = memo(
                   {shown === "sadu-prayer" ? saduCityName() + " · " + formatHijri(now) : formatFullDate(now)}
                 </span>
               </div>
-              <button ref={close} class={styles.back} onClick={onClose}>
-                {t("sadu.back")}
-              </button>
+              <div class={styles.ways}>
+                {/* The weather fills its sheet; its one setting stands beside the way out. */}
+                {shown === "sadu-weather" && (
+                  <CardSettings beside choices={weatherChoices(saduCityName())} onPress={press} />
+                )}
+                <button ref={close} class={styles.back} data-card-stop="out" onClick={onClose}>
+                  {t("sadu.back")}
+                </button>
+              </div>
             </div>
           )}
           {shown && teamSlot(shown) < 0 && <i class={styles.cutBand} aria-hidden="true" />}
@@ -591,9 +640,15 @@ export const SaduDashboard = memo(
               upcoming={fixtures[teamSlot(shown)] ?? []}
               unknown={!data.fixtures || data.unknown?.[teamSlot(shown)]}
               first={rows[teamSlot(shown)]?.id}
+              choices={matchChoices(preferences, language === "ar")}
+              onChoice={press}
             />
           )}
+          {shown === "sadu-prayer" && (
+            <CardSettings choices={prayerChoices(preferences, saduCityName())} onPress={press} />
+          )}
         </DetailSheet>
+        <PrayerCall plan={plan} onCalling={setCalling} />
         {idle &&
           createPortal(
             <SaduIdleCard

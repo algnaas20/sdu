@@ -2,6 +2,7 @@ import { act, fireEvent, screen } from "@testing-library/preact";
 import { expect, test, vi } from "vitest";
 
 import type { LauncherUpdateNotice, LauncherUpdateSnapshot } from "../../../contracts/updates";
+import { onSettingsAt } from "../../../shared/settingsAt";
 import { createStore } from "../../../shared/state/createStore";
 import { renderWithEnglish } from "../../../test/renderWithEnglish";
 import type { HomeEnvironment, HomeState } from "../../types";
@@ -37,19 +38,20 @@ test("Home shows the new version beside the gear until the update is read", asyn
   expect(document.querySelector("[data-home-update-label]")).toBeNull();
 
   await act(() => store.set({ ...noUpdate, latestVersion: "1.1.0", unread: true }));
-  expect(screen.getByRole("status").textContent).toBe("Update available: 1.1.0");
-  // A label that only tells is not a stop for the remote.
-  expect(nodes.has(UPDATE_KEY)).toBe(false);
+  expect(screen.getByRole("button").textContent).toBe("Update available: 1.1.0");
+  // A stop for the remote whatever it says: he took a label it jumped over for a fault.
+  expect(nodes.has(UPDATE_KEY)).toBe(true);
 
   await act(() => store.set({ ...noUpdate, latestVersion: "1.1.0", unread: false }));
   expect(document.querySelector("[data-home-update-label]")).toBeNull();
 });
 
-test("a downloading update only tells; a ready one joins the header and OK installs it", async () => {
+test("OK installs an update, also one that is still on its way", async () => {
   const { store, updates, nodes } = setup();
   await act(() => store.set({ ...noUpdate, latestVersion: "1.1.0", install: "downloading" }));
-  expect(screen.getByRole("status").textContent).toBe("Downloading update 1.1.0");
-  expect(nodes.has(UPDATE_KEY)).toBe(false);
+  expect(screen.getByRole("button").textContent).toBe("Downloading update 1.1.0");
+  fireEvent.click(screen.getByRole("button"));
+  expect(updates.install).toHaveBeenCalledTimes(1);
 
   await act(() => store.set({ ...noUpdate, latestVersion: "1.1.0", install: "ready" }));
   const label = screen.getByRole("button");
@@ -59,7 +61,7 @@ test("a downloading update only tells; a ready one joins the header and OK insta
   // OK from the remote reaches the label through the Home controller's event.
   window.dispatchEvent(new CustomEvent(UPDATE_EVENT));
   fireEvent.click(label);
-  expect(updates.install).toHaveBeenCalledTimes(2);
+  expect(updates.install).toHaveBeenCalledTimes(3);
 
   await act(() => store.set({ ...noUpdate, latestVersion: "1.1.0", install: "failed" }));
   expect(screen.getByRole("button").textContent).toBe("Update failed · press OK to try again");
@@ -67,18 +69,16 @@ test("a downloading update only tells; a ready one joins the header and OK insta
   await act(() => store.set(noUpdate));
   expect(nodes.has(UPDATE_KEY)).toBe(false);
   window.dispatchEvent(new CustomEvent(UPDATE_EVENT));
-  expect(updates.install).toHaveBeenCalledTimes(2);
+  expect(updates.install).toHaveBeenCalledTimes(3);
 });
 
-test("the focused label stays a stop when OK starts a download, until the remote moves away", async () => {
-  const { store, nodes, homeState } = setup();
-  await act(() => store.set({ ...noUpdate, latestVersion: "1.1.0", install: "failed" }));
-  await act(() => homeState.set({ ...homeState.getSnapshot(), selected: UPDATE_KEY }));
-  await act(() => store.set({ ...noUpdate, latestVersion: "1.1.0", install: "downloading" }));
-  expect(screen.getByRole("button").textContent).toBe("Downloading update 1.1.0");
-  expect(nodes.has(UPDATE_KEY)).toBe(true);
-
-  await act(() => homeState.set({ ...homeState.getSnapshot(), selected: "gear" }));
-  expect(screen.getByRole("status").textContent).toBe("Downloading update 1.1.0");
-  expect(nodes.has(UPDATE_KEY)).toBe(false);
+test("where OK cannot install, it opens the page that tells more", async () => {
+  const { store, updates } = setup();
+  const opened = vi.fn();
+  const stop = onSettingsAt(opened);
+  await act(() => store.set({ ...noUpdate, latestVersion: "1.1.0", install: "pconly" }));
+  fireEvent.click(screen.getByRole("button"));
+  stop();
+  expect(opened).toHaveBeenCalledWith({ category: "about" });
+  expect(updates.install).not.toHaveBeenCalled();
 });

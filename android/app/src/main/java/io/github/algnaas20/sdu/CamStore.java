@@ -58,6 +58,8 @@ final class CamStore {
     static final String FACTS = "cameras.json";
     static final String CHOICE = "cameras-choice.json";
     static final String EVENTS = "cameras-events.json";
+    /** Written anew: show a notice now. */
+    static final String SAMPLE = "camera-sample";
     private static final String KEY = "sdu-cameras";
     private static final String CIPHER = "AES/GCM/NoPadding";
 

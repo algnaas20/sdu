@@ -443,7 +443,7 @@ final class GlassStage {
     Mark still(Sheet sheet, Bitmap still, double x, double y, double wide, double high) {
         Mark mark = new Mark(sheet);
         mark.picture = still;
-        mark.x = x;
+        mark.x = across(x, wide);
         mark.y = y;
         mark.width = wide;
         mark.height = high;

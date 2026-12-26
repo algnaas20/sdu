@@ -13,6 +13,9 @@ import { CameraSettings } from "./sections/cameras/CameraSettings";
 import { IdleSettings } from "./sections/IdleSettings";
 import { CastingSettings } from "./sections/inputs/CastingSettings";
 import { InputSettings } from "./sections/inputs/InputSettings";
+import { MatchSettings } from "./sections/MatchSettings";
+import { PrayerSettings } from "./sections/PrayerSettings";
+import { RemoteSettings } from "./sections/RemoteSettings";
 import { SystemSettings } from "./sections/SystemSettings";
 
 // Memoised: opening re-renders the root, and the first frame of the drop must not re-render every form.
@@ -40,7 +43,18 @@ export const SettingsContent = memo(({ active }: { active: boolean }) => {
       <SettingsDrawer
         active={active}
         panes={{
-          appearance: (live) => <AppearanceSettings settings={settings} actions={actions} active={live} />,
+          appearance: () => <AppearanceSettings settings={settings} actions={actions} />,
+          prayer: (live) => (
+            <PrayerSettings
+              settings={settings}
+              actions={actions}
+              active={live}
+              apps={apps}
+              describeApp={services.describeApp}
+            />
+          ),
+          matches: (live) => <MatchSettings settings={settings} actions={actions} active={live} />,
+          remote: () => <RemoteSettings settings={settings} />,
           apps: (live) => (
             <HomeAppsSettings
               home={dock.apps}

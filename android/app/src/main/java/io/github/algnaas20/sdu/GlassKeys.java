@@ -17,6 +17,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 /**
  * The keyboard in SDU's glass, laid out like the one on a phone, with the figures always above the letters. Made for the
@@ -35,25 +36,27 @@ final class GlassKeys {
         void eraseWord();
 
         /** In place of the word that was begun. */
-        void complete(String begun, String word);
+        void complete(String word);
 
-        /** The word that was begun, straight before the cursor. */
-        String begun();
+        /** The word that was begun, straight before the cursor; told on another thread once the app has answered. */
+        void begun(Consumer<String> told);
 
         void done();
     }
 
-    static final int HEIGHT = 486;
-    private static final int LEFT = 280;
+    static final int HEIGHT = 380;
+    private static final int LEFT = 450;
     private static final int TOP = 30;
-    private static final int WIDE = 1360;
-    private static final int HIGH = 432;
-    private static final int EDGE = 26;
-    private static final int GAP = 8;
+    private static final int WIDE = 1020;
+    private static final int HIGH = 326;
+    private static final int EDGE = 20;
+    private static final int GAP = 6;
     private static final int COLUMNS = 11;
+    /** Another form of a letter, as wide as this. */
+    private static final int FORM = 66;
     private static final double COLUMN = (WIDE - EDGE * 2 + GAP) / (double) COLUMNS;
-    private static final int[] ROW_Y = {44, 96, 160, 230, 300, 370};
-    private static final int[] ROW_HIGH = {46, 56, 62, 62, 62, 66};
+    private static final int[] ROW_Y = {38, 76, 124, 178, 232, 286};
+    private static final int[] ROW_HIGH = {34, 42, 48, 48, 48, 52};
     private static final int HOLD_MS = 420;
     private static final int WALK_MS = 85;
     private static final int RUB_MS = 380;
@@ -95,7 +98,7 @@ final class GlassKeys {
     private String language = "ar";
     private boolean signs;
     private boolean capital;
-    private boolean quiet;
+    private volatile boolean quiet;
     private String done = "";
     private Key at;
     private final double[] lies = new double[4];
@@ -103,6 +106,8 @@ final class GlassKeys {
     private int turn;
     private int walking;
     private int walks;
+    private int asked;
+    private int came;
 
     private GlassStage.Sheet choices;
     private String offered = "";
@@ -177,18 +182,35 @@ final class GlassKeys {
         closeChoices();
         lay();
         stand(figures ? find("5") : find(language.equals("ar") ? "ا" : "g"), true);
-        Motion.time("keys", .26, part -> {
+        came++;
+        Motion.time("keys", .2, part -> {
             panel.light(part * 2);
-            panel.shift(0, 70 * (1 - Motion.spring(part)));
+            panel.shift(0, 50 * (1 - Motion.spring(part)));
             letters.shift(0, panel.offsetY);
             over.shift(0, panel.offsetY);
         });
     }
 
+    /** Any thread. */
     void finished(String text) {
         if (!quiet) {
             words.learn(text);
         }
+    }
+
+    /** He is done: the glass goes at once, whatever the app still has to do. */
+    void leave() {
+        Motion.run("keys", .09, part -> panel.light(1 - part));
+    }
+
+    /** The field stays and wants more. */
+    void stay() {
+        Motion.run("keys", .12, panel::light);
+    }
+
+    /** How often a field was begun. */
+    int came() {
+        return came;
     }
 
     // ---- The keys ---------------------------------------------------------------------------------------------------------
@@ -229,7 +251,7 @@ final class GlassKeys {
         boolean word = says.length() > 1;
         if (row > 0) {
             boolean gold = says.equals("done") || says.equals("shift") && capital || says.equals("signs") && signs;
-            key.plate = glass.plate(letters, key.x, key.y, key.wide, key.high, 17,
+            key.plate = glass.plate(letters, key.x, key.y, key.wide, key.high, 18,
                     gold ? 0xFFEDBE80 : word || row == 1 ? KEY_STRONG : KEY);
         }
         key.face = face(key);
@@ -244,16 +266,16 @@ final class GlassKeys {
             case "shift":
                 GlassStage.Mark icon = glass.placed(letters, key.says.equals("shift") ? "icon-key-shift"
                         : language.equals("ar") && !signs ? "icon-key-delete-rtl" : "icon-key-delete",
-                        key.middle() - 18, middle - 18, 36, 36, 0);
+                        key.middle() - 14, middle - 14, 28, 28, 0);
                 if (key.says.equals("shift") && capital) {
                     icon.tint(0xFF2A1510);
                 }
                 return icon;
-            case "signs": return write(key, name(signs ? "letters" : "signs"), 25, signs);
-            case "language": return write(key, name("language"), 25, false);
-            case "space": return write(key, name("space"), 25, false);
-            case "done": return write(key, done, 27, true);
-            default: return write(key, capital ? key.says.toUpperCase(Locale.ROOT) : key.says, key.row == 1 ? 30 : 34, false);
+            case "signs": return write(key, name(signs ? "letters" : "signs"), 20, signs);
+            case "language": return write(key, name("language"), 20, false);
+            case "space": return write(key, name("space"), 20, false);
+            case "done": return write(key, done, 21, true);
+            default: return write(key, capital ? key.says.toUpperCase(Locale.ROOT) : key.says, key.row == 1 ? 24 : 27, false);
         }
     }
 
@@ -280,9 +302,24 @@ final class GlassKeys {
         return keys.get(0);
     }
 
-    /** Three words above the keys, for the one that was begun. */
+    /** Three words above the keys, for the one that was begun. The app is asked aside: a slow one never holds the keys. */
     private void suggest() {
-        List<String> found = quiet ? new ArrayList<>() : words.suggest(field.begun());
+        int mine = ++asked;
+        if (quiet) {
+            offerWords(new ArrayList<>());
+            return;
+        }
+        field.begun(begun -> {
+            List<String> found = words.suggest(begun);
+            main.post(() -> {
+                if (mine == asked) {
+                    offerWords(found);
+                }
+            });
+        });
+    }
+
+    private void offerWords(List<String> found) {
         List<Key> before = new ArrayList<>();
         for (Key key : keys) {
             if (key.row == 0) {
@@ -310,7 +347,7 @@ final class GlassKeys {
             key.y = ROW_Y[0];
             key.wide = wide * COLUMN - GAP;
             key.high = ROW_HIGH[0];
-            key.face = glass.line(letters, key.says, key.middle(), key.y + 23, 26, GlassStage.GOLD, key.wide - 20, false,
+            key.face = glass.line(letters, key.says, key.middle(), key.y + 17, 21, GlassStage.GOLD, key.wide - 20, false,
                     GlassStage.Side.MIDDLE);
             keys.add(key);
         }
@@ -338,7 +375,7 @@ final class GlassKeys {
             Motion.stop("keys-ring");
             put.accept(1);
         } else {
-            Motion.run("keys-ring", .13, put);
+            Motion.run("keys-ring", .08, put);
         }
     }
 
@@ -548,7 +585,7 @@ final class GlassKeys {
 
     private void does(Key key) {
         if (key.row == 0) {
-            field.complete(field.begun(), key.says);
+            field.complete(key.says);
             suggest();
             return;
         }
@@ -604,16 +641,16 @@ final class GlassKeys {
     private void offer(Key key, String forms) {
         offered = forms;
         choice = 0;
-        double wide = 84;
+        double wide = FORM;
         double all = forms.length() * wide + 20;
         choicesAt = Math.max(LEFT + 8, Math.min(LEFT + WIDE - all - 8, key.middle() - all / 2));
-        double y = key.y - 96;
+        double y = key.y - 74;
         choices = sheet(over);
-        glass.plate(choices, choicesAt, y, all, 88, 26, 0xFF6A3A24);
-        glass.placed(choices, "bubble", choicesAt, y, all, 88, 28);
-        choiceLight = glass.plate(choices, 0, y + 10, wide - 8, 68, 19, 0xFFEDBE80);
+        glass.plate(choices, choicesAt, y, all, 68, 22, 0xFF6A3A24);
+        glass.placed(choices, "bubble", choicesAt, y, all, 68, 28);
+        choiceLight = glass.plate(choices, 0, y + 8, wide - 6, 52, 16, 0xFFEDBE80);
         for (int index = 0; index < forms.length(); index++) {
-            glass.line(choices, forms.substring(index, index + 1), form(index) + wide / 2 - 4, y + 44, 36, GlassStage.CREAM, wide,
+            glass.line(choices, forms.substring(index, index + 1), form(index) + wide / 2 - 3, y + 34, 28, GlassStage.CREAM, wide,
                     false, GlassStage.Side.MIDDLE);
         }
         light(true);
@@ -626,7 +663,7 @@ final class GlassKeys {
 
     private double form(int index) {
         int place = language.equals("ar") && !signs ? offered.length() - 1 - index : index;
-        return choicesAt + 14 + place * 84;
+        return choicesAt + 13 + place * FORM;
     }
 
     private void light(boolean jump) {

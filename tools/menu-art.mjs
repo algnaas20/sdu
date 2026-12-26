@@ -39,6 +39,7 @@ const ICONS = {
   support: "life-buoy",
   system: "shield-check",
   person: "user-round",
+  prayer: "sunset",
   car: "car-front",
   camera: "cctv",
 };

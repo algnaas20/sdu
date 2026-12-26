@@ -1,0 +1,23 @@
+/* One under the other in names, so they get the whole row. */
+.voices.voices > [data-columns] {
+  width: 100%;
+}
+
+/* A voice: the muezzin, and under his name the mosque he calls from. */
+.voice {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.25;
+  white-space: nowrap;
+
+  strong {
+    font-size: 20px;
+    font-weight: 500;
+  }
+
+  small {
+    font-size: 17px;
+    opacity: 0.82;
+  }
+}

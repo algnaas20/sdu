@@ -28,6 +28,8 @@ import java.util.concurrent.Executors;
  * picture that fills the screen lies under the page, which then shows only its words. Main thread, unless it says so.
  */
 final class CamPage {
+    /** The corners of a picture in its card (--camera-radius in CamerasCard.module.css). */
+    private static final float ROUND = 28;
     private final Activity home;
     private final FrameLayout root;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -95,7 +97,8 @@ final class CamPage {
             CamStore.Recorder at = recorder;
             SurfaceHolder holder = view.getHolder();
             if (at != null && player == null && holder.getSurface() != null && holder.getSurface().isValid()) {
-                player = new CamPlayer(at, channel, sharp, from, to, holder.getSurface(), state -> main.post(() -> {
+                player = new CamPlayer(at, channel, sharp, from, to, holder.getSurface(),
+                        ROUND * root.getWidth() / 1920f, state -> main.post(() -> {
                     if (screens.get(id) == this) {
                         tell("sdu-camera-picture", id, state.name().toLowerCase(java.util.Locale.ROOT));
                     }

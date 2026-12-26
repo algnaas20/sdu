@@ -1023,6 +1023,27 @@ public final class MainActivity extends Activity {
             adbWorker.execute(MainActivity.this::applyKeys);
         }
 
+        /** When to call to prayer, and how: JSON of shared/prayer/prayerCall.ts, PrayerPlan. */
+        @JavascriptInterface
+        public void prayerPlan(String plan) {
+            if (plan.length() < 200_000 && !plan.equals(CamStore.read(MainActivity.this, PrayerWatch.PLAN))) {
+                CamStore.write(MainActivity.this, PrayerWatch.PLAN, plan);
+                adbWorker.execute(MainActivity.this::applyKeys);
+            }
+        }
+
+        /** The owner wants to see and hear it now. */
+        @JavascriptInterface
+        public void prayerSample(boolean fajr) {
+            CamStore.write(MainActivity.this, PrayerWatch.SAMPLE, fajr ? "fajr" : "");
+        }
+
+        /** True while SDU's service is there to call over every app; without it the page calls. */
+        @JavascriptInterface
+        public boolean prayersEverywhere() {
+            return KeyAccess.running(MainActivity.this);
+        }
+
         /** Typed with the remote: JSON { address, user, password }. It is never handed back to the page. */
         @JavascriptInterface
         public void cameraLink(String typed) {
@@ -1052,6 +1073,12 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public int cameraWanted() {
             return cameras.wanted();
+        }
+
+        /** The owner wants to see how a notice looks. */
+        @JavascriptInterface
+        public void cameraSample() {
+            CamStore.write(MainActivity.this, CamStore.SAMPLE, "");
         }
 
         @JavascriptInterface

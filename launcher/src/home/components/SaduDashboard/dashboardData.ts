@@ -133,6 +133,8 @@ export const saduCityName = () =>
     ? byLanguage(RIYADH.name, "Riyadh")
     : byLanguage(place.name, CITIES_IN_ENGLISH[place.name] ?? place.name);
 export const saduZone = () => place.timezone;
+/** Another one as soon as the city, the language or the hours change: what was worked out before is then old. */
+export const clockEdition = (): object => formats;
 
 const valid = (time: number | string) => Number.isFinite(new Date(time).getTime());
 export const formatTime = (time: number | string) => (valid(time) ? formats.time.format(new Date(time)) : "—");

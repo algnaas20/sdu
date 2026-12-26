@@ -5,6 +5,7 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } fro
 import type { SaduTeam } from "../../../../contracts/preferences";
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
 import { Icon } from "../../../../shared/icons/Icon/Icon";
+import type { CardChoice } from "../cardChoices";
 import {
   calledOff,
   displayScore,
@@ -32,6 +33,7 @@ import { MatchSummary } from "./MatchSummary";
 import type { Opened, TeamRef } from "./opened";
 import { PlayerCard } from "./PlayerCard";
 import { Scorers } from "./Scorers";
+import { Stop } from "./Stop";
 import { type Arrow, entryOf, focusStop, nextStop, stopsIn } from "./stops";
 import { TeamGames } from "./TeamGames";
 import { TieRow } from "./TieRow";
@@ -45,6 +47,7 @@ const SECTION_NAMES = {
   round: "sadu.tabRound",
   cup: "sadu.tabCup",
   scorers: "sadu.tabScorers",
+  settings: "common.settings",
 } as const;
 /** The last two are the teams of the game, with the games of each. */
 type Section = "away" | "home" | keyof typeof SECTION_NAMES;
@@ -71,11 +74,16 @@ export const MatchCenter = ({
   first,
   keys,
   unknown = false,
+  choices: own,
+  onChoice,
 }: {
+  /** The settings of this card, in a section of their own. */
+  choices: readonly CardChoice[];
   /** The game the card showed when it was opened. */
   first?: string;
   /** Takes a key of the remote; false when the sheet has nothing left to go back from. */
   keys: Ref<(key: string) => boolean>;
+  onChoice(choice: CardChoice): void;
   team: SaduTeam;
   /** The team's games have not come yet: that is not the same as having none. */
   unknown?: boolean;
@@ -117,6 +125,7 @@ export const MatchCenter = ({
     ...(table || about?.knockout ? (["scorers"] as const) : []),
     ...(home ? (["home"] as const) : []),
     ...(away ? (["away"] as const) : []),
+    "settings",
   ];
   const section = sections.includes(wantedSection) ? wantedSection : "summary";
   useEffect(() => {
@@ -442,6 +451,13 @@ export const MatchCenter = ({
                 )}
               </Lines>
             )}
+            {section === "settings" &&
+              own.map((choice) => (
+                <Stop key={choice.id} class={styles.choiceRow} onPress={() => onChoice(choice)}>
+                  <strong>{t(choice.title)}</strong>
+                  {choice.value && <b>{"keys" in choice.value ? choice.value.keys.map((key) => t(key)).join(" · ") : <bdi>{choice.value.text}</bdi>}</b>}
+                </Stop>
+              ))}
             {section === "cup" && (
               <CupRounds
                 choices={choices.current}

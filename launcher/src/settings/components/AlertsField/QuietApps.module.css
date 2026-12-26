@@ -1,0 +1,15 @@
+.quiet {
+  padding: 0 20px 18px;
+}
+
+.quiet p {
+  margin: 4px 0 12px;
+  color: #e9ceb5;
+  font-size: 23px;
+}
+
+.apps {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-gap: 14px;
+}

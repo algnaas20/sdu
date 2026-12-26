@@ -196,4 +196,22 @@ final class CamWatch {
         String shown = name.isEmpty() ? "D" + seen.channel : name;
         main.post(() -> seer.seen(seen, shown, () -> asks.still(seen.channel)));
     }
+
+    /** The owner wants to see how a notice looks: the first camera that is there, as if somebody stood before it. */
+    void sample() {
+        org.json.JSONArray all = CamStore.object(CamStore.read(context, CamStore.FACTS)).optJSONArray("cameras");
+        for (int index = 0; all != null && index < all.length(); index++) {
+            JSONObject camera = all.optJSONObject(index);
+            if (camera != null && camera.optBoolean("online")) {
+                JSONObject names = choice.optJSONObject("names");
+                String name = names == null ? "" : names.optString(String.valueOf(camera.optInt("channel"))).trim();
+                CamEvents.Seen seen = new CamEvents.Seen(camera.optInt("channel"), CamEvents.PERSON);
+                seer.seen(seen, name.isEmpty() ? "D" + seen.channel : name, () -> {
+                    CamStore.Recorder recorder = CamStore.recorder(context);
+                    return recorder == null ? null : new CamRecorder(recorder).still(seen.channel);
+                });
+                return;
+            }
+        }
+    }
 }

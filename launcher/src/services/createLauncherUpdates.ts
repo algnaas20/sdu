@@ -508,6 +508,9 @@ export const createLauncherUpdates = (
       }
       if (install === "ready") {
         startInstall(release.version);
+      } else if (install === "downloading") {
+        // On its way already: it goes in as soon as it is here.
+        installAfterFetch = true;
       } else if (install === "none" || install === "failed" || install === "notallowed") {
         // A press always tries again, also after the automatic attempts ran out.
         window.clearTimeout(fetchTimer);

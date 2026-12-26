@@ -3,13 +3,14 @@ import { useRef } from "preact/hooks";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 
-import { fastingNow, formatTime, getPrayers, nextPrayer, previousPrayer } from "./dashboardData";
+import { clockEdition, fastingNow, formatTime, getPrayers, nextPrayer, previousPrayer } from "./dashboardData";
 import { hijriEdition } from "./hijri";
 import { stateOf } from "./PrayerDetails";
 import styles from "./SaduDashboard.module.css";
 import { remainingText, useSecondTime } from "./useSecondTime";
 
-export const PrayerSummary = ({ active }: { active: boolean }) => {
+/** `tall`: the card is as high as the column beside it, and lists the times of the whole day. */
+export const PrayerSummary = ({ active, tall = false }: { active: boolean; tall?: boolean }) => {
   const { t, language } = useTranslation();
   const now = useSecondTime(active);
   const cached = useRef<{
@@ -20,11 +21,14 @@ export const PrayerSummary = ({ active }: { active: boolean }) => {
     previous: ReturnType<typeof previousPrayer>;
     sampled: number;
     language: string;
+    clock: object;
   }>();
   if (
     !cached.current ||
     !cached.current.next ||
     cached.current.language !== language ||
+    // Another city, chosen while the card is on screen.
+    cached.current.clock !== clockEdition() ||
     // Ramadan may be announced while the card is on screen.
     cached.current.edition !== hijriEdition() ||
     now >= cached.current.next.at ||
@@ -35,12 +39,13 @@ export const PrayerSummary = ({ active }: { active: boolean }) => {
     cached.current = {
       sampled: now,
       language,
+      clock: clockEdition(),
       edition: hijriEdition(),
       next,
       previous: previousPrayer(now),
       fasting: fastingNow(now),
       // The steps follow the day of the next prayer (tomorrow after Isha), as in the details sheet.
-      day: getPrayers(next ? next.at : now).filter((entry) => entry.prayer),
+      day: getPrayers(next ? next.at : now),
     };
   }
   cached.current.sampled = now;
@@ -77,13 +82,30 @@ export const PrayerSummary = ({ active }: { active: boolean }) => {
           <bdi dir="ltr">{remainingText(fasting.at, now).slice(0, 5)}</bdi>
         </span>
       )}
-      <span class={styles.prayerSteps} aria-hidden="true">
-        {day.map((entry) => (
-          <span key={entry.name} data-state={stateOf(entry.at, now, next?.at)}>
-            {entry.name}
-          </span>
-        ))}
-      </span>
+      {tall ? (
+        <span class={styles.prayerTimes}>
+          {day.map((entry) => (
+            <span
+              key={entry.name}
+              data-state={stateOf(entry.at, now, next?.at)}
+              data-sunrise={entry.prayer ? undefined : "true"}
+            >
+              <span>{entry.name}</span>
+              <bdi>{formatTime(entry.at)}</bdi>
+            </span>
+          ))}
+        </span>
+      ) : (
+        <span class={styles.prayerSteps} aria-hidden="true">
+          {day
+            .filter((entry) => entry.prayer)
+            .map((entry) => (
+              <span key={entry.name} data-state={stateOf(entry.at, now, next?.at)}>
+                {entry.name}
+              </span>
+            ))}
+        </span>
+      )}
     </>
   );
 };

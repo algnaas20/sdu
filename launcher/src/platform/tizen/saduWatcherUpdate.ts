@@ -38,7 +38,9 @@ export const watcherUpdateScript = (paths: WatcherUpdatePaths = WATCHER_PATHS) =
     '[ ! -L "$WD" ] || exit 0',
     '[ -d "$WD" ] || mkdir "$WD" 2>/dev/null',
     'cd "$WD" 2>/dev/null && [ "$(stat -c %u:%a .)" = 0:700 ] || exit 0',
-    "find . -maxdepth 1 -name lock -type d -mmin +10 -exec rmdir {} + 2>/dev/null",
+    // A lock from before the TV was switched on belongs to nobody any more.
+    "M=$(($(cut -d. -f1 /proc/uptime 2>/dev/null || echo 600) / 60 + 1)); [ \"$M\" -lt 10 ] || M=10",
+    "find . -maxdepth 1 -name lock -type d -mmin +$M -exec rmdir {} + 2>/dev/null",
     "mkdir lock 2>/dev/null || exit 0",
     "trap 'rmdir lock' EXIT",
     "i=0; while [ -d " +

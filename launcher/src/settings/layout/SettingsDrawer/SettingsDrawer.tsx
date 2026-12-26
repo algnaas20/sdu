@@ -1,4 +1,4 @@
-import type { ComponentChildren } from "preact";
+import { type ComponentChildren, Fragment } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import { useStore } from "../../../shared/hooks/useStore";
@@ -7,7 +7,7 @@ import { warmGlass } from "../../../shared/turaif/turaifPainter";
 import { SettingsPanel } from "../../components/SettingsPanel/SettingsPanel";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
 import type { VisibleCategory } from "../categories";
-import { categories, categoryText } from "../categories";
+import { categories, categoryText, GROUP_NAMES } from "../categories";
 import { SettingsCategory } from "../SettingsCategory/SettingsCategory";
 import { SettingsHelp } from "../SettingsHelp/SettingsHelp";
 
@@ -76,19 +76,23 @@ export const SettingsDrawer = ({ active, panes }: { active: boolean; panes: Sett
       expandFrom={document.getElementById("gear")}
     >
       <aside class={styles.sidebar} data-settings-drawer="sidebar">
-        <h2 class={styles.sidebarTitle}>{t("common.settings")}</h2>
-        <div class={styles.menu} data-settings-drawer="menu" data-focus-ground ref={categoryMenu}>
+        <div class={styles.menu} data-settings-drawer="menu" data-focus-ground aria-label={t("common.settings")} ref={categoryMenu}>
           <i class={styles.plate} data-focus-drop aria-hidden="true" />
-          {categories.map((category) => (
-            <SettingsCategory
-              key={category.id}
-              focusKey={"section:" + category.id}
-              expanded={state.category === category.id && state.expanded}
-              current={state.category === category.id}
-              icon={category.icon}
-              label={t(categoryText(category).title)}
-              onSelect={() => drawer.set({ category: category.id, expanded: true })}
-            />
+          {categories.map((category, index) => (
+            <Fragment key={category.id}>
+              {categories[index - 1]?.group !== category.group && (
+                <h3 class={styles.railGroup}>{t(GROUP_NAMES[category.group])}</h3>
+              )}
+              <SettingsCategory
+                focusKey={"section:" + category.id}
+                expanded={state.category === category.id && state.expanded}
+                current={state.category === category.id}
+                icon={category.icon}
+                label={t(categoryText(category).title)}
+                inside={t(categoryText(category).inside)}
+                onSelect={() => drawer.set({ category: category.id, expanded: true })}
+              />
+            </Fragment>
           ))}
         </div>
       </aside>

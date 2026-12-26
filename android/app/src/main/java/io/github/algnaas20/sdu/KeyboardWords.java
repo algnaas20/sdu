@@ -12,9 +12,11 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 /**
  * Whole words to pick while he writes with the remote: what he wrote before, then the words people look for on a TV. They
@@ -26,6 +28,8 @@ final class KeyboardWords {
     private final File file;
     private final List<String> own = new ArrayList<>();
     private final List<String> known = new ArrayList<>();
+    /** Every word in the way it is looked for, worked out once. */
+    private final Map<String, String> plains = new HashMap<>();
 
     KeyboardWords(Context context) {
         file = new File(context.getFilesDir(), FILE);
@@ -59,13 +63,13 @@ final class KeyboardWords {
         return text.toLowerCase(Locale.ROOT).replaceAll("[أإآ]", "ا").replace('ة', 'ه').replace('ى', 'ي');
     }
 
-    List<String> suggest(String beginning) {
+    synchronized List<String> suggest(String beginning) {
         String wanted = plain(beginning);
         LinkedHashSet<String> found = new LinkedHashSet<>();
         if (!wanted.isEmpty()) {
             for (List<String> words : List.of(own, known)) {
                 for (String word : words) {
-                    String plain = plain(word);
+                    String plain = plains.computeIfAbsent(word, KeyboardWords::plain);
                     if (plain.startsWith(wanted) && !plain.equals(wanted)) {
                         found.add(word);
                     }
@@ -79,7 +83,7 @@ final class KeyboardWords {
     }
 
     /** He finished with these words. */
-    void learn(String text) {
+    synchronized void learn(String text) {
         boolean more = false;
         for (String word : text.trim().split("\\s+")) {
             if (word.length() < 3 || word.length() > 24 || !word.chars().allMatch(Character::isLetter)) {

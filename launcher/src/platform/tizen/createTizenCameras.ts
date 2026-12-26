@@ -2,11 +2,13 @@ import type { CameraEvent, CameraState, CameraTune, TvCameras } from "../../shar
 
 import { playCamera } from "./playCamera";
 import type { ReadonlyTizenFilesystem } from "./readonlyFilesystem";
+import { requestSaduSystem } from "./saduSystem";
 
 const SERVICE = "http://127.0.0.1:47790/cameras/";
 /** Written by the service in the folder only this app can read (service/cameras/index.ts). */
 const KEY_FILE = "wgt-private/sdu-cameras-key.txt";
 const AGAIN_MS = 3000;
+const OLD_MS = 60_000;
 const CAME_UP_MS = 8000;
 
 /** The parts of the TV's own API this needs. */
@@ -17,6 +19,8 @@ export interface CameraTizen {
 
 interface Said extends CameraState {
   readonly events?: readonly CameraEvent[];
+  /** When the remote's Home key was pressed over SDU itself. */
+  readonly home?: number;
   /** A notice was answered: the camera to open, and which notice it was. */
   readonly open?: { readonly channel: number; readonly id: number };
   readonly revision?: number;
@@ -69,6 +73,7 @@ export const createTizenCameras = ({
   let said = NOTHING;
   let choice = "";
   let opened = 0;
+  let homeAsked = 0;
   let fromNotice = false;
   let listening = false;
   let cameUp = 0;
@@ -107,12 +112,25 @@ export const createTizenCameras = ({
           throw new Error("Another key");
         }
         const next = (await reply.json()) as Said;
+        if (next.revision === undefined) {
+          // The TV runs a service's program for as long as it is on: after an update it is still the old one, and it
+          // answers everything with something else.
+          said = { status: "restart", cameras: [] };
+          heard.forEach((changed) => changed());
+          await wait(OLD_MS);
+          continue;
+        }
         if (first && choice) {
           await send("choice", JSON.parse(choice) as object);
         }
         first = false;
         said = next;
         heard.forEach((changed) => changed());
+        if (next.home && next.home > homeAsked) {
+          homeAsked = next.home;
+          // The same event as on Android: whatever lies over Home closes.
+          window.dispatchEvent(new Event("sdu-home"));
+        }
         if (next.open && next.open.id > opened) {
           // Home came up for this camera alone: Back leads to the film again.
           fromNotice = Date.now() - cameUp < CAME_UP_MS;
@@ -156,6 +174,11 @@ export const createTizenCameras = ({
       ),
     phone: (on) => void send("phone", { on }),
     read: () => said,
+    sample: () => void send("sample", {}),
+    restart: () =>
+      void requestSaduSystem("/exec", { cmd: "sync; (sleep 1; reboot) >/dev/null 2>&1 &" }).catch((error: unknown) =>
+        console.warn("Restart", error),
+      ),
     subscribe(changed) {
       heard.add(changed);
       void listen();

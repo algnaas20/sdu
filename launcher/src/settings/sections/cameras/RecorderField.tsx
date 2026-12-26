@@ -20,6 +20,7 @@ const STATUS = {
   refused: "cameras.statusRefused",
   locked: "cameras.statusLocked",
   unreachable: "cameras.statusUnreachable",
+  restart: "cameras.statusRestart",
 } as const;
 
 /** Which recorder it is, and the two ways to link one: from the phone, or typed with the remote. */
@@ -44,6 +45,19 @@ export const RecorderField = ({ recorder, active }: { active: boolean; recorder:
     cameras?.phone(true);
     return () => cameras?.phone(false);
   }, [active, cameras, way]);
+  if (recorder.status === "restart") {
+    return (
+      <SettingsGroup>
+        <SettingsField title={t("cameras.recorder")} icon={HardDrive} status={t("cameras.statusRestart")}>
+          <ControlGroup id="recorder">
+            <ChoiceOption id="recorder:restart" inline onSelect={() => cameras?.restart?.()}>
+              {t("cameras.restart")}
+            </ChoiceOption>
+          </ControlGroup>
+        </SettingsField>
+      </SettingsGroup>
+    );
+  }
   return (
     <SettingsGroup>
       <SettingsField

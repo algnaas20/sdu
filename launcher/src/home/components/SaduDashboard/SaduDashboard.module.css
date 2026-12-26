@@ -34,11 +34,13 @@
   position: relative;
   z-index: 2;
   direction: ltr;
-  display: flex;
+  /* One row, as high as the higher of its two columns: the prayer card can be as high as the weather and the games. */
+  display: grid;
   flex: 0 0 608px;
+  grid-template-columns: auto auto;
+  align-content: start;
   height: 608px;
   box-sizing: border-box;
-  align-items: flex-start;
   justify-content: space-between;
   padding: 2px 20px 0 42px;
   color: #fff1dc;
@@ -87,6 +89,51 @@
   width: 440px;
   padding-top: 26px;
   padding-bottom: 28px;
+}
+
+/* As high as the right column: every time of the day, the coming one lit. */
+.tall {
+  box-sizing: border-box;
+  height: 100%;
+  justify-content: flex-start;
+}
+
+.prayerTimes {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  justify-content: space-between;
+  margin-top: 16px;
+  font-size: 26px;
+  line-height: 1.2;
+
+  > span {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 14px;
+    border-radius: 14px;
+    color: #f6e6d0;
+  }
+
+  bdi {
+    font-variant-numeric: tabular-nums;
+  }
+
+  > span[data-state="passed"] {
+    color: #c9b7a0;
+  }
+
+  > span[data-sunrise="true"] {
+    color: #c9b7a0;
+    font-size: 0.86em;
+  }
+
+  > span[data-state="next"] {
+    background: #ffd9a324;
+    color: #ffd9a3;
+    font-weight: 600;
+  }
 }
 
 .nextPrayer {
@@ -513,6 +560,11 @@ html[data-performance-mode="true"] .scoreboard .match {
   display: flex;
   align-items: center;
   justify-content: space-between;
+}
+
+.ways {
+  display: flex;
+  align-items: center;
 }
 
 .subtitle {
@@ -1103,4 +1155,151 @@ html[dir="ltr"] .weather {
 html[dir="ltr"] .weatherNow svg {
   margin-right: 0;
   margin-left: 16px;
+}
+
+/* With the cameras in the middle the cards beside them are a sixth smaller and stand nearer to the edges of the screen, so
+   that the two pictures get the room (owner: "clear"). Real sizes and no scale: the focus mark and the glass measure
+   the layout. The clock and the gear move along (HomeHeader.module.css). */
+.dashboard[data-cameras="sky"] {
+  .left {
+    margin-left: -66px;
+  }
+
+  .right {
+    width: 424px;
+    margin-right: -44px;
+  }
+
+  .card,
+  .scoreboard {
+    border-radius: 34px;
+  }
+
+  .card {
+    padding: 18px 24px 21px;
+  }
+
+  .prayer {
+    width: 368px;
+    padding-top: 21px;
+    padding-bottom: 23px;
+  }
+
+  .nextPrayer {
+    font-size: 25px;
+  }
+
+  .nextPrayer b {
+    font-size: 32px;
+  }
+
+  .nextPrayer b small {
+    margin: 0 10px;
+    font-size: 21px;
+  }
+
+  .countdown {
+    font-size: 62px;
+  }
+
+  .weave {
+    margin-top: 14px;
+  }
+
+  .fasting {
+    margin-top: 11px;
+    font-size: 22px;
+
+    bdi {
+      font-size: 27px;
+    }
+  }
+
+  .prayerSteps {
+    margin-top: 13px;
+    font-size: 19px;
+  }
+
+  .prayerTimes {
+    margin-top: 12px;
+    font-size: 23px;
+
+    > span {
+      padding: 3px 12px;
+    }
+  }
+
+  .weather {
+    min-height: 130px;
+  }
+
+  .weather strong {
+    font-size: 54px;
+  }
+
+  .label {
+    font-size: 22px;
+  }
+
+  .summary {
+    margin-top: 6px;
+    font-size: 23px;
+  }
+
+  .weather .weatherAlert,
+  .weather .weatherRange {
+    font-size: 19px;
+  }
+
+  .weatherNow svg {
+    width: 37px;
+    height: 37px;
+    margin-right: 13px;
+  }
+
+  .scoreboard {
+    margin-top: 16px;
+    padding: 18px 14px 12px;
+  }
+
+  .match {
+    height: 110px;
+    padding: 11px 9px 8px;
+  }
+
+  .teamStrip {
+    grid-template-columns: minmax(0, 1fr) 70px minmax(0, 1fr);
+    margin-top: 4px;
+  }
+
+  .teamSummary strong {
+    font-size: 22px;
+  }
+
+  .teamStrip .teamBadge {
+    flex-basis: 29px;
+    width: 29px;
+    height: 29px;
+  }
+
+  .matchScore,
+  .matchesNote {
+    font-size: 22px;
+  }
+
+  .versus {
+    font-size: 17px;
+  }
+
+  .kickoff,
+  .matchLeague,
+  .kickoff time,
+  .matchTimer {
+    font-size: 19px;
+  }
+
+  .scoreboard[data-tight="true"] .match {
+    height: 86px;
+    padding: 5px 9px;
+  }
 }

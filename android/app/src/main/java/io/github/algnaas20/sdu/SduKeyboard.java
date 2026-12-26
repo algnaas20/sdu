@@ -3,6 +3,10 @@ package io.github.algnaas20.sdu;
 import android.graphics.Region;
 import android.graphics.drawable.ColorDrawable;
 import android.inputmethodservice.InputMethodService;
+import android.os.Handler;
+import android.os.HandlerThread;
+import android.os.Looper;
+import android.os.SystemClock;
 import android.text.InputType;
 import android.view.KeyEvent;
 import android.view.View;
@@ -10,12 +14,24 @@ import android.view.Window;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputConnection;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.function.Consumer;
+
 /**
  * SDU's keyboard for every app that uses the TV's own ({@link GlassKeys} draws it). What is written goes straight to the
  * app; only whole words from ordinary fields are kept, on this TV, to offer them again.
  */
 public final class SduKeyboard extends InputMethodService implements GlassKeys.Field {
+    /** Whoever still has the field after so long keeps it. */
+    private static final int STAYS_MS = 260;
+
+    private final Handler main = new Handler(Looper.getMainLooper());
+    private HandlerThread aside;
+    private Handler app;
     private GlassKeys keys;
+    /** The keys of the remote that went down here. */
+    private final Set<Integer> taken = new HashSet<>();
     private boolean secret;
     /** A field of a web page: it may show a password openly and not say so, so nothing of it is kept. */
     private boolean web;
@@ -27,10 +43,19 @@ public final class SduKeyboard extends InputMethodService implements GlassKeys.F
     @Override
     public void onCreate() {
         super.onCreate();
+        aside = new HandlerThread("sdu-keyboard");
+        aside.start();
+        app = new Handler(aside.getLooper());
         Window window = getWindow().getWindow();
         if (window != null) {
             window.setBackgroundDrawable(new ColorDrawable(0));
         }
+    }
+
+    @Override
+    public void onDestroy() {
+        aside.quitSafely();
+        super.onDestroy();
     }
 
     @Override
@@ -116,6 +141,7 @@ public final class SduKeyboard extends InputMethodService implements GlassKeys.F
     public boolean onKeyDown(int code, KeyEvent event) {
         if (keys != null && isInputViewShown()) {
             if (code == KeyEvent.KEYCODE_BACK && keys.back() || keys.down(code, event.getRepeatCount())) {
+                taken.add(code);
                 return true;
             }
         }
@@ -124,91 +150,116 @@ public final class SduKeyboard extends InputMethodService implements GlassKeys.F
 
     @Override
     public boolean onKeyUp(int code, KeyEvent event) {
-        return keys != null && isInputViewShown() && keys.up(code) || super.onKeyUp(code, event);
+        // The OK that opened the field went down in the app: it has to hear it come up, or it takes the key for held and
+        // does not hear the next one, which is "done".
+        return taken.remove(code) && (keys == null || !isInputViewShown() || keys.up(code)) || super.onKeyUp(code, event);
     }
 
     // ---- What is being written in ---------------------------------------------------------------------------------------------
 
-    @Override
-    public void type(String text) {
+    /** Everything the app is told or asked goes here, one after the other: some answer only after a while (a page above all). */
+    private void tell(Consumer<InputConnection> what) {
         InputConnection field = getCurrentInputConnection();
         if (field != null) {
-            field.commitText(text, 1);
+            app.post(() -> what.accept(field));
         }
+    }
+
+    private static String word(InputConnection field, int most) {
+        CharSequence before = field.getTextBeforeCursor(most, 0);
+        int from = before == null ? 0 : before.length();
+        while (from > 0 && !Character.isWhitespace(before.charAt(from - 1))) {
+            from--;
+        }
+        return before == null ? "" : before.subSequence(from, before.length()).toString();
+    }
+
+    @Override
+    public void type(String text) {
+        tell(field -> field.commitText(text, 1));
     }
 
     @Override
     public void erase() {
-        InputConnection field = getCurrentInputConnection();
-        if (field == null) {
-            return;
-        }
-        CharSequence chosen = field.getSelectedText(0);
-        if (chosen != null && chosen.length() > 0) {
-            field.commitText("", 1);
-            return;
-        }
-        CharSequence before = field.getTextBeforeCursor(2, 0);
-        if (before == null || before.length() == 0) {
-            // A field that tells nothing about itself still understands the key.
-            sendDownUpKeyEvents(KeyEvent.KEYCODE_DEL);
-            return;
-        }
-        boolean pair = before.length() == 2 && Character.isSurrogatePair(before.charAt(0), before.charAt(1));
-        field.deleteSurroundingText(pair ? 2 : 1, 0);
+        tell(field -> {
+            CharSequence chosen = field.getSelectedText(0);
+            if (chosen != null && chosen.length() > 0) {
+                field.commitText("", 1);
+                return;
+            }
+            CharSequence before = field.getTextBeforeCursor(2, 0);
+            if (before == null || before.length() == 0) {
+                // A field that tells nothing about itself still understands the key.
+                long now = SystemClock.uptimeMillis();
+                field.sendKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DEL, 0));
+                field.sendKeyEvent(new KeyEvent(now, now, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DEL, 0));
+                return;
+            }
+            boolean pair = before.length() == 2 && Character.isSurrogatePair(before.charAt(0), before.charAt(1));
+            field.deleteSurroundingText(pair ? 2 : 1, 0);
+        });
     }
 
     @Override
     public void eraseWord() {
-        InputConnection field = getCurrentInputConnection();
-        CharSequence before = field == null ? null : field.getTextBeforeCursor(64, 0);
-        if (before == null || before.length() == 0) {
-            return;
-        }
-        int from = before.length();
-        while (from > 0 && Character.isWhitespace(before.charAt(from - 1))) {
-            from--;
-        }
-        while (from > 0 && !Character.isWhitespace(before.charAt(from - 1))) {
-            from--;
-        }
-        field.deleteSurroundingText(before.length() - from, 0);
+        tell(field -> {
+            CharSequence before = field.getTextBeforeCursor(64, 0);
+            if (before == null || before.length() == 0) {
+                return;
+            }
+            int from = before.length();
+            while (from > 0 && Character.isWhitespace(before.charAt(from - 1))) {
+                from--;
+            }
+            while (from > 0 && !Character.isWhitespace(before.charAt(from - 1))) {
+                from--;
+            }
+            field.deleteSurroundingText(before.length() - from, 0);
+        });
     }
 
     @Override
-    public String begun() {
-        InputConnection field = getCurrentInputConnection();
-        CharSequence before = field == null ? null : field.getTextBeforeCursor(32, 0);
-        if (before == null) {
-            return "";
-        }
-        int from = before.length();
-        while (from > 0 && !Character.isWhitespace(before.charAt(from - 1))) {
-            from--;
-        }
-        return before.subSequence(from, before.length()).toString();
+    public void begun(Consumer<String> told) {
+        tell(field -> told.accept(word(field, 32)));
     }
 
     @Override
-    public void complete(String begun, String word) {
-        InputConnection field = getCurrentInputConnection();
-        if (field != null) {
+    public void complete(String word) {
+        tell(field -> {
             field.beginBatchEdit();
-            field.deleteSurroundingText(begun.length(), 0);
+            field.deleteSurroundingText(word(field, 32).length(), 0);
             field.commitText(word + " ", 1);
             field.endBatchEdit();
-        }
+        });
     }
 
     @Override
     public void done() {
-        InputConnection field = getCurrentInputConnection();
-        CharSequence written = field == null ? null : field.getTextBeforeCursor(200, 0);
-        if (written != null && !web) {
-            keys.finished(written.toString());
-        }
-        if (!sendDefaultEditorAction(true)) {
-            requestHideSelf(0);
-        }
+        EditorInfo info = getCurrentInputEditorInfo();
+        int action = info == null || (info.imeOptions & EditorInfo.IME_FLAG_NO_ENTER_ACTION) != 0 ? EditorInfo.IME_ACTION_NONE
+                : info.imeOptions & EditorInfo.IME_MASK_ACTION;
+        boolean kept = !web;
+        int mine = keys.came();
+        // Gone before the app has understood: its answer may take a moment.
+        keys.leave();
+        tell(field -> {
+            CharSequence written = kept ? field.getTextBeforeCursor(200, 0) : null;
+            if (written != null) {
+                keys.finished(written.toString());
+            }
+            if (action != EditorInfo.IME_ACTION_NONE) {
+                field.performEditorAction(action);
+            }
+        });
+        main.postDelayed(() -> {
+            if (keys == null || keys.came() != mine || !isInputViewShown()) {
+                return;
+            }
+            if (action == EditorInfo.IME_ACTION_SEND || action == EditorInfo.IME_ACTION_NEXT) {
+                keys.stay();
+            } else {
+                requestHideSelf(0);
+            }
+        }, action == EditorInfo.IME_ACTION_NONE ? 0 : STAYS_MS);
     }
 }

@@ -336,6 +336,10 @@ export const configureSaduWatcherOptions = ({
       replaceFile("glass-clarity", String(Math.round(glassClarity))),
   });
 
+/** Leaves a text for the watcher, whatever is in it: base64, for the shell on the way takes nothing else as it is. */
+export const saveSaduText = (name: string, text: string): Promise<void> =>
+  requestSaduSystem("/exec", { cmd: replaceFile(name, "'" + utf8Base64(text) + "'") });
+
 /** Sleep timer: the watcher turns the TV off at this time (epoch ms) with the remote's power key. A time already
  * past, or null, cancels it; the watcher also drops a time it missed by more than 2 minutes (the TV was off). */
 export const setSaduSleepTimer = (at: number | null): Promise<void> =>

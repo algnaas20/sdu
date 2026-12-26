@@ -419,6 +419,17 @@
   text-align: center;
 }
 
+/* One setting of the card: its name, and what it stands on at the end of the line. */
+.choiceRow {
+  justify-content: space-between;
+  padding: 14px 18px;
+
+  > b {
+    color: #ffd69e;
+    font-weight: 500;
+  }
+}
+
 /* ---- The game ---- */
 
 .columns {
@@ -672,38 +683,43 @@
   }
 }
 
-.gameRow {
+.gameRow,
+.choiceRow {
   display: flex;
   align-items: center;
+}
 
-  > strong {
-    flex: none;
-    margin: 0 16px;
-    font-weight: 600;
-    white-space: nowrap;
-  }
+.gameRow > strong,
+.choiceRow > strong {
+  flex: none;
+  margin: 0 16px;
+  font-weight: 600;
+  white-space: nowrap;
+}
 
-  > small {
-    flex: 1 1 0;
-    min-width: 0;
-    overflow: hidden;
-    color: #ecd4b8;
-    font-size: 25px;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
+.gameRow > small,
+.choiceRow > small {
+  flex: 1 1 0;
+  min-width: 0;
+  overflow: hidden;
+  color: #ecd4b8;
+  font-size: 25px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-  > time {
-    flex: none;
-    font-size: 28px;
-    white-space: nowrap;
+.gameRow > time,
+.choiceRow > time {
+  flex: none;
+  font-size: 28px;
+  white-space: nowrap;
+}
 
-    /* Each its own box: a date and a time side by side get mixed up in Arabic. */
-    span {
-      display: inline-block;
-      margin: 0 11px;
-    }
-  }
+/* Each its own box: a date and a time side by side get mixed up in Arabic. */
+.gameRow > time span,
+.choiceRow > time span {
+  display: inline-block;
+  margin: 0 11px;
 }
 
 .tie {

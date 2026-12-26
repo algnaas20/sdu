@@ -22,6 +22,10 @@ export interface SettingsServiceOptions {
 // changes nothing keeps the same snapshot and does not re-render Home.
 const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
 
+/** The same object as long as it says the same: what follows it is then left in peace. */
+const kept = <T extends object>(before: T | undefined, next: T): T =>
+  before && sameValue(before, next) ? before : Object.freeze({ ...next });
+
 const snapshot = (values: SettingsPreferences, previous?: SettingsSnapshot): SettingsSnapshot => {
   const next = Object.freeze({
     ...values,
@@ -54,10 +58,12 @@ const snapshot = (values: SettingsPreferences, previous?: SettingsSnapshot): Set
       previous && sameValue(previous.saduCity, values.saduCity)
         ? previous.saduCity
         : values.saduCity && Object.freeze({ ...values.saduCity }),
-    saduSourcePins:
-      previous && sameValue(previous.saduSourcePins, values.saduSourcePins)
-        ? previous.saduSourcePins
-        : Object.freeze({ ...values.saduSourcePins }),
+    saduSourcePins: kept(previous?.saduSourcePins, values.saduSourcePins),
+    saduPrayerExcept: kept(previous?.saduPrayerExcept, values.saduPrayerExcept),
+    saduCameraCares: kept(previous?.saduCameraCares, values.saduCameraCares),
+    saduCameraExcept: kept(previous?.saduCameraExcept, values.saduCameraExcept),
+    saduCameraHidden: kept(previous?.saduCameraHidden, values.saduCameraHidden),
+    saduCameraNames: kept(previous?.saduCameraNames, values.saduCameraNames),
     saduTeams:
       previous && sameValue(previous.saduTeams, values.saduTeams)
         ? previous.saduTeams

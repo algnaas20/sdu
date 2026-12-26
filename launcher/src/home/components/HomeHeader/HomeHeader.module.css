@@ -288,10 +288,11 @@
   transform: rotate(120deg) scale(1.08);
 }
 
-/* Sadu clock: the header's top-left corner, its left edge in line with the prayer card below (x 106). */
+/* Sadu clock: the header's top-left corner, in line with the gear across and the prayer card's edge below (x 106), and
+   clear of that card (owner: it stuck to it). */
 .saduClock {
   position: absolute;
-  top: 34px;
+  top: 8px;
   left: 106px;
   display: flex;
   align-items: center;
@@ -339,4 +340,13 @@
 .saduDates span + span {
   margin-top: 3px;
   color: #ffd2a6;
+}
+
+/* The cards beside the cameras stand nearer to the edges (SaduDashboard.module.css). */
+html[data-home-roomy] .header[data-sadu-home="true"] {
+  padding-right: 52px;
+}
+
+html[data-home-roomy] .saduClock {
+  left: 40px;
 }

@@ -21,8 +21,9 @@ export const watcherStartScript = [
   // The watch script runs this hook without looking whose it is; one that root did not write is put out of its way.
   'H="$R/apply-optional-features.sh"; if [ -e "$H" ] || [ -L "$H" ]; then if [ -L "$H" ] || [ "$(stat -c %u "$H")" != 0 ]; then mv "$H" "$H.refused"; fi; fi',
   // While the watcher update job (saduWatcherUpdate.ts) swaps the watcher it starts it itself; a lock older than
-  // 10 minutes is left from a power cut and no longer holds the start back.
-  '[ -z "$(find "$R/watcher-update" -maxdepth 1 -name lock -type d -mmin -10 2>/dev/null)" ] || exit 0',
+  // 10 minutes, or than this start of the TV, is left from a power cut and no longer holds the start back.
+  'M=$(($(cut -d. -f1 /proc/uptime) / 60 + 1)); [ "$M" -lt 10 ] || M=10',
+  '[ -z "$(find "$R/watcher-update" -maxdepth 1 -name lock -type d -mmin -$M 2>/dev/null)" ] || exit 0',
   // A lock whose pid now belongs to another process (the watcher was killed, the pid reused) is not the watcher's.
   'P=$(cat "$L/pid" 2>/dev/null); case "$P" in ""|*[!0-9]*) P="";; esac',
   'if [ -n "$P" ]; then case "$(tr "\\000" " " < /proc/$P/cmdline 2>/dev/null)" in *"$L"*SaduMotionIdle.dll*) ;; *) rm -f "$L/pid"; rmdir "$L" 2>/dev/null; P="";; esac; fi',

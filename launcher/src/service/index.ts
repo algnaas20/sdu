@@ -1128,13 +1128,6 @@ export const onStart = () => {
       error: object(error)?.name,
     });
   }
-  try {
-    cameras = require("./cameras")(typeof tizen !== "undefined" ? tizen : null, (event, data) =>
-      diagnostics.record(event, data),
-    );
-  } catch (error) {
-    diagnostics.record("cameras.start_failed", { error: object(error)?.name });
-  }
   setTimeout(function () {
     diagnosticContext.start();
   }, 0);
@@ -1225,6 +1218,14 @@ export const onStart = () => {
     res.end(JSON.stringify(response));
   });
   server.on("listening", function () {
+    // The TV may start this service twice; only the one that is heard keeps the way to the recorder and its key.
+    try {
+      cameras = require("./cameras")(typeof tizen !== "undefined" ? tizen : null, (event, data) =>
+        diagnostics.record(event, data),
+      );
+    } catch (error) {
+      diagnostics.record("cameras.start_failed", { error: object(error)?.name });
+    }
     ownsPort = true;
     updateMode();
   });
@@ -1245,9 +1246,22 @@ export const onStart = () => {
   });
 };
 export const onRequest = () => {};
+/**
+ * The TV keeps the program of a service for as long as it is on: after an update it would start the old one again and
+ * again (seen on the S90C on 2026-12-26). What was loaded from this folder is forgotten when the service ends.
+ */
+const forgetProgram = () => {
+  const loaded = (require as unknown as { cache?: Record<string, unknown> }).cache;
+  Object.keys(loaded || {}).forEach((name) => {
+    if (loaded && name.indexOf(__dirname) === 0) {
+      delete loaded[name];
+    }
+  });
+};
 export const onExit = () => {
   disposeIpControl?.();
   cameras?.stop();
+  forgetProgram();
   diagnostics.record("service.exit");
   diagnostics.flushStorage();
   stopped = true;

@@ -47,7 +47,7 @@ public static class SettingsMenu {
   RightToLeft=new[]{"ar","fa","he","iw","ur","ckb"}.Any(name=>language.StartsWith(name));
   if(menu)view=new MenuView(Folder,RightToLeft);else Efl.elm_init(0,IntPtr.Zero);
   new Thread(()=>{foreach(var job in work.GetConsumingEnumerable())try{job();}catch(Exception error){Console.Error.WriteLine(error.ToString());}}){IsBackground=true}.Start();
-  new Thread(()=>{while(Console.In.ReadLine() is string word)Efl.Post(()=>{AwayNotice.Hear(word);CameraNotice.Hear(word);});if(volume)VolumeBar.GiveBack();End(0);}){IsBackground=true}.Start();
+  new Thread(()=>{while(Console.In.ReadLine() is string word)Efl.Post(()=>{AwayNotice.Hear(word);CameraNotice.Hear(word);PrayerNotice.Hear(word);});if(volume)VolumeBar.GiveBack();End(0);}){IsBackground=true}.Start();
   Efl.Handler pressed=(_,_,info)=>{string key=Efl.KeyName(info);if(VolumeBar.Takes(key)){Efl.Guard(()=>VolumeBar.Down(key));return 1;}if(AwayNotice.Takes(key)||CameraNotice.Takes(key))return 1;down=key;Efl.Guard(()=>Down(key));return 1;},released=(_,_,info)=>{string key=Efl.KeyName(info);if(VolumeBar.Takes(key)){VolumeBar.Up(key);return 1;}if(key==held)held="";if(key==down)down="";if(!shown)Efl.Guard(GiveBack);return 1;};
   Efl.ecore_event_handler_add(Efl.KeyDown,pressed,IntPtr.Zero);Efl.ecore_event_handler_add(Efl.KeyUp,released,IntPtr.Zero);
   // Heard by the watcher: a menu that hangs while it is open would keep the arrows from the app behind.
@@ -60,7 +60,7 @@ public static class SettingsMenu {
     if(menu&&!TakeKey()){Console.Error.WriteLine("the key is taken");End(4);}
     try{Unpack();}catch(Exception error){Console.Error.WriteLine(error.ToString());End(1);}
     if(volume){bool drawn=false;Efl.Guard(()=>drawn=VolumeBar.Start(Folder));volume=drawn;}
-    AwayNotice.Prepare(Folder);CameraNotice.Prepare(Folder);pictures=menu;Tell("ready");
+    AwayNotice.Prepare(Folder);CameraNotice.Prepare(Folder);PrayerNotice.Prepare(Folder);pictures=menu;Tell("ready");
    });
   });
   Efl.ecore_main_loop_begin();GC.KeepAlive(pressed);GC.KeepAlive(released);return 0;

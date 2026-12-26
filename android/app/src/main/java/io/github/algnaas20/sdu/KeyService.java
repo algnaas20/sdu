@@ -41,6 +41,13 @@ public final class KeyService extends AccessibilityService {
     private SettingsSkin skin;
     private CamNotice notice;
     private CamWatch cameras;
+    private PrayerWatch prayers;
+    private PrayerNotice adhan;
+    private final Runnable choosePrayers = () -> {
+        if (prayers != null) {
+            prayers.choose();
+        }
+    };
     private final Runnable chooseCameras = () -> {
         if (cameras != null) {
             cameras.choose();
@@ -89,12 +96,15 @@ public final class KeyService extends AccessibilityService {
 
             @Override
             public String front() {
-                return front;
+                return power != null && power.dreaming() ? getPackageName() : front;
             }
         });
+        adhan = new PrayerNotice(this);
+        prayers = new PrayerWatch(this, this::callToPrayer);
         power.start();
         choose();
         cameras.choose();
+        prayers.start();
         // By its name: Android 8 and 9 do not know the other way.
         watch = new FileObserver(getFilesDir().getPath(), FileObserver.MOVED_TO) {
             @Override
@@ -105,6 +115,13 @@ public final class KeyService extends AccessibilityService {
                 } else if (CamStore.CHOICE.equals(path) || CamStore.LINK.equals(path)) {
                     main.removeCallbacks(chooseCameras);
                     main.postDelayed(chooseCameras, 400);
+                } else if (CamStore.SAMPLE.equals(path)) {
+                    main.post(cameras::sample);
+                } else if (PrayerWatch.SAMPLE.equals(path)) {
+                    main.post(KeyService.this::samplePrayer);
+                } else if (PrayerWatch.PLAN.equals(path)) {
+                    main.removeCallbacks(choosePrayers);
+                    main.postDelayed(choosePrayers, 400);
                 }
             }
         };
@@ -158,6 +175,7 @@ public final class KeyService extends AccessibilityService {
         volume.bodyTint(tint);
         power.bodyTint(tint);
         notice.bodyTint(tint);
+        adhan.bodyTint(tint);
         skin.bodyTint(tint);
         volume.want(choice.volume);
         power.away(choice.awayHours);
@@ -177,6 +195,8 @@ public final class KeyService extends AccessibilityService {
             skin.stop();
             cameras.stop();
             notice.hide();
+            prayers.stop();
+            adhan.hide();
             power.stop();
             power = null;
         }
@@ -298,17 +318,30 @@ public final class KeyService extends AccessibilityService {
     }
 
     private void tellOf(CamEvents.Seen seen, String name, CamWatch.Later picture) {
-        // Nobody is told in the dark, nor over the idle card.
-        if (power == null || !getSystemService(android.os.PowerManager.class).isInteractive() || power.dreaming()) {
+        // Nobody is told in the dark; the idle card is his Home as well.
+        if (power == null || !getSystemService(android.os.PowerManager.class).isInteractive()) {
             return;
         }
-        int showing = notice.show(seen.channel, name, seen.kind.equals(CamEvents.PERSON), power.noticed());
+        int showing = notice.show(seen.channel, name, seen.kind.equals(CamEvents.PERSON), power.noticed() || adhan.shown());
         if (showing > 0) {
             new Thread(() -> {
                 byte[] still = picture.get();
                 main.post(() -> notice.picture(showing, still));
             }, "sdu-camera-still").start();
         }
+    }
+
+    private void callToPrayer(PrayerWatch.Moment moment) {
+        if (power == null || !getSystemService(android.os.PowerManager.class).isInteractive()) {
+            return;
+        }
+        // The idle card belongs to Home, whatever lies under it.
+        boolean atHome = power.dreaming() || front.equals(getPackageName());
+        if (prayers.alerts().equals("home") && !atHome
+                || prayers.alerts().equals("except") && !atHome && prayers.quietOver(front)) {
+            return;
+        }
+        adhan.show(moment, power.noticed() ? 1 : 0);
     }
 
     private void openCamera(int channel) {
@@ -330,8 +363,18 @@ public final class KeyService extends AccessibilityService {
         }
     }
 
+    private void samplePrayer() {
+        PrayerWatch.Moment moment = power == null ? null : prayers.sample();
+        if (moment != null) {
+            adhan.show(moment, power.noticed() ? 1 : 0);
+        }
+    }
+
     /** What the key does here; null when it is the app's or the maker's. */
     private Runnable does(int code) {
+        if (adhan.takes(code) && !menu.shown()) {
+            return adhan::hide;
+        }
         if (notice.takes(code) && !menu.shown()) {
             return () -> notice.down(code);
         }
@@ -379,6 +422,9 @@ public final class KeyService extends AccessibilityService {
             // As if the recorder had said it: camera <channel> <person|car>.
             int channel = Integer.parseInt(words[1]);
             main.post(() -> notice.show(channel, "D" + channel, words[2].equals(CamEvents.PERSON), power.noticed()));
+        } else if (what.equals("prayer")) {
+            // As if it began now: Home's own button, and a trial from the PC.
+            main.post(this::samplePrayer);
         } else if (what.equals("skin")) {
             skin.dump(out);
         } else if (what.equals("page") && words.length > 1) {

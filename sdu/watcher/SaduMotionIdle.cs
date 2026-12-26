@@ -27,7 +27,7 @@ public static class SaduMotionIdle {
  static bool idleHdmi=false;
  // Home as the idle screen over other apps, and the last key pressed (the Home key means Home, not the last app).
  static readonly SaduIdleHost home=new(Root,"/tmp",command=>Shell(command),Thread.Sleep,()=>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds());
- static int lastKey=0;static string lastDevice="";
+ static int lastKey=0;static string lastDevice="";static bool homeAsked=false;
  // The last arrow or OK: only these change a setting in Samsung's panels.
  static double lastEditKey=0;
  // The codes in the TV's own table (/usr/share/X11/xkb/tizen_key_layout.txt) are the ones that arrive here: XF86Home 63,
@@ -119,6 +119,7 @@ public static class SaduMotionIdle {
     activity=Clock.Elapsed.TotalSeconds;lastKey=code;lastDevice=input.Key;
     if(code==28||code==103||code==105||code==106||code==108)lastEditKey=activity;
     if(remapEnabled&&value==1)RemapKey(code);
+    if(value==1&&IsHomeKey(code))homeAsked=true;
    }
    // The Bluetooth remote leaves and comes back under the same name; a handle to the one that left stays silent for good.
    if(count<0&&Marshal.GetLastWin32Error()!=NothingYet)(gone??=new()).Add(input.Key);
@@ -179,6 +180,20 @@ public static class SaduMotionIdle {
  static readonly SaduMenuHost menu=new(SaduMenuHost.StartOnTv,()=>Environment.TickCount64,15000,()=>Shell(SaduVolumeApp.Show));
  // What his cameras saw; words for the menu's process wait for the loop, which alone talks to it.
  static readonly SaduCameras cameras=new();static readonly System.Collections.Concurrent.ConcurrentQueue<string> cameraWords=new();
+ // The adhan over an app is Home's, brought to the front as for the idle screen; the app comes back when it is over.
+ static readonly SaduPrayers prayers=new(Root);static string beforeAdhan="";static double adhanSince=0;
+ static readonly SaduIdleHost adhan=new(Root.TrimEnd('/'),"/tmp",command=>Shell(command),Thread.Sleep,()=>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),"prayer");
+ static void CallToPrayer(double now){
+  if(adhan.Active){
+   string end=adhan.Poll();if(end==""&&now-adhanSince>600){adhan.End();end="wake";}
+   if(end=="wake"&&Regex.IsMatch(beforeAdhan,@"^[A-Za-z0-9_.-]+$")&&OnScreen()=="DclHome001.Home")Shell("app_launcher -s "+beforeAdhan+" >/dev/null 2>&1");
+   return;
+  }
+  if((int)now%10==0)prayers.Look();
+  string app="";var due=prayers.Due(DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),()=>app=OnScreen());if(due==null)return;
+  if(due.Voice&&app!=""){beforeAdhan=app;adhanSince=now;if(adhan.Show())return;Shell("app_launcher -s "+app+" >/dev/null 2>&1");}
+  menu.Say(SaduPrayers.Word(due));
+ }
  static string OnScreen(){string windows=Shell("enlightenment_info -topvwins");return windows.Contains("Display State: On")?Foreground(windows):"off";}
  static bool Wanted(string name){try{return File.ReadAllText(Root+name).Trim()!="0";}catch{return true;}}
  static void KeepMenu(){bool settings=Wanted("settings-menu"),volume=Wanted("volume-bar");
@@ -189,7 +204,7 @@ public static class SaduMotionIdle {
   bool soon=away.Counting||away.Near(Clock.Elapsed.TotalSeconds,activity,awayHours);
   // And once more after he turned the hours off, to give Samsung's own switch-off its hours back.
   bool owes=awayHours==0&&File.Exists(AutoPowerOff.Before);
-  menu.Keep(settings||volume||soon||owes||cameras.On,SaduMenuHost.TvLanguage()+(settings?"":" no-menu")+(volume?"":" no-volume")+(awayHours>0?" away":""));}
+  menu.Keep(settings||volume||soon||owes||cameras.On||prayers.On,SaduMenuHost.TvLanguage()+(settings?"":" no-menu")+(volume?"":" no-volume")+(awayHours>0?" away":""));}
  public static int Main(string[] words){
   if(words.Length>0&&words[0]=="menu")return SettingsMenu.Run(words);
   IntPtr request=Marshal.AllocHGlobal(512),y=Marshal.AllocHGlobal(960*540),uv=Marshal.AllocHGlobal(960*540);
@@ -208,6 +223,10 @@ public static class SaduMotionIdle {
     try{
     ReadKeys();double now=Clock.Elapsed.TotalSeconds;
     while(cameraWords.TryDequeue(out string seen))menu.Say(seen);
+    // The key says nothing to a Home that is on the screen already: SDU's service tells its page, which closes what lies
+    // over it.
+    if(homeAsked){homeAsked=false;if(!active&&lastForeground=="DclHome001.Home"&&SaduService.There)SaduService.Ask("cameras/home",1500,"{}");}
+    if(tick%4==0)CallToPrayer(now);
     // Heartbeat for the start script, which restarts a watcher that stops beating.
     if(tick%20==0)try{File.WriteAllText(Beat,((long)now).ToString());}catch{}
     // The idle window hides at once on a wake key but its process takes ~3 s to end;

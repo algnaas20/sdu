@@ -1,0 +1,48 @@
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 26px -6px -6px;
+  padding-top: 20px;
+  border-top: 1px solid #f3e9d730;
+
+  &[data-beside] {
+    margin: 0 18px;
+    padding: 0;
+    border: 0;
+  }
+}
+
+.choice.choice {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: space-between;
+  box-sizing: border-box;
+  min-height: 64px;
+  margin: 6px;
+  padding: 8px 24px;
+  border: 0;
+  border-radius: 24px;
+  color: #fff1dc;
+  background: #0000003d;
+  font:
+    24px "Sadu Plex",
+    sans-serif;
+  outline: none;
+
+  span {
+    color: #d8c2a8;
+  }
+
+  b {
+    margin: 0 18px;
+    color: #ffd69e;
+    font-weight: 500;
+  }
+
+  svg {
+    width: 24px;
+    height: 24px;
+    margin: 0 10px;
+  }
+}

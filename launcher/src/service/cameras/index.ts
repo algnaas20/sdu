@@ -7,7 +7,7 @@ import openHomeStore from "../openHomeStore";
 
 import { addEvent, readEvent, type Seen } from "./events";
 import { openPhone, type Typed, typedOf } from "./phone";
-import { createRecorder, findRecorders, type Recorder, RecorderError } from "./recorder";
+import { createRecorder, findRecorders, isRecorder, type Recorder, RecorderError } from "./recorder";
 import { keptPath, livePath, openStream } from "./stream";
 
 const CAMERAS_PATH = "/cameras/";
@@ -26,6 +26,7 @@ const WAIT_MS = 25_000;
 const MOST_WAITING = 6 * 1024 * 1024;
 /** An answered notice opens its camera now or not at all. */
 const OPEN_MS = 15_000;
+const HOME_MS = 3000;
 const LOG_KEPT = 200;
 const MOST_KEPT = 64 * 1024;
 
@@ -69,6 +70,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
   let notice: Notice | undefined;
   let notices: (() => void)[] = [];
   const told: Record<string, number> = {};
+  let homeAsked = 0;
   let opened: { channel: number; id: number } | undefined;
   let stopped = false;
 
@@ -94,12 +96,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
 
   // ---- The recorder ------------------------------------------------------------------------------------------------------
 
-  const link = async ({ address, user, password }: Typed): Promise<CameraState["status"]> => {
-    if (!USER.test(user) || /\s/.test(user) || !password || password.length > 128) {
-      return "refused";
-    }
-    say({ status: "connecting" });
-    const wanted = address.trim() || Object.keys(await findRecorders())[0] || "";
+  const linkAt = async (wanted: string, user: string, password: string): Promise<CameraState["status"]> => {
     // A recorder with other ports is written address:web:pictures.
     const [name, web = "80", port = "554"] = wanted.split(":");
     const next = { host: name, web: Number(web), port: Number(port), user, password, realm: "" };
@@ -122,6 +119,28 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
       say({ status });
       return status;
     }
+  };
+  const link = async ({ address, user, password }: Typed): Promise<CameraState["status"]> => {
+    if (!USER.test(user) || /\s/.test(user) || !password || password.length > 128) {
+      return "refused";
+    }
+    say({ status: "connecting" });
+    if (address.trim()) {
+      return linkAt(address.trim(), user, password);
+    }
+    const there = Object.keys(await findRecorders()).sort();
+    const ours = await Promise.all(there.map((host) => isRecorder(host)));
+    const homes = there.filter((_host, index) => ours[index]).slice(0, 3);
+    // A camera with an address of its own is one as well: the next is tried when the first does not know the user.
+    let status: CameraState["status"] = "unreachable";
+    for (let home = homes.shift(); home; home = homes.shift()) {
+      status = await linkAt(home, user, password);
+      if (status === "ready" || status === "locked") {
+        return status;
+      }
+    }
+    say({ status });
+    return status;
   };
   /** The same recorder at the address it has now; false when it is nowhere else. */
   const follow = async () => {
@@ -156,6 +175,18 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
 
   // ---- What it sees ------------------------------------------------------------------------------------------------------
 
+  const tell = (seen: Pick<Notice, "channel" | "kind">) => {
+    notice = {
+      channel: seen.channel,
+      kind: seen.kind,
+      at: Date.now(),
+      id: (notice?.id || 0) + 1,
+      name: choice?.names[String(seen.channel)]?.trim() || "D" + seen.channel,
+    };
+    const all = notices;
+    notices = [];
+    all.forEach((answer) => answer());
+  };
   const hear = (xml: string) => {
     const seen = readEvent(xml);
     if (!seen || !choice || choice.hidden[String(seen.channel)]) {
@@ -175,15 +206,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
       return;
     }
     told[name] = now;
-    notice = {
-      ...seen,
-      at: now,
-      id: (notice?.id || 0) + 1,
-      name: choice.names[String(seen.channel)]?.trim() || "D" + seen.channel,
-    };
-    const all = notices;
-    notices = [];
-    all.forEach((answer) => answer());
+    tell(seen);
   };
   const listen = async (mine: number) => {
     for (let tries = 0; mine === turn && recorder; tries++) {
@@ -278,6 +301,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     ...state,
     ...(phone?.url() ? { phone: phone.url() } : {}),
     ...(opened && Date.now() - opened.id < OPEN_MS ? { open: opened } : {}),
+    ...(Date.now() - homeAsked < HOME_MS ? { home: homeAsked } : {}),
     revision,
   });
   /** Answers when something is new, or after a while with what is known. */
@@ -322,6 +346,19 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
         opened = { channel: Number(body.channel), id: Date.now() };
         changed();
         return {};
+      case "home":
+        // The remote's Home key while SDU is on the screen: no key of that name ever reaches the page.
+        homeAsked = Date.now();
+        changed();
+        return {};
+      case "sample": {
+        // The owner wants to see how a notice looks.
+        const camera = state.cameras.filter((one) => one.online)[0];
+        if (camera) {
+          tell({ channel: camera.channel, kind: "person" });
+        }
+        return {};
+      }
       case "unlink":
         recorder = undefined;
         log = [];

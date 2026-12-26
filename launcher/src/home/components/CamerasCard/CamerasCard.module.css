@@ -6,48 +6,49 @@
   display: flex;
   box-sizing: border-box;
   align-items: flex-start;
-  padding: 20px 20px 12px;
+  padding: 6px;
   border-radius: 34px;
   box-shadow: 0 16px 38px #06050f4d;
   direction: rtl;
 }
 
+/* The pictures fill the glass to its rim and carry no names (owner: larger, the names away). */
 .camera {
+  --camera-radius: 28px;
+
   flex: none;
-  border-radius: 18px;
+  width: var(--camera-width);
+  border-radius: 28px;
 }
 
 .camera + .camera {
-  margin-right: 14px;
+  margin-right: 6px;
 }
 
-.caption {
-  display: flex;
-  align-items: center;
-  height: 42px;
-  padding: 0 8px;
-  color: #fff1dc;
-  font-size: 23px;
-  text-shadow: 0 1px 4px #2a120899;
-}
-
-.live {
-  flex: none;
-  width: 11px;
-  height: 11px;
-  margin-left: 10px;
-  border-radius: 50%;
-  background: #e2574a;
-}
-
-/* In the sky between the two columns. */
+/* In the sky between the two columns, all the room there is: 1012 wide from 426 to 1438. */
 .card[data-place="sky"] {
   top: 2px;
-  left: 508px;
+  left: 362px;
 }
 
 .card[data-place="sky"] .camera {
-  width: 340px;
+  --camera-width: 497px;
+}
+
+.card[data-place="sky"][data-count="1"] {
+  left: 533px;
+}
+
+.card[data-place="sky"][data-count="1"] .camera {
+  --camera-width: 658px;
+}
+
+.card[data-place="sky"][data-count="3"] .camera {
+  --camera-width: 329px;
+}
+
+.card[data-place="sky"][data-count="4"] .camera {
+  --camera-width: 245px;
 }
 
 /* Under the prayer card, and as wide as two small windows. */
@@ -57,7 +58,7 @@
 }
 
 .card[data-place="side"] .camera {
-  width: 312px;
+  --camera-width: 330px;
 }
 
 /* Larger; the name of the app the remote stands on stays free below it. */
@@ -67,7 +68,7 @@
 }
 
 .card[data-place="wide"] .camera {
-  width: 416px;
+  --camera-width: 434px;
 }
 
 /* One large, the others small beside it. */
@@ -77,9 +78,9 @@
 }
 
 .card[data-place="pair"] .camera {
-  width: 416px;
+  --camera-width: 434px;
 }
 
 .card[data-place="pair"] .camera + .camera {
-  width: 190px;
+  --camera-width: 200px;
 }

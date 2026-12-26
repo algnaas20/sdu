@@ -382,6 +382,31 @@ final class CamRecorder {
         return found;
     }
 
+    /** Those of find() that speak a Hikvision recorder's own language: other makers' devices ask for a password too. */
+    static java.util.List<String> recorders() {
+        java.util.List<String> ours = new java.util.ArrayList<>();
+        for (String host : new java.util.TreeSet<>(find().keySet())) {
+            try (Socket socket = new Socket()) {
+                socket.connect(new InetSocketAddress(host, 80), 1000);
+                socket.setSoTimeout(2000);
+                socket.getOutputStream().write(("GET /ISAPI/System/deviceInfo HTTP/1.1\r\nHost: " + host
+                        + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));
+                InputStream in = new BufferedInputStream(socket.getInputStream());
+                String line = line(in);
+                boolean asks = line.matches("HTTP/1\\.\\d 401.*");
+                while (asks && !(line = line(in)).isEmpty()) {
+                    if (line.toLowerCase(Locale.ROOT).matches("www-authenticate:\\s*digest.*")) {
+                        ours.add(host);
+                        break;
+                    }
+                }
+            } catch (IOException another) {
+                // It is something else.
+            }
+        }
+        return ours;
+    }
+
     private static String realmOf(String host) {
         try (Socket socket = new Socket()) {
             socket.connect(new InetSocketAddress(host, 554), 400);

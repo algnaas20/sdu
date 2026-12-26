@@ -133,6 +133,11 @@ export const createInputDispatcher = (keys: LauncherConfig["KEY"], roots: readon
       deliver(press.path, { action: actions[code] ?? "other", code, nativeEvent, phase: "up", repeat: false });
     },
     cancel,
+    /** Whoever takes the keys now also hears them come up: what is down here is over. */
+    forget() {
+      presses.forEach((press, code) => cancelPress(code, press));
+      presses.clear();
+    },
     dispose() {
       if (disposed) {
         return;

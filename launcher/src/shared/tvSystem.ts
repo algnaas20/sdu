@@ -1,6 +1,7 @@
 import type { SduReleaseSource, SduUpdateInstaller } from "../contracts/updates";
 
 import type { TvCameras } from "./cameras/cameras";
+import type { TvPrayers } from "./prayer/prayerCall";
 
 // What differs between the TVs SDU runs on: the maker's name in the interface, the app store, the settings only the
 // Samsung build can apply, and where the system status comes from. Samsung is the default; the Android shell
@@ -62,6 +63,8 @@ export interface TvSystem {
   freeMemory?(apps: readonly string[]): Promise<number>;
   /** Whether the owner has allowed SDU what needs it once (Android's ADB service), and the way to ask him. */
   readonly permission?: { allowed(): boolean; ask(): void; refused(): boolean };
+  /** The way to call to prayer over other apps, where the TV has one. */
+  readonly prayers?: TvPrayers;
   readHealth?(): Promise<TvHealth | undefined>;
   /** True while the TV's own idle screen lies over Home: the page is hidden, yet nobody watches anything else. */
   readonly resting?: () => boolean;

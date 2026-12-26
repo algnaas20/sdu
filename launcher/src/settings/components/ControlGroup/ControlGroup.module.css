@@ -2,6 +2,15 @@
   display: flex;
   justify-content: flex-end;
   max-width: 100%;
+
+  > * + * {
+    margin-left: 12px;
+  }
+
+  [dir="rtl"] & > * + * {
+    margin-right: 12px;
+    margin-left: 0;
+  }
 }
 
 /* A few to choose from: one bar of glass, and a light that slides under the chosen one. */
@@ -28,6 +37,10 @@
 
   &[data-columns="3"] {
     width: 480px;
+  }
+
+  &[data-columns="4"] {
+    width: 610px;
   }
 }
 

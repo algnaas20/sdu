@@ -10,12 +10,14 @@ interface Props {
   expanded: boolean;
   focusKey: string;
   icon: LucideIcon;
+  /** What is in it, in a few words. */
+  inside: string;
   label: string;
   onSelect(): void;
 }
 
 /** One section on the rail: a round piece of glass and its name. */
-export const SettingsCategory = ({ current, expanded, focusKey, icon, label, onSelect }: Props) => (
+export const SettingsCategory = ({ current, expanded, focusKey, icon, inside, label, onSelect }: Props) => (
   <SettingsControl
     class={styles.item}
     data-current={current ? "true" : undefined}
@@ -28,6 +30,9 @@ export const SettingsCategory = ({ current, expanded, focusKey, icon, label, onS
     <span class={styles.icon}>
       <Icon icon={icon} />
     </span>
-    <strong class={styles.title}>{label}</strong>
+    <span class={styles.words}>
+      <strong>{label}</strong>
+      <small>{inside}</small>
+    </span>
   </SettingsControl>
 );

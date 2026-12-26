@@ -1,0 +1,88 @@
+/* A drop of glass in the middle of the screen, over Home and over the idle card. */
+.call {
+  position: fixed;
+  z-index: 260;
+  top: 340px;
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  box-sizing: border-box;
+  width: 760px;
+  margin-left: -380px;
+  padding: 38px 56px 34px;
+  isolation: isolate;
+  border-radius: 44px;
+  color: #fff1dc;
+  font:
+    26px "Sadu Plex",
+    sans-serif;
+  text-align: center;
+  animation: come var(--motion-duration-sadu-grow) var(--motion-easing-sadu-grow) backwards;
+  will-change: transform, opacity;
+
+  strong {
+    font:
+      600 92px/1.35 "Sadu Kufi",
+      sans-serif;
+  }
+
+  time {
+    color: #ffd2a6;
+    font-size: 40px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  small {
+    color: #d8c2a8;
+    font-size: 23px;
+  }
+}
+
+.title {
+  color: #e9ceb5;
+  font-size: 30px;
+}
+
+/* Whose voice it is. */
+.by {
+  margin-top: 6px;
+  color: #fff1dc;
+  font-size: 27px;
+}
+
+/* The band of the prayer card: dim, and lit as far as the adhan has come. */
+.band {
+  position: relative;
+  width: 100%;
+  height: 24px;
+  margin: 22px 0 18px;
+  overflow: hidden;
+  background: var(--sadu-cut) center / auto 24px round no-repeat;
+  opacity: 0.95;
+
+  i {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    background: #1c0d08a8;
+    transform-origin: 0 50%;
+  }
+
+  html[dir="ltr"] & i {
+    transform-origin: 100% 50%;
+  }
+}
+
+@keyframes come {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 26px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}

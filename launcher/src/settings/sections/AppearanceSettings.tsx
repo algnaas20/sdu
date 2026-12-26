@@ -1,4 +1,4 @@
-import { CalendarDays, Clock, Clock12, CloudSun, Droplets, Moon, Music2, Sunset, Trophy, Users } from "lucide-preact";
+import { CalendarDays, Clock, Clock12, Droplets, Music2 } from "lucide-preact";
 
 import { useTranslation } from "../../shared/i18n/useTranslation";
 import { SOUND_KEY } from "../../shared/navigationSound/createNavigationSound";
@@ -10,25 +10,9 @@ import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../types";
 
-import { SaduCityField } from "./home/SaduCityField";
-import { SaduTeamField } from "./home/SaduTeamField";
-
 const HOURS = [
   { value: "12", labelKey: "sadu.clock12" },
   { value: "24", labelKey: "sadu.clock24" },
-] as const;
-
-const HIJRI_SHIFTS = [
-  { value: "-1", labelKey: "sadu.hijriMinus" },
-  { value: "0", labelKey: "sadu.hijriSame" },
-  { value: "1", labelKey: "sadu.hijriPlus" },
-] as const;
-
-const TEAM_COUNTS = [
-  { value: "1", labelKey: "sadu.teamsOne" },
-  { value: "2", labelKey: "sadu.teamsTwo" },
-  { value: "3", labelKey: "sadu.teamsThree" },
-  { value: "4", labelKey: "sadu.teamsFour" },
 ] as const;
 
 /** Each is heard as soon as the remote stands on it (shared/navigationSound). */
@@ -43,7 +27,7 @@ const SOUNDS = [
 /** Numbers alone: the same in every language. */
 const GLASS_CHOICES = GLASS_CLARITY.map((percent) => ({ value: String(percent), label: percent + "%" }));
 
-export const AppearanceSettings = ({ settings, actions, active }: SettingsSectionProps & { active: boolean }) => {
+export const AppearanceSettings = ({ settings, actions }: SettingsSectionProps) => {
   const { t } = useTranslation();
   const environment = useSettingsEnvironment();
   const change = environment.settings.update;
@@ -66,22 +50,6 @@ export const AppearanceSettings = ({ settings, actions, active }: SettingsSectio
             onChange={actions.setDateVisible}
           />
         </SettingsField>
-        <SettingsField title={t("sadu.homeWeather")} icon={CloudSun} on={settings.showWeather}>
-          <SettingsToggle
-            focusKey="home-weather"
-            label={t("sadu.homeWeather")}
-            checked={settings.showWeather}
-            onChange={actions.setWeatherVisible}
-          />
-        </SettingsField>
-        <SettingsField title={t("sadu.homePrayer")} icon={Sunset} on={settings.saduShowPrayer}>
-          <SettingsToggle
-            focusKey="home-prayer"
-            label={t("sadu.homePrayer")}
-            checked={settings.saduShowPrayer}
-            onChange={actions.setSaduShowPrayer}
-          />
-        </SettingsField>
       </SettingsGroup>
       <SettingsGroup>
         <SettingsField title={t("sadu.clockHours")} icon={Clock12} hidden={!settings.showTime}>
@@ -91,15 +59,6 @@ export const AppearanceSettings = ({ settings, actions, active }: SettingsSectio
             value={settings.timeFormat}
             options={HOURS}
             onSelect={(format) => actions.setTimeFormat(format)}
-          />
-        </SettingsField>
-        <SettingsField title={t("sadu.hijriShift")} description={t("sadu.hijriShiftHint")} icon={Moon}>
-          <ChoiceGroup
-            id="sadu-hijri-shift"
-            label={t("sadu.hijriShift")}
-            value={String(settings.saduHijriShift)}
-            options={HIJRI_SHIFTS}
-            onSelect={(days) => change({ saduHijriShift: Number(days) })}
           />
         </SettingsField>
         <SettingsField title={t("sadu.glassClarity")} description={t("sadu.glassClarityHint")} icon={Droplets}>
@@ -120,34 +79,6 @@ export const AppearanceSettings = ({ settings, actions, active }: SettingsSectio
             onSelect={(saduSound) => change({ saduSound })}
           />
         </SettingsField>
-        <SaduCityField settings={settings} actions={actions} active={active} />
-      </SettingsGroup>
-      <SettingsGroup>
-        <SettingsField title={t("sadu.homeMatches")} icon={Trophy} on={settings.saduShowMatches}>
-          <SettingsToggle
-            focusKey="home-matches"
-            label={t("sadu.homeMatches")}
-            checked={settings.saduShowMatches}
-            onChange={actions.setSaduShowMatches}
-          />
-        </SettingsField>
-        <SettingsField
-          title={t("sadu.teamCount")}
-          description={t("sadu.teamCountHint")}
-          icon={Users}
-          hidden={!settings.saduShowMatches}
-        >
-          <ChoiceGroup
-            id="sadu-team-count"
-            label={t("sadu.teamCount")}
-            value={String(settings.saduTeams.length)}
-            options={TEAM_COUNTS}
-            onSelect={(count) => actions.setSaduTeamCount(Number(count))}
-          />
-        </SettingsField>
-        {settings.saduTeams.map((_, slot) => (
-          <SaduTeamField key={slot} slot={slot} settings={settings} actions={actions} active={active} />
-        ))}
       </SettingsGroup>
     </>
   );

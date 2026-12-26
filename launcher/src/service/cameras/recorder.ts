@@ -1,3 +1,4 @@
+import * as fs from "fs";
 import * as http from "http";
 import * as net from "net";
 import * as os from "os";
@@ -32,7 +33,7 @@ const ANSWER_MS = 9000;
 const LARGEST = 512 * 1024;
 const RTSP_PORT = 554;
 const LOOK_MS = 400;
-const LOOK_TOGETHER = 32;
+const LOOK_TOGETHER = 24;
 
 export const tagOf = (xml: string, name: string) =>
   new RegExp("<" + name + "(?:\\s[^>]*)?>\\s*([^<]*?)\\s*</" + name + ">", "i").exec(xml)?.[1] || "";
@@ -250,14 +251,27 @@ export const createRecorder = (at: Recorder) => {
   };
 };
 
-const realmAt = (host: string) =>
+/** The addresses this TV has spoken to lately; nothing where the system does not tell. */
+const neighbours = () => {
+  try {
+    return fs
+      .readFileSync("/proc/net/arp", "utf8")
+      .split("\n")
+      .map((line) => line.split(/\s+/)[0])
+      .filter((host) => /^\d+(\.\d+){3}$/.test(host));
+  } catch {
+    return [];
+  }
+};
+
+const realmAt = (host: string, patience: number) =>
   new Promise<string | undefined>((resolve) => {
     const socket = net.connect(RTSP_PORT, host);
     const done = (realm?: string) => {
       socket.destroy();
       resolve(realm);
     };
-    socket.setTimeout(LOOK_MS, () => done());
+    socket.setTimeout(patience, () => done());
     socket.on("error", () => done());
     socket.on("connect", () => {
       socket.setTimeout(3 * LOOK_MS, () => done());
@@ -266,6 +280,30 @@ const realmAt = (host: string) =>
     socket.on("data", (said) =>
       done(readDigest(/^www-authenticate:\s*(digest.*)$/im.exec(said.toString("latin1"))?.[1])?.realm),
     );
+  });
+
+const ISAPI_ASKS = /^HTTP\/1\.\d 401[^]*^www-authenticate:\s*digest/im;
+/** Whether it speaks a Hikvision recorder's own language: other makers' devices ask for a password too. */
+export const isRecorder = (host: string, port = 80) =>
+  new Promise<boolean>((resolve) => {
+    let said = "";
+    const socket = net.connect(port, host);
+    const done = (ours: boolean) => {
+      socket.destroy();
+      resolve(ours);
+    };
+    socket.setTimeout(5 * LOOK_MS, () => done(false));
+    socket.on("error", () => done(false));
+    socket.on("connect", () =>
+      socket.write(`GET /ISAPI/System/deviceInfo HTTP/1.1\r\nHost: ${host}\r\nConnection: close\r\n\r\n`),
+    );
+    socket.on("end", () => done(ISAPI_ASKS.test(said)));
+    socket.on("data", (more) => {
+      said += more.toString("latin1");
+      if (said.indexOf("\r\n\r\n") >= 0 || said.length > 8192) {
+        done(ISAPI_ASKS.test(said));
+      }
+    });
   });
 
 /** Address by address: the recorders at home and the realm each one asks for a password with. */
@@ -278,21 +316,30 @@ export const findRecorders = async () => {
     });
     return all;
   }, []);
-  const hosts = homes.reduce<string[]>((all, home) => {
+  const all = homes.reduce<string[]>((hosts, home) => {
     for (let last = 1; last < 255; last++) {
-      all.push(home + last);
+      hosts.push(home + last);
     }
-    return all;
+    return hosts;
   }, []);
+  // Who is known to be there comes first. A TV looks for hundreds at once more slowly than a PC: whoever is silent is
+  // asked once more, and given more time.
+  const known = neighbours().filter((host) => all.indexOf(host) >= 0);
   const found: Record<string, string> = {};
-  const work = async () => {
-    for (let host = hosts.shift(); host; host = hosts.shift()) {
-      const realm = await realmAt(host);
-      if (realm) {
-        found[host] = realm;
+  const look = async (hosts: string[], patience: number) => {
+    const work = async () => {
+      for (let host = hosts.shift(); host; host = hosts.shift()) {
+        const realm = await realmAt(host, patience);
+        if (realm) {
+          found[host] = realm;
+        }
       }
-    }
+    };
+    await Promise.all(Array.from({ length: LOOK_TOGETHER }, work));
+    return Object.keys(found).length > 0;
   };
-  await Promise.all(Array.from({ length: LOOK_TOGETHER }, work));
+  if (!(await look(known, 4 * LOOK_MS)) && !(await look(all.slice(), LOOK_MS))) {
+    await look(all, 3 * LOOK_MS);
+  }
   return found;
 };

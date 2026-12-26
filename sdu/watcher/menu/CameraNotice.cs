@@ -24,7 +24,8 @@ static class CameraNotice {
   // A shape with nothing behind it would be drawn itself.
   mask=view.Picture(still,"camera-mask",Room+20,Room+19,PictureWidth,PictureHeight);mask.Show(false);
   double room=Width-28-88-PictureWidth-34;
-  what=view.Line(stage," ",end-88,Room+52,28,Tone.Cream,room,true);when=view.Line(stage," ",end-88,Room+94,21,Tone.Soft,room);
+  // The letters decide the font of a heading: its own come later, and are of the same script.
+  what=view.Line(stage,SettingsMenu.Say("ش","P"),end-88,Room+52,28,Tone.Cream,room,true);when=view.Line(stage," ",end-88,Room+94,21,Tone.Soft,room);
  }
  static void Show(int channel,bool person,string name){
   if(view==null)Draw();
@@ -33,8 +34,8 @@ static class CameraNotice {
   view.Write(what,SettingsMenu.RightToLeft?(person?"شخص":"سيارة")+" · "+name:(person?"Person":"Car")+" · "+name,end-88,Room+52,room);
   view.Write(when,SettingsMenu.Say("الحين. OK يفتح الكاميرا","Now. OK opens the camera"),end-88,Room+94,room);
   Drop();
-  // Under the notice that the TV is about to rest, when both are there.
-  Efl.evas_object_move(view.Window,1920-Edge-Width-Room,Edge-Room+(AwayNotice.Shown?Height+24:0));
+  // Under the others when they are there.
+  Efl.evas_object_move(view.Window,1920-Edge-Width-Room,Edge-Room+((AwayNotice.Shown?1:0)+(PrayerNotice.Shown?1:0))*(Height+24));
   shown=true;Efl.evas_object_show(view.Window);Efl.efl_util_set_notification_window_level(view.Window,VolumeBar.Topmost);
   double from=view.Stage.Light;Motion.Run("camera",.3,part=>view.Stage.Light=from+(1-from)*part);
   // An OK that was already on its way belongs to the film; SDU's open menu keeps its keys.
@@ -50,6 +51,7 @@ static class CameraNotice {
    });
   });
  }
+ public static bool Shown=>shown;
  static void Drop(){if(picture==null)return;mask.Show(false);picture.Delete();picture=null;}
  /** at once: the menu opens, or the key is meant for something else. */
  public static void Hide(){
@@ -64,7 +66,9 @@ static class CameraNotice {
  /** True when the key was for the notice. */
  public static bool Takes(string key){
   if(!taken||Array.IndexOf(Keys,key)<0)return false;
-  if(shown){int channel=camera;Hide();if(key=="Return")SettingsMenu.Work(()=>{SaduService.Ask("cameras/open",3000,"{\"channel\":"+channel+"}");Commands.Run("app_launcher","-s","DclHome001.Home");});}
+  if(shown){int channel=camera;Hide();if(key=="Return")SettingsMenu.Work(()=>{
+   Commands.Run("app_launcher","-s","DclHome001.Home");SaduService.Ask("cameras/open",3000,"{\"channel\":"+channel+"}");
+  });}
   return true;
  }
 }

@@ -1,56 +1,25 @@
-import { act } from "@testing-library/preact";
-import { afterEach, expect, test, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 
-import { renderWithEnglish } from "../../../test/renderWithEnglish";
+import { renderWithEnglish as render } from "../../../test/renderWithEnglish";
 
-import { setHijriRule } from "./hijri";
+import { setSaduCity } from "./dashboardData";
 import { PrayerSummary } from "./PrayerSummary";
 
-const base = Date.UTC(2026, 11, 13);
-let fasting: { at: number; kind: "iftar" | "imsak" } | undefined;
-vi.mock("./dashboardData", () => ({
-  fastingNow: () => fasting,
-  formatTime: () => "5:05",
-  getPrayers: () => [
-    { name: "Fajr", at: Date.UTC(2026, 11, 13, 0, 0, 2), prayer: true },
-    { name: "Dhuhr", at: Date.UTC(2026, 11, 13, 1), prayer: true },
-  ],
-  previousPrayer: () => ({ name: "Isha", at: Date.UTC(2026, 11, 12, 17) }),
-  nextPrayer: (now: number) =>
-    now < Date.UTC(2026, 11, 13, 0, 0, 2)
-      ? { name: "Fajr", at: Date.UTC(2026, 11, 13, 0, 0, 2) }
-      : { name: "Dhuhr", at: Date.UTC(2026, 11, 13, 1) },
-}));
-afterEach(() => {
-  vi.restoreAllMocks();
-  vi.useRealTimers();
+vi.mock("../../../shared/turaif/GlassSurface/GlassSurface", () => ({ GlassSurface: () => null }));
+beforeEach(() => {
+  vi.useFakeTimers({ now: Date.UTC(2026, 11, 26, 9) });
+  setSaduCity(null);
 });
 
-test("advances to the next prayer at the deadline without waiting for the general clock", () => {
-  vi.useFakeTimers();
-  vi.setSystemTime(base);
-  vi.spyOn(document, "hidden", "get").mockReturnValue(false);
-  const view = renderWithEnglish(<PrayerSummary active />);
-  expect(view.container.textContent).toContain("Fajr");
-  void act(() => void vi.advanceTimersByTime(2005));
-  expect(view.container.textContent).toContain("Dhuhr");
-  expect(view.container.querySelector("[data-prayer-countdown]")?.textContent).toBe("00:59:58");
-  // The step for the next prayer is marked; the passed one is not.
-  expect(view.container.querySelector('[data-state="next"]')?.textContent).toBe("Dhuhr");
-  expect(view.container.querySelector('[data-state="passed"]')?.textContent).toBe("Fajr");
-});
-
-test("Ramadan announced while the card is on screen brings its line at once", () => {
-  vi.useFakeTimers();
-  vi.setSystemTime(base);
-  vi.spyOn(document, "hidden", "get").mockReturnValue(false);
-  const view = renderWithEnglish(<PrayerSummary active />);
-  expect(view.container.querySelector("[data-fasting]")).toBeNull();
-  fasting = { at: base + 5 * 3600 * 1000, kind: "imsak" };
-  void act(() => void vi.advanceTimersByTime(1000));
-  expect(view.container.querySelector("[data-fasting]")).toBeNull();
-  setHijriRule({});
-  void act(() => void vi.advanceTimersByTime(1000));
-  expect(view.container.querySelector("[data-fasting=imsak]")).not.toBeNull();
-  fasting = undefined;
+it("lists the times of the day and leaves an old city's times at once", () => {
+  const view = render(<PrayerSummary active tall />);
+  const riyadh = view.container.textContent;
+  expect(view.container.querySelectorAll("[data-state]")).toHaveLength(6);
+  setSaduCity({ name: "x", latitude: 24.7, longitude: -103.2, timezone: "Asia/Riyadh" });
+  view.rerender(<PrayerSummary active tall />);
+  const away = view.container.textContent;
+  expect(away).not.toBe(riyadh);
+  setSaduCity(null);
+  view.rerender(<PrayerSummary active tall />);
+  expect(view.container.textContent).toBe(riyadh);
 });

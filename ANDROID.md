@@ -43,7 +43,7 @@ Everything here can be undone, and each step says how.
    `adb shell appops set io.github.algnaas20.sdu GET_USAGE_STATS allow`
 4. Open it beside the current Home first, so the owner can try it:
    `adb shell am start -n io.github.algnaas20.sdu/.MainActivity`
-   The first start asks which sound goes with the remote: one of four, or none (later in Settings «الرئيسية»).
+   The first start asks which sound goes with the remote: one of four, or none (later in Settings «شكل الرئيسية»).
 5. SDU's menu on the remote's keys, its volume bar and its keyboard come with C5; until then those stay the TV's.
 
 ## C. Make SDU the Home screen
@@ -66,7 +66,7 @@ Everything here can be undone, and each step says how.
    `adb uninstall <package>`. Undo: `adb install <the saved apk>`.
 4. The remote's settings key opens SDU's menu once C5 is done, and the TV settings before that. SDU knows
    Android's own settings key and TCL's; for another remote see L3.
-5. Allow SDU once: SDU → gear → «السكون» → «اسمح الآن», then «Always allow» on the question the TV
+5. Allow SDU once: SDU → gear → «السكون والإطفاء» → «اسمح الآن», then «Always allow» on the question the TV
    shows. With it SDU's idle card becomes the TV's screen saver, over other apps too, casting and
    updates work, and part K below starts by itself. Undo: Developer options → «Revoke USB debugging
    authorisations».
@@ -78,11 +78,11 @@ After step C5 SDU gives itself, through the TV's own ADB service, `WRITE_SECURE_
 
 | What | Switch in SDU's Settings | How it works | Off again |
 |---|---|---|---|
-| Menu on the Settings key, sources on the source key | «الأداء», «قائمة زر الإعدادات» | `KeyService`, an accessibility service: the one way an app may hear the remote over other apps. It asks for the keys and the name of the app in front, and reads a page only while the TV's settings app is there. Where `sdu_home` is set it also asks Android whose window has the keys, without reading it | the switch; the keys are the TV's again at once |
+| Menu on the Settings key, sources on the source key | «الريموت والكيبورد», «قائمة زر الإعدادات» | `KeyService`, an accessibility service: the one way an app may hear the remote over other apps. It asks for the keys and the name of the app in front, and reads a page only while the TV's settings app is there. Where `sdu_home` is set it also asks Android whose window has the keys, without reading it | the switch; the keys are the TV's again at once |
 | The TV's own settings pages in SDU's glass | with the menu | The TV's page stays on the screen and gets the keys; what it says is drawn anew over it (`PageReader`, `SettingsSkin`). Google's sign-in page keeps its own look | with the menu |
-| Volume bar and mute mark | «الأداء», «شريط الصوت» | On TCL's Android 11 the TV shows its bar before any app hears the key; SDU takes that window's right away: `appops set com.android.systemui SYSTEM_ALERT_WINDOW ignore` (`default` when switched off) | the switch |
-| Keyboard | «الأداء», «كيبورد SDU» | `SduKeyboard`, an input method, made the TV's default once; the one before is kept and comes back. YouTube and a few others draw their own. Words are kept on the TV only, never from password, address, number or web page fields | the switch, which also erases the words |
-| Off after hours without the remote | «السكون», «إطفاء الشاشة إذا ما فيه أحد» (4 hours at first) | A notice counts down two minutes, any key ends it; two hours more on an HDMI input. Android's own `attentive_timeout` moves to eight hours while this is on, and back afterwards | choose «مطفأ» |
+| Volume bar and mute mark | «الريموت والكيبورد», «شريط الصوت» | On TCL's Android 11 the TV shows its bar before any app hears the key; SDU takes that window's right away: `appops set com.android.systemui SYSTEM_ALERT_WINDOW ignore` (`default` when switched off) | the switch |
+| Keyboard | «الريموت والكيبورد», «كيبورد SDU» | `SduKeyboard`, an input method, made the TV's default once; the one before is kept and comes back. YouTube and a few others draw their own. Words are kept on the TV only, never from password, address, number or web page fields | the switch, which also erases the words |
+| Off after hours without the remote | «السكون والإطفاء», «إطفاء الشاشة إذا ما فيه أحد» (4 hours at first) | A notice counts down two minutes, any key ends it; two hours more on an HDMI input. Android's own `attentive_timeout` moves to eight hours while this is on, and back afterwards | choose «مطفأ» |
 
 On the maker's own Home (the button at the top) all keys stay the maker's. If the TV shows Android's
 accessibility warning for SDU, tell the owner what the table says; nothing is recorded or sent.
@@ -93,12 +93,21 @@ WRITE_SETTINGS allow`, then open SDU once; the keyboard then needs `adb shell im
 io.github.algnaas20.sdu/.SduKeyboard` and `adb shell ime set` with the same name (undo: `adb shell ime
 reset`; SDU's switch gives back only what SDU itself changed).
 
+The cameras' notice and the adhan over other apps (from 1.3.0) come from the same `KeyService`. It stays on while one of them is
+wanted, even with the menu's switch off. How to set them up: [CAMERAS.md](CAMERAS.md).
+
 **Before SDU is uninstalled**, turn these switches off in SDU and set the hours to «مطفأ», so that the
 TV gets back its own bar, keyboard and hours. If it is gone already: read `adb shell settings get secure
 enabled_accessibility_services` and put it back without SDU's entry (others in it, separated by `:`, stay;
 nothing left: `settings delete`), `adb shell ime reset`, `adb shell appops set com.android.systemui
 SYSTEM_ALERT_WINDOW default` and `adb shell settings delete secure attentive_timeout`. Where they were
 set: `adb shell settings delete global sdu_home`, and the same with `sdu_settings_key` and `sdu_source_key`.
+
+## M. Cameras, prayer notice and adhan (from 1.3.0)
+
+Offer them once SDU is the Home: «تبي كاميرات بيتك على الشاشة، أو تنبيه الصلاة والأذان؟» Then follow
+[CAMERAS.md](CAMERAS.md). Small pictures are decoded by Android itself and painted by SDU, because many TVs have one layer for films
+only: of two pictures from the hardware the second stays black. The large picture goes to the hardware.
 
 ## D. A lighter Android (list first, then the owner's choice)
 
@@ -119,7 +128,7 @@ Keep: Google Play services, Bluetooth, the TV input services, the TV settings ap
 
 ## E. Casting switches inside SDU
 
-Settings → «المصادر» has «البث من الجوال» (Chromecast and screen sharing) and «البث من الآيفون»
+Settings → «المداخل» has «البث من الجوال» (Chromecast and screen sharing) and «البث من الآيفون»
 (AirPlay), off by default; «كل التطبيقات» has a tile for each that turns it on and opens the screen
 the phone connects to. SDU switches them through the TV's own ADB service on `127.0.0.1:5555`
 (library `com.tananaev:adblib`, BSD 3-Clause), so network debugging must stay on. The first time,

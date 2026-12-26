@@ -4,7 +4,7 @@
   overflow: hidden;
   width: 100%;
   padding-top: 56.25%;
-  border-radius: 14px;
+  border-radius: var(--camera-radius, 14px);
   background: #0b0909;
 }
 
