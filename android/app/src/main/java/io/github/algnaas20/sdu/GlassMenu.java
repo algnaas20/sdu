@@ -5,6 +5,7 @@ import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Bitmap;
 import android.os.Handler;
 import android.os.HandlerThread;
 import android.os.Looper;
@@ -23,6 +24,9 @@ final class GlassMenu {
     private static final int HOLD_MS = 420;
     private static final int AGAIN_MS = 75;
     private static final int TOP = 234;
+    /** A page of the TV's own that takes this long gets a word, and after the other is given up. */
+    private static final int SLOW_MS = 700;
+    private static final int NEVER_MS = 6000;
 
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -98,6 +102,11 @@ final class GlassMenu {
     // ---- A page of the TV's own, drawn anew (SettingsSkin): the keys are not ours then. ------------------------------------
 
     private boolean reflecting;
+    /** Told where the light went on a page of the TV's own. */
+    private java.util.function.Consumer<TvSettings.Setting> follower;
+    /** A page of the TV's own was asked for from here: this menu waits under it, as he left it. */
+    private boolean leading;
+    private boolean stashed;
     /** SDU's own menu is open over the page. */
     private boolean veiled;
     /** The TV's own pages he came through, by their titles. */
@@ -118,6 +127,82 @@ final class GlassMenu {
         int top = keyboard < 1080 ? 20 : TOP;
         glass.softenBottom(keyboard < 1080 ? 90 : 0);
         glass.window(glass.rightToLeft() ? 930 : 60, top, GlassScreen.WIDTH, Math.min(GlassScreen.HEIGHT, keyboard - top));
+    }
+
+    void follow(java.util.function.Consumer<TvSettings.Setting> told) {
+        follower = told;
+    }
+
+    void stood(TvSettings.Setting row) {
+        if (follower != null) {
+            follower.accept(row);
+        }
+    }
+
+    /** The first of the TV's own pages, seen from here: further back is SDU's menu. */
+    boolean atFirst() {
+        return trail.size() < 2;
+    }
+
+    /** Up and down on a page of the TV's own: the light goes at once, the page is told of it. */
+    boolean walks(int code) {
+        return reflecting && shown && !veiled && !open.isEmpty()
+                && (code == KeyEvent.KEYCODE_DPAD_UP || code == KeyEvent.KEYCODE_DPAD_DOWN);
+    }
+
+    /** The page of the TV's own is on the screen in the place of this menu, which waits as he left it. */
+    void stash() {
+        if (!leading || !shown) {
+            return;
+        }
+        leading = false;
+        stashed = true;
+        shown = false;
+        main.removeCallbacksAndMessages(null);
+        // The title that stood in for the page until it came.
+        if (open.size() > 1) {
+            open.remove(open.size() - 1).leave();
+        }
+        glass.stage.light(0);
+        glass.hide();
+        if (skin != null) {
+            skin.veil(false);
+        }
+    }
+
+    boolean stashed() {
+        return stashed;
+    }
+
+    /** Back from the TV's own pages: the same list, at the same entry. */
+    void unstash() {
+        if (!stashed) {
+            return;
+        }
+        stashed = false;
+        skin.ready();
+        if (open.isEmpty() || !glass.show()) {
+            forget();
+            return;
+        }
+        shown = true;
+        touched = SystemClock.uptimeMillis();
+        glass.stage.light(1);
+        main.postDelayed(this::second, 1000);
+        open.get(open.size() - 1).arrive(-1);
+    }
+
+    /** He went on to something else from there. */
+    void forget() {
+        leading = false;
+        if (stashed) {
+            stashed = false;
+            clear();
+        }
+    }
+
+    boolean leading() {
+        return leading;
     }
 
     void reflect(String title, List<List<TvSettings.Setting>> groups, TvSettings.Setting focus, boolean same) {
@@ -202,12 +287,16 @@ final class GlassMenu {
             return;
         }
         prepare();
+        forget();
         clear();
         sources = wantsSources;
         touched = SystemClock.uptimeMillis();
         double from = shown ? glass.stage.light() : 0;
         if (!shown) {
             glass.stage.light(0);
+            if (skin != null) {
+                skin.ready();
+            }
             if (!glass.show()) {
                 return;
             }
@@ -252,6 +341,7 @@ final class GlassMenu {
             trail.clear();
             if (skin != null) {
                 skin.veil(false);
+                skin.done();
             }
             main.removeCallbacksAndMessages(null);
             double from = glass.stage.light();
@@ -275,6 +365,11 @@ final class GlassMenu {
     }
 
     void back() {
+        if (leading) {
+            // Before the page has come: it is sent away again.
+            leading = false;
+            skin.abandon();
+        }
         if (open.size() < 2) {
             close(null);
             return;
@@ -307,21 +402,58 @@ final class GlassMenu {
 
     /** Something of the TV's own: a page, an app, an input. */
     void away(TvSettings.Setting setting) {
-        close(() -> {
-            ComponentName page = setting.away.getComponent();
-            if (skin != null && page != null && SettingsSkin.knows(page.getPackageName())) {
-                skin.expect(page.getPackageName().equals("com.android.tv.settings"));
-            }
-            try {
-                if (setting.served) {
-                    context.startService(setting.away);
-                } else {
-                    context.startActivity(setting.away);
+        if (skin != null && setting.inside() && shown) {
+            // Its title is there at once; the page comes in under it, in the same place (SettingsSkin).
+            GlassList page = new GlassList(this, setting.name, new ArrayList<>(), null);
+            go(page);
+            leading = true;
+            main.postDelayed(() -> {
+                if (leading && top(page)) {
+                    page.reflect(List.of(List.of(new TvSettings.Setting("wait", say("لحظة…", "One moment…"),
+                            TvSettings.Kind.NOTE))), null);
                 }
-            } catch (ActivityNotFoundException | SecurityException | IllegalStateException refused) {
-                android.util.Log.w("SDU", "Menu: " + refused);
+            }, SLOW_MS);
+            main.postDelayed(() -> {
+                if (leading && top(page)) {
+                    // It never came.
+                    back();
+                }
+            }, NEVER_MS);
+            start(setting);
+            return;
+        }
+        close(() -> start(setting));
+    }
+
+    private void start(TvSettings.Setting setting) {
+        ComponentName page = setting.away.getComponent();
+        if (skin != null && page != null && SettingsSkin.knows(page.getPackageName())) {
+            // Home first as it is: it stays in sight while the TV's page works out of sight.
+            boolean overHome = skin.overHome();
+            work(() -> {
+                Bitmap home = overHome ? HomePicture.of(context) : null;
+                post(() -> {
+                    skin.expect(home);
+                    launch(setting, page);
+                });
+            });
+            return;
+        }
+        launch(setting, page);
+    }
+
+    private void launch(TvSettings.Setting setting, ComponentName page) {
+        try {
+            if (setting.served) {
+                context.startService(setting.away);
+            } else {
+                // Always this page alone: back from it is back here, not to a page somebody left open days ago.
+                context.startActivity(new Intent(setting.away).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                        | (page != null && SettingsSkin.knows(page.getPackageName()) ? Intent.FLAG_ACTIVITY_CLEAR_TASK : 0)));
             }
-        });
+        } catch (ActivityNotFoundException | SecurityException | IllegalStateException refused) {
+            android.util.Log.w("SDU", "Menu: " + refused);
+        }
     }
 
     private void run(TvSettings.Setting setting) {
@@ -357,7 +489,10 @@ final class GlassMenu {
             case KeyEvent.KEYCODE_DPAD_DOWN:
                 return true;
             case KeyEvent.KEYCODE_HOME:
-                main.post(() -> close(null));
+                main.post(() -> {
+                    forget();
+                    close(null);
+                });
                 return false;
             default:
                 return false;

@@ -114,6 +114,28 @@ public final class MainActivity extends Activity {
         return home != null && (home.resumed || android.os.SystemClock.elapsedRealtime() - leftAt < JUST_LEFT_MS);
     }
 
+    /** Home as it is on the screen now, the cameras in it; null when it is not in front (SettingsSkin). */
+    static void picture(java.util.function.Consumer<android.graphics.Bitmap> ready) {
+        MainActivity home = current;
+        if (home == null || !home.resumed || home.web == null || home.root.getWidth() == 0) {
+            ready.accept(null);
+            return;
+        }
+        android.graphics.Bitmap page = android.graphics.Bitmap.createBitmap(home.root.getWidth(), home.root.getHeight(),
+                android.graphics.Bitmap.Config.ARGB_8888);
+        try {
+            android.view.PixelCopy.request(home.getWindow(), page, result -> {
+                if (result == android.view.PixelCopy.SUCCESS) {
+                    home.cameras.copy(page, () -> ready.accept(page));
+                } else {
+                    ready.accept(null);
+                }
+            }, new android.os.Handler(android.os.Looper.getMainLooper()));
+        } catch (IllegalArgumentException gone) {
+            ready.accept(null);
+        }
+    }
+
     /** The idle screen wants newer words: Home's page, when it is still there, looks and answers with idle(). */
     static void askForIdleFeed() {
         MainActivity home = current;

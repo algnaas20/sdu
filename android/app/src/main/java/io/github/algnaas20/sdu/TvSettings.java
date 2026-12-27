@@ -95,6 +95,12 @@ final class TvSettings {
             on = options.indexOf(value) > 0;
         }
 
+        /** It opens inside this menu, not in an app of its own (GlassMenu.away). */
+        boolean inside() {
+            return served || away != null && away.getComponent() != null
+                    && SettingsSkin.knows(away.getComponent().getPackageName());
+        }
+
         void write() {
             try {
                 if (writer != null) {
@@ -109,6 +115,7 @@ final class TvSettings {
     private final Context context;
     private final boolean arabic;
     private final PowerPlan power;
+    private final PictureMode picture = new PictureMode();
     private final ContentResolver resolver;
     private final Map<String, Boolean> pages = new HashMap<>();
 
@@ -281,7 +288,7 @@ final class TvSettings {
     List<Setting> tiles() {
         List<Setting> tiles = new ArrayList<>();
         tile(tiles, page(ROOT, say("كل الإعدادات", "All settings"), ""), "settings");
-        tile(tiles, picture(say("الصورة", "Picture")), "picturemode");
+        tile(tiles, pictureMode(), "picturemode");
         tile(tiles, page("sound", say("الصوت", "Sound"), ""), "sound");
         Setting network = one("network", say("الشبكة", "Network"), "", Settings.ACTION_WIFI_SETTINGS);
         if (network != null) {
@@ -307,6 +314,23 @@ final class TvSettings {
     private static final String[] ACCESSORIES = {"com.android.tv.settings.ACCESSORIES_CONNECTED_DEVICES",
             Settings.ACTION_BLUETOOTH_SETTINGS, "com.google.android.intent.action.CONNECT_INPUT"};
     private static final String[] ACCOUNTS = {"android.settings.USER_SETTINGS", Settings.ACTION_SYNC_SETTINGS};
+
+    /** Each press goes on to the next mode; a TV that lets no app do that keeps the arrow to its own page. */
+    private Setting pictureMode() {
+        PictureMode.Mode now = picture.now();
+        if (now == null) {
+            return picture(say("الصورة", "Picture"));
+        }
+        Setting setting = new Setting("picture-mode", say("وضع الصورة", "Picture mode"), Kind.CHOICE);
+        for (PictureMode.Mode mode : picture.modes()) {
+            setting.options.add(say(mode.ar, mode.en));
+        }
+        setting.value = say(now.ar, now.en);
+        setting.shown = setting.value;
+        setting.on = setting.options.indexOf(setting.value) > 0;
+        setting.writer = changed -> picture.choose(picture.modes()[changed.options.indexOf(changed.value)]);
+        return setting;
+    }
 
     private Setting picture(String name) {
         return one("picture-mode", name, "", Settings.ACTION_DISPLAY_SETTINGS);
@@ -434,9 +458,24 @@ final class TvSettings {
     }
 
     private void picture(List<List<Setting>> page) {
+        PictureMode.Mode now = picture.now();
+        if (now != null) {
+            List<Setting> modes = new ArrayList<>();
+            page.add(modes);
+            modes.add(new Setting("modes", say("وضع الصورة", "Picture mode"), Kind.HEAD));
+            for (PictureMode.Mode mode : picture.modes()) {
+                Setting one = new Setting("mode-" + mode.number, say(mode.ar, mode.en), Kind.CHOICE);
+                one.group = "picture-mode";
+                one.on = mode == now;
+                one.settles = 400;
+                one.writer = chosen -> picture.choose(mode);
+                modes.add(one);
+            }
+        }
         List<Setting> group = new ArrayList<>();
         page.add(group);
-        Setting mode = picture(say("وضع الصورة والسطوع والألوان", "Picture mode, brightness, colours"));
+        Setting mode = picture(now == null ? say("وضع الصورة والسطوع والألوان", "Picture mode, brightness, colours")
+                : say("السطوع والألوان والتفاصيل", "Brightness, colours and more"));
         if (mode != null) {
             group.add(mode);
         }

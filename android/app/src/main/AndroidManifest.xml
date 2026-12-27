@@ -108,5 +108,10 @@
                 android:name="android.view.im"
                 android:resource="@xml/keyboard" />
         </service>
+        <!-- Home as it is on the screen, for the menu in the other process, so that it stays in sight behind it. -->
+        <provider
+            android:name=".HomePicture"
+            android:authorities="${applicationId}.home"
+            android:exported="false" />
     </application>
 </manifest>

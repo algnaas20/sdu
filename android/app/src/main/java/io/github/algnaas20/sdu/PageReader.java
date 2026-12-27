@@ -5,7 +5,9 @@ import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.accessibility.AccessibilityNodeInfo.RangeInfo;
 
 import java.util.ArrayList;
+import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Reads the page the TV's own settings app has on the screen, so that {@link SettingsSkin} can draw the same page in
@@ -16,6 +18,14 @@ final class PageReader {
     static final class Page {
         String title = "";
         final List<TvSettings.Setting> rows = new ArrayList<>();
+        /** What stands behind a row on the TV's own page, to send the remote there and to press it. */
+        final Map<TvSettings.Setting, AccessibilityNodeInfo> nodes = new IdentityHashMap<>();
+
+        private void put(int index, TvSettings.Setting row) {
+            nodes.put(row, nodes.remove(rows.get(index)));
+            rows.set(index, row);
+        }
+
         /** The row the remote stands on; -1 when it stands on none. */
         int focus = -1;
         /** What the page takes of the screen. */
@@ -51,10 +61,9 @@ final class PageReader {
             return page.rows.isEmpty() ? null : page;
         }
         page.choice = named(root, "lv_popview_list", 0) != null;
-        if (wholeScreen) {
+        bounds(part, root, screenWidth, page.bounds);
+        if (wholeScreen && page.bounds.width() > screenWidth * 3 / 5) {
             page.bounds.set(place(root));
-        } else {
-            bounds(part, root, screenWidth, page.bounds);
         }
         gather(part, page, 0);
         if (page.title.isEmpty() && part != root) {
@@ -70,7 +79,7 @@ final class PageReader {
                     TvSettings.Setting answer = new TvSettings.Setting(row.id, row.name, TvSettings.Kind.FACTS);
                     answer.shown = row.shown;
                     answer.enabled = row.enabled;
-                    page.rows.set(index, answer);
+                    page.put(index, answer);
                 }
             }
         }
@@ -80,7 +89,7 @@ final class PageReader {
                 TvSettings.Setting one = new TvSettings.Setting(row.id, row.name, TvSettings.Kind.CHOICE);
                 one.help = row.help.isEmpty() ? row.shown : row.help;
                 one.enabled = row.enabled;
-                page.rows.set(index, one);
+                page.put(index, one);
             }
         }
         return page.rows.isEmpty() ? null : page;
@@ -348,5 +357,6 @@ final class PageReader {
             page.focus = page.rows.size();
         }
         page.rows.add(row);
+        page.nodes.put(row, node);
     }
 }

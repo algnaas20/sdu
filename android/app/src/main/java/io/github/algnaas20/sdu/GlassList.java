@@ -117,6 +117,11 @@ final class GlassList extends GlassScreen {
         }
     }
 
+    /** On a page of the TV's own: the row the light is on. */
+    TvSettings.Setting standsOn() {
+        return at == null ? null : ((Row) at.of).setting;
+    }
+
     /** Another language, or the menu starts anew. */
     static void forget() {
         KEPT.clear();
@@ -318,7 +323,7 @@ final class GlassList extends GlassScreen {
             row.icon = glass.picture(body, "icon-" + setting.icon, TEXT_X - 36, row.y + 24, 32, 32);
             marks.add(row.icon);
             marks.add(glass.line(body, setting.name, TEXT_X - 62, middle, 27, tone, 310));
-            marks.add(setting.kind == TvSettings.Kind.AWAY ? glass.picture(body, "arrow-away", END_X + 1, middle - 13, 26, 26)
+            marks.add(setting.kind == TvSettings.Kind.AWAY && !setting.inside() ? glass.picture(body, "arrow-away", END_X + 1, middle - 13, 26, 26)
                     : glass.picture(body, glass.onward(), END_X, middle - 14, 28, 28));
             return;
         }
@@ -371,7 +376,7 @@ final class GlassList extends GlassScreen {
             case FACTS:
                 return;
             default:
-                GlassStage.Mark arrow = glass.picture(body, setting.kind == TvSettings.Kind.AWAY ? "arrow-away" : glass.onward(),
+                GlassStage.Mark arrow = glass.picture(body, setting.kind == TvSettings.Kind.AWAY && !setting.inside() ? "arrow-away" : glass.onward(),
                         END_X, middle - 14, 28, 28);
                 arrow.tint(white);
                 marks.add(arrow);
@@ -512,7 +517,9 @@ final class GlassList extends GlassScreen {
                 return;
             }
             if ((across < 0) == glass.rightToLeft()) {
-                if (((Row) at.of).setting.kind == TvSettings.Kind.PAGE) {
+                TvSettings.Setting further = ((Row) at.of).setting;
+                if (further.kind == TvSettings.Kind.PAGE && !id.isEmpty()
+                        || further.kind == TvSettings.Kind.AWAY && further.inside()) {
                     at.press.run();
                 }
             } else {
@@ -523,6 +530,9 @@ final class GlassList extends GlassScreen {
         int next = stops.indexOf(at) + down;
         if (next >= 0 && next < stops.size()) {
             stand(stops.get(next), false);
+            if (id.isEmpty()) {
+                menu.stood(((Row) at.of).setting);
+            }
         }
     }
 

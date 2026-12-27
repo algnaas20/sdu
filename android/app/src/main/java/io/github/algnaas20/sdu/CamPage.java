@@ -1,11 +1,14 @@
 package io.github.algnaas20.sdu;
 
 import android.app.Activity;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.os.FileObserver;
 import android.os.Handler;
 import android.os.Looper;
+import android.view.PixelCopy;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
 import android.view.View;
@@ -16,8 +19,10 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
@@ -327,6 +332,40 @@ final class CamPage {
         if (screen != null) {
             screen.view.setVisibility(View.GONE);
             root.removeView(screen.view);
+        }
+    }
+
+    /** The small pictures as they are now, each at its place in a picture of the whole page; then says so. */
+    void copy(Bitmap page, Runnable done) {
+        List<Screen> seen = new ArrayList<>();
+        for (Screen screen : screens.values()) {
+            if (!screen.below && screen.player != null && screen.view.getWidth() > 0
+                    && screen.view.getHolder().getSurface().isValid()) {
+                seen.add(screen);
+            }
+        }
+        copy(page, seen, done);
+    }
+
+    private void copy(Bitmap page, List<Screen> left, Runnable done) {
+        if (left.isEmpty()) {
+            done.run();
+            return;
+        }
+        Screen next = left.remove(0);
+        float x = next.view.getLeft();
+        float y = next.view.getTop();
+        Bitmap own = Bitmap.createBitmap(next.view.getWidth(), next.view.getHeight(), Bitmap.Config.ARGB_8888);
+        try {
+            PixelCopy.request(next.view, own, result -> {
+                if (result == PixelCopy.SUCCESS) {
+                    new Canvas(page).drawBitmap(own, x, y, null);
+                }
+                own.recycle();
+                copy(page, left, done);
+            }, main);
+        } catch (IllegalArgumentException gone) {
+            copy(page, left, done);
         }
     }
 

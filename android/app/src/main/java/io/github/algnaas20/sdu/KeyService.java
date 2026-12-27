@@ -85,8 +85,9 @@ public final class KeyService extends AccessibilityService {
         power = new PowerPlan(this, () -> !player.isEmpty() && front.equals(player));
         menu = new GlassMenu(this, power);
         volume = new GlassVolume(this);
-        skin = new SettingsSkin(this, power, next -> front = next);
+        skin = new SettingsSkin(this, power, () -> front, next -> front = next);
         menu.skin(skin);
+        skin.from(menu);
         notice = new CamNotice(this, this::openCamera);
         cameras = new CamWatch(this, new CamWatch.Seer() {
             @Override
@@ -263,7 +264,7 @@ public final class KeyService extends AccessibilityService {
         makersPage = makers && SettingsSkin.knows(app);
         front = app;
         // The TV asks something of its own about a change made in our menu: that question needs the arrows now.
-        if (menu.shown() && SettingsSkin.knows(app)) {
+        if (menu.shown() && !menu.leading() && SettingsSkin.knows(app)) {
             menu.close(null);
         }
         skin.front(choice.menu && !makersPage ? app : "", page);
@@ -289,6 +290,7 @@ public final class KeyService extends AccessibilityService {
             main.post(() -> {
                 if (power != null) {
                     menu.up(code);
+                    skin.up(code);
                     volume.up(code);
                 }
             });
@@ -397,7 +399,10 @@ public final class KeyService extends AccessibilityService {
         if (choice.menu && !makers && (isSettingsKey(code) || code == KeyEvent.KEYCODE_TV_INPUT)) {
             return () -> menu.toggle(code == KeyEvent.KEYCODE_TV_INPUT);
         }
-        return menu.takes(code) ? () -> menu.down(code) : null;
+        if (menu.takes(code)) {
+            return () -> menu.down(code);
+        }
+        return skin.does(code);
     }
 
     /**

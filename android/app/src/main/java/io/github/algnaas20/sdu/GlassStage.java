@@ -513,6 +513,16 @@ final class GlassStage {
         return mark;
     }
 
+    /** A picture of the whole screen. */
+    void whole(Sheet sheet, Bitmap picture) {
+        Mark mark = new Mark(sheet);
+        mark.picture = picture;
+        mark.width = 1920;
+        mark.height = 1080;
+        sheet.marks.add(mark);
+        sheet.changed();
+    }
+
     /** Turaif at this time of the day, the picture Home is painted from, under a dark glass that calms it. */
     void scene(Sheet sheet, String phase) {
         for (String part : new String[] {"sky", "land"}) {
