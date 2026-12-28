@@ -18,7 +18,8 @@ export const HomeSettings = ({ settings, actions, active }: SettingsSectionProps
     {
       key: "home-prayer",
       title: "sadu.homePrayer",
-      hint: "gear.inPrayer",
+      // The adhan is a choice of its own and goes on without the card: he is told, or he would not know where it comes from.
+      hint: !settings.saduShowPrayer && settings.saduPrayerAlerts !== "off" ? "gear.prayerCalls" : "gear.inPrayer",
       icon: Sunset,
       on: settings.saduShowPrayer,
       turn: actions.setSaduShowPrayer,

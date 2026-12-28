@@ -28,6 +28,8 @@ final class PageReader {
 
         /** The row the remote stands on; -1 when it stands on none. */
         int focus = -1;
+        /** The row says so itself, and not only something in it. */
+        private boolean sure;
         /** What the page takes of the screen. */
         final Rect bounds = new Rect();
         /** A field is being typed in: the TV's keyboard is up. */
@@ -119,6 +121,19 @@ final class PageReader {
         return "";
     }
 
+    /** The first words on a page, to tell it from the next one. */
+    static String first(AccessibilityNodeInfo node) {
+        return first(node, 12);
+    }
+
+    private static String first(AccessibilityNodeInfo node, int depth) {
+        String own = node == null ? "" : text(node);
+        for (int at = 0; node != null && own.isEmpty() && depth > 0 && at < node.getChildCount(); at++) {
+            own = first(node.getChild(at), depth - 1);
+        }
+        return own;
+    }
+
     private static AccessibilityNodeInfo named(AccessibilityNodeInfo node, String id, int depth) {
         if (id(node).equals(id)) {
             return node;
@@ -171,7 +186,9 @@ final class PageReader {
 
     private static boolean titleId(String id) {
         return id.equals("decor_title") || id.equals("second_title") || id.equals("guidance_title") || id.equals("alertTitle")
-                || id.equals("title_template") || id.equals("lb_guidance_title") || id.equals("popview_title");
+                || id.equals("title_template") || id.equals("lb_guidance_title") || id.equals("popview_title")
+                // TCL's windows keep the pages he came through beside the one that is there: layout_submenu_third_title.
+                || id.startsWith("layout_submenu_") && id.endsWith("_title");
     }
 
     /** Some pages do not say where the remote stands: then what is lit says it. */
@@ -380,8 +397,11 @@ final class PageReader {
             row.shown = parts.value.isEmpty() ? String.valueOf((int) row.number) : parts.value;
         }
         page.typing |= parts.typed;
-        if (parts.stands && page.focus < 0) {
+        // TCL's sliders say that they have the remote even while it stands on another row: the row itself is believed first.
+        boolean itself = node.isFocused() || node.isSelected();
+        if (itself && !page.sure || parts.stands && page.focus < 0) {
             page.focus = page.rows.size();
+            page.sure = itself;
         }
         page.rows.add(row);
         page.nodes.put(row, node);

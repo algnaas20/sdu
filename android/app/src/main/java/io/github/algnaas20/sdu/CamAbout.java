@@ -8,8 +8,10 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -21,6 +23,8 @@ final class CamAbout {
     private static final int PAGE = 40;
     private static final int MOST_PAGES = 4;
     private static final int MOST = 200;
+    private static final int MOST_ASKS = 16;
+    private static final long SHORTEST_MS = 1_800_000;
     /** A recording that only ran because it was time to, and not because something moved. */
     private static final Pattern USUAL = Pattern.compile("timing|cmr|manual|schedule|");
     private static final Pattern TELLS = Pattern.compile("<notificationMethod>\\s*center\\s*</notificationMethod>",
@@ -68,8 +72,8 @@ final class CamAbout {
 
     private String search(int channel, long from, long to, int position, int most) throws IOException {
         CamRecorder.Answer answer = asks.ask("POST", "/ISAPI/ContentMgmt/search",
-                "<?xml version=\"1.0\" encoding=\"utf-8\"?><CMSearchDescription><searchID>C5D2A7E0-0000-0000-0000-"
-                + String.format(Locale.ROOT, "%012d", from % 1_000_000_000_000L) + "</searchID><trackIDList><trackID>" + channel
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?><CMSearchDescription><searchID>C5D2A7E0-"
+                + String.format(Locale.ROOT, "%04d-0000-0000-%012d", channel, from % 1_000_000_000_000L) + "</searchID><trackIDList><trackID>" + channel
                 + "01</trackID></trackIDList><timeSpanList><timeSpan><startTime>" + written(from) + "</startTime><endTime>"
                 + written(to) + "</endTime></timeSpan></timeSpanList><maxResults>" + most + "</maxResults><searchResultPostion>"
                 + position + "</searchResultPostion><metadataList><metadataDescriptor>//recordType.meta.std-cgi.com"
@@ -123,28 +127,46 @@ final class CamAbout {
         }
     }
 
+    /** All there is in this time, as far as so many pages carry it; false when there is more. */
+    private boolean between(int channel, long from, long to, List<String> items) throws IOException {
+        for (int page = 0; page < MOST_PAGES; page++) {
+            String found = search(channel, from, to, items.size(), PAGE);
+            List<String> more = blocks(found, "searchMatchItem");
+            items.addAll(more);
+            if (more.isEmpty() || !"MORE".equalsIgnoreCase(CamRecorder.tag(found, "responseStatusStrg"))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     /** What was kept because something moved, the newest first: [{ channel, kind, from, to }]. */
     JSONArray clips(List<Integer> channels, long from, long to) throws IOException, JSONException {
         List<JSONObject> all = new ArrayList<>();
         // The password is settled by a question without a body: some recorders lose the line over one they did not expect.
         asks.check();
         for (int channel : channels) {
-            int position = 0;
-            for (int page = 0; page < MOST_PAGES; page++) {
-                String found = search(channel, from, to, position, PAGE);
-                List<String> items = blocks(found, "searchMatchItem");
+            // The recorder begins with the oldest. Where it has more than fits, a shorter time is asked for, from the end back.
+            Set<Long> kept = new HashSet<>();
+            long end = to;
+            long span = to - from;
+            for (int asked = 0; end > from && kept.size() < MOST && asked < MOST_ASKS; asked++) {
+                long start = Math.max(from, end - span);
+                List<String> items = new ArrayList<>();
+                if (!between(channel, start, end, items) && span > SHORTEST_MS) {
+                    span /= 4;
+                    continue;
+                }
                 for (String item : items) {
                     String kind = CamRecorder.tag(item, "metadataDescriptor").toLowerCase(Locale.ROOT);
                     long began = moment(CamRecorder.tag(item, "startTime"));
-                    if (began > 0 && !USUAL.matcher(kind.substring(kind.lastIndexOf('/') + 1).trim()).matches()) {
+                    // One that lies on the border comes twice.
+                    if (began > 0 && !USUAL.matcher(kind.substring(kind.lastIndexOf('/') + 1).trim()).matches() && kept.add(began)) {
                         all.add(new JSONObject().put("channel", channel).put("kind", CamEvents.MOTION).put("from", began)
                                 .put("to", moment(CamRecorder.tag(item, "endTime"))));
                     }
                 }
-                position += items.size();
-                if (items.isEmpty() || !"MORE".equalsIgnoreCase(CamRecorder.tag(found, "responseStatusStrg"))) {
-                    break;
-                }
+                end = start;
             }
         }
         all.sort((one, other) -> Long.compare(other.optLong("from"), one.optLong("from")));

@@ -211,7 +211,7 @@ final class GlassMenu {
         }
         leading = false;
         skin.abandon();
-        GlassScreen top = open.get(open.size() - 1);
+        GlassScreen top = open.isEmpty() ? null : open.get(open.size() - 1);
         if (shown && top instanceof GlassList) {
             ((GlassList) top).reflect(List.of(List.of(new TvSettings.Setting("failed",
                     say("شاشتك ما فتحت هالصفحة. ارجع وجرّب غيرها.", "The TV did not open this page. Go back and try another."),
@@ -364,6 +364,9 @@ final class GlassMenu {
     }
 
     void close(Runnable after) {
+        // A page of the TV's was on its way: it is sent away again, and the glass that waited for it goes.
+        boolean asked = leading;
+        leading = false;
         if (shown) {
             shown = false;
             held = 0;
@@ -381,6 +384,9 @@ final class GlassMenu {
                     GlassStage.dropPictures();
                 }
             });
+        }
+        if (asked) {
+            skin.abandon();
         }
         if (after != null) {
             after.run();
@@ -563,6 +569,14 @@ final class GlassMenu {
     void up(int code) {
         if (held == code) {
             held = 0;
+        }
+    }
+
+    /** One step up or down for a key that the page behind gets as well, and repeats. */
+    void nudge(int code) {
+        if (shown) {
+            touched = SystemClock.uptimeMillis();
+            step(0, code == KeyEvent.KEYCODE_DPAD_DOWN ? 1 : -1, 0);
         }
     }
 

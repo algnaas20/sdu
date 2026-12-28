@@ -108,6 +108,11 @@ export const SaduDashboard = memo(
     // A prayer is being called on the page.
     const [calling, setCalling] = useState(false);
     const inputPlayback = useStoreSelector(env.runtime.inputs, (snapshot) => snapshot.playback);
+    const recorder = useCameras();
+    // Refused or locked: nothing is asked of the recorder until he links it again, and the settings say why.
+    const barred = recorder.status === "refused" || recorder.status === "locked";
+    const cameras =
+      preferences.saduCameras && !barred ? shownCameras(recorder.cameras, preferences.saduCameraHidden) : [];
     const {
       idle,
       wake,
@@ -115,19 +120,13 @@ export const SaduDashboard = memo(
     } = useSaduIdle({
       enabled: preferences.saduIdleEnabled,
       minutes: preferences.saduIdleMinutes,
-      busy: camera !== undefined || calling,
+      busy: (camera !== undefined && cameras.length > 0) || calling,
       mediaPlaying: () => isMediaPlaying(inputPlayback),
     });
-    const recorder = useCameras();
-    // The card is off: so is all that belongs to it.
-    const plan = usePrayerPlan(preferences.saduShowPrayer ? preferences : { ...preferences, saduPrayerAlerts: "off" }, now);
+    const plan = usePrayerPlan(preferences, now);
     // What may lie over the cameras of Home: the menu of an app, and the first question of all.
     const covered =
       useStoreSelector(env.state, (state) => state.menu !== null) || preferences.saduSound === null || (calling && tvSystem().cameras?.outside);
-    // Refused or locked: nothing is asked of the recorder until he links it again, and the settings say why.
-    const barred = recorder.status === "refused" || recorder.status === "locked";
-    const cameras =
-      preferences.saduCameras && !barred ? shownCameras(recorder.cameras, preferences.saduCameraHidden) : [];
     // Turned on, and nothing to be seen yet: the card says what is missing and leads there.
     const unlinked = preferences.saduCameras && tvSystem().cameras !== undefined && !cameras.length;
     const matchKeys = useRef<(key: string) => boolean>(null);

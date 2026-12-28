@@ -626,6 +626,7 @@
   "gear.cameras": "Camera settings",
   "gear.cameras.hint": "Recorder, notices, place",
   "gear.inPrayer": "The notice and the adhan are inside: open the prayer card and choose Settings.",
+  "gear.prayerCalls": "The card is hidden, and the notice and adhan go on. To change them, show the card, open it and choose Settings.",
   "gear.inMatches": "Your teams are inside: open the matches card and choose Settings.",
   "gear.inCameras": "Turned on, they stand on Home: press them, and linking and notices are inside.",
   "gear.more": "Show",

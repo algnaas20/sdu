@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.Random;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
@@ -39,7 +40,9 @@ final class GlassVolume {
     private static final int BY_ITSELF_MS = 90;
     /** So many presses it did nothing: from then on ours comes at once. */
     private static final int LEARNED = 3;
-    private static final Pattern DOWN = Pattern.compile("KeyDowns: [1-9]");
+    private static final Pattern DOWN = Pattern.compile("KeyDowns: (\\d+)");
+    /** Another key is down that apps do hear (KeyService): that one is not the volume. */
+    static volatile boolean otherDown;
 
     private static final int MARK = 68;
     private static final int MARK_LEFT = 25;
@@ -227,12 +230,12 @@ final class GlassVolume {
     private static boolean keyDown() throws IOException {
         Process asks = new ProcessBuilder("dumpsys", "input").redirectErrorStream(true).start();
         try (BufferedReader lines = new BufferedReader(new InputStreamReader(asks.getInputStream(), StandardCharsets.UTF_8))) {
+            int down = 0;
             for (String line = lines.readLine(); line != null; line = lines.readLine()) {
-                if (DOWN.matcher(line).find()) {
-                    return true;
-                }
+                Matcher keys = DOWN.matcher(line);
+                down += keys.find() ? Integer.parseInt(keys.group(1)) : 0;
             }
-            return false;
+            return down > (otherDown ? 1 : 0);
         } finally {
             asks.destroy();
         }

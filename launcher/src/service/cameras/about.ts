@@ -13,6 +13,10 @@ type Ask = (path: string, method?: string, body?: string) => Promise<Answer>;
 const DAY_MS = 86_400_000;
 const PAGE = 40;
 const MOST_PAGES = 4;
+/** Clips of one camera: more than he will ever go through. */
+const MOST = 200;
+const MOST_ASKS = 16;
+const SHORTEST_MS = 1_800_000;
 /** A recording that only ran because it was time to, and not because something moved. */
 const USUAL = /^(timing|cmr|manual|schedule|)$/;
 
@@ -58,7 +62,7 @@ export const readSegments = (xml: string): Segment[] =>
 
 const searchFor = (channel: number, from: number, to: number, position: number, most: number) =>
   '<?xml version="1.0" encoding="utf-8"?><CMSearchDescription><searchID>' +
-  `C5D2A7E0-0000-0000-0000-${(from % 1e12).toString().padStart(12, "0")}</searchID>` +
+  `C5D2A7E0-${channel.toString().padStart(4, "0")}-0000-0000-${(from % 1e12).toString().padStart(12, "0")}</searchID>` +
   `<trackIDList><trackID>${channel}01</trackID></trackIDList><timeSpanList><timeSpan>` +
   `<startTime>${written(from)}</startTime><endTime>${written(to)}</endTime></timeSpan></timeSpanList>` +
   `<maxResults>${most}</maxResults><searchResultPostion>${position}</searchResultPostion>` +
@@ -118,6 +122,19 @@ export const createAbout = (ask: Ask) => {
     const answer = await ask("/ISAPI/ContentMgmt/search", "POST", searchFor(channel, from, to, position, most));
     return answer.status === 200 ? answer.text : "";
   };
+  /** All there is in this time, as far as so many pages carry it. */
+  const between = async (channel: number, from: number, to: number) => {
+    const segments: ReturnType<typeof readSegments>[number][] = [];
+    for (let page = 0; page < MOST_PAGES; page++) {
+      const found = await search(channel, from, to, segments.length, PAGE);
+      const more = readSegments(found);
+      segments.push(...more);
+      if (!more.length || tagOf(found, "responseStatusStrg").toUpperCase() !== "MORE") {
+        return { segments, whole: true };
+      }
+    }
+    return { segments, whole: false };
+  };
   const motionOf = async (channel: number) => ({
     channel,
     detects: tagOf(await text(motionPath(channel)), "enabled").toLowerCase() === "true",
@@ -155,16 +172,24 @@ export const createAbout = (ask: Ask) => {
       const all: CameraEvent[] = [];
       // The password is settled by a question without a body: some recorders lose the line over one they did not expect.
       await ask("/ISAPI/Security/userCheck");
+      const first = Math.max(from, to - 7 * DAY_MS);
       for (const channel of channels) {
-        for (let page = 0, position = 0; page < MOST_PAGES; page++) {
-          const found = await search(channel, Math.max(from, to - 7 * DAY_MS), to, position, PAGE);
-          const segments = readSegments(found);
-          segments
-            .filter((segment) => segment.moved)
-            .forEach((segment) => all.push({ channel, kind: "motion", from: segment.from, to: segment.to }));
-          position += segments.length;
-          if (!segments.length || tagOf(found, "responseStatusStrg").toUpperCase() !== "MORE") {
-            break;
+        // The recorder begins with the oldest. Where it has more than fits, a shorter time is asked for, from the end back.
+        const kept = new Set<number>();
+        for (let end = to, span = to - first, asks = 0; end > first && kept.size < MOST && asks < MOST_ASKS; asks++) {
+          const start = Math.max(first, end - span);
+          const { segments, whole } = await between(channel, start, end);
+          if (whole || span <= SHORTEST_MS) {
+            segments
+              // One that lies on the border comes twice.
+              .filter((segment) => segment.moved && !kept.has(segment.from))
+              .forEach((segment) => {
+                kept.add(segment.from);
+                all.push({ channel, kind: "motion", from: segment.from, to: segment.to });
+              });
+            end = start;
+          } else {
+            span /= 4;
           }
         }
       }

@@ -52,6 +52,8 @@ final class CamPage {
     private long refreshed;
     /** The recorder refused the user: no picture is asked for until it is linked again. */
     private volatile boolean barred;
+    /** The clearer picture that is wanted now: one he has left is given up. */
+    private volatile int clearing;
 
     private final class Screen implements SurfaceHolder.Callback {
         final String id;
@@ -246,13 +248,16 @@ final class CamPage {
     /** JSON { what: "tunes" | "tune" | "about" | "clips" | "watch", … }; the answer comes as an event with this number. */
     void ask(int id, String question) {
         JSONObject asked = CamStore.object(question);
+        if (asked.optString("what").equals("clear")) {
+            clearing = id;
+        }
         worker.execute(() -> {
             String answer = "null";
             CamStore.Recorder at = recorder;
             int channel = asked.optInt("channel");
             if (at != null && !barred) {
                 try {
-                    answer = answer(new CamRecorder(at), asked, channel);
+                    answer = answer(new CamRecorder(at), asked, channel, id);
                 } catch (java.io.IOException | JSONException refused) {
                     android.util.Log.i("SDU", "Camera " + channel + ": " + refused);
                 }
@@ -262,7 +267,7 @@ final class CamPage {
         });
     }
 
-    private String answer(CamRecorder asks, JSONObject asked, int channel) throws java.io.IOException, JSONException {
+    private String answer(CamRecorder asks, JSONObject asked, int channel, int id) throws java.io.IOException, JSONException {
         switch (asked.optString("what")) {
             case "tune":
                 return "{\"taken\":" + asks.tune(channel, asked.optJSONObject("change") == null ? new JSONObject()
@@ -274,7 +279,7 @@ final class CamPage {
             case "about":
                 return new CamAbout(asks).about(online()).toString();
             case "clear":
-                String picture = CamClear.of(() -> asks.largeStill(channel), asked.optDouble("x", .5), asked.optDouble("y", .5),
+                String picture = CamClear.of(() -> clearing == id ? asks.largeStill(channel) : null, asked.optDouble("x", .5), asked.optDouble("y", .5),
                         Math.max(1, asked.optDouble("times", 1)));
                 return picture == null ? "null" : JSONObject.quote(picture);
             case "clips":

@@ -47,6 +47,8 @@ final class SettingsSkin {
     private static final int LEAVING_MS = 2500;
     /** So long a page takes to go after a Back. */
     private static final int GOES_MS = 260;
+    /** So often it is looked again whether a page has gone, before Back is pressed once more for the same one. */
+    private static final int SLOW_TIMES = 3;
     /** The page he is led through may still be there for so long. */
     private static final int PASSING_MS = 2600;
     private static final int STANDS_MS = 420;
@@ -92,6 +94,8 @@ final class SettingsSkin {
     private long passedAt;
     /** A page is being sent away. */
     private boolean goes;
+    /** He asked for a page and thought better of it: it goes even if it comes only now. */
+    private boolean unwanted;
     /** Counts the pages he asked for: what was still to be done for the one before is left. */
     private int visit;
     /** TCL's window is open for an order of ours, and not for him. */
@@ -174,14 +178,20 @@ final class SettingsSkin {
     private void stood(TvSettings.Setting row) {
         ahead = row;
         aheadAt = SystemClock.uptimeMillis();
+        if (app.equals(TCL)) {
+            // It has had the key itself.
+            again();
+            return;
+        }
         reader.removeCallbacks(follow);
         reader.post(follow);
     }
 
     private final Runnable follow = () -> {
         AccessibilityNodeInfo node = nodeOf(ahead);
-        if (node != null && !node.isFocused()) {
-            node.performAction(AccessibilityNodeInfo.ACTION_FOCUS);
+        // The rows of a plain list cannot have the remote themselves: the list is told which one it is on.
+        if (node != null && !node.isFocused() && !node.performAction(AccessibilityNodeInfo.ACTION_FOCUS)) {
+            node.performAction(AccessibilityNodeInfo.ACTION_SELECT);
         }
     };
 
@@ -214,24 +224,39 @@ final class SettingsSkin {
     }
 
     private void sendAway(int which, int times) {
-        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
-        reader.postDelayed(() -> {
-            AccessibilityNodeInfo root = service.getRootInActiveWindow();
-            String next = root == null ? over : String.valueOf(root.getPackageName());
-            boolean there = knows(next);
-            main.post(() -> {
-                if (which != visit || !app.isEmpty()) {
-                    goes = false;
-                } else if (there && times > 1) {
-                    sendAway(which, times - 1);
-                } else {
-                    goes = false;
-                    leave();
-                    // A window of TCL's goes without a word of who is in front now.
-                    gone.accept(there ? over : next);
-                }
-            });
-        }, GOES_MS);
+        reader.post(() -> {
+            String before = lookOf(service.getRootInActiveWindow());
+            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+            reader.postDelayed(() -> sentAway(which, times, before, 0), GOES_MS);
+        });
+    }
+
+    /** A page as it stands there: its window, and what it says first. */
+    private static String lookOf(AccessibilityNodeInfo root) {
+        return root == null ? "" : root.getWindowId() + " " + root.getChildCount() + " " + PageReader.first(root);
+    }
+
+    /** On the reading thread. Back is pressed again only for another page of the TV's: the same one is still on its way out. */
+    private void sentAway(int which, int times, String before, int waited) {
+        AccessibilityNodeInfo root = service.getRootInActiveWindow();
+        String next = root == null ? over : String.valueOf(root.getPackageName());
+        boolean there = knows(next);
+        if (there && waited < SLOW_TIMES && lookOf(root).equals(before)) {
+            reader.postDelayed(() -> sentAway(which, times, before, waited + 1), GOES_MS);
+            return;
+        }
+        main.post(() -> {
+            if (which != visit || !app.isEmpty()) {
+                goes = false;
+            } else if (there && times > 1) {
+                sendAway(which, times - 1);
+            } else {
+                goes = false;
+                leave();
+                // A window of TCL's goes without a word of who is in front now.
+                gone.accept(there ? over : next);
+            }
+        });
     }
 
     private boolean aheadStill() {
@@ -248,6 +273,11 @@ final class SettingsSkin {
             return null;
         }
         if (mirror.walks(code)) {
+            if (app.equals(TCL)) {
+                // TCL's own windows count by the keys, and OK opens what they have counted to, wherever the focus is.
+                main.post(() -> mirror.nudge(code));
+                return null;
+            }
             return () -> mirror.down(code);
         }
         if (code == android.view.KeyEvent.KEYCODE_BACK && menu != null && menu.stashed() && mirror.atFirst()) {
@@ -259,7 +289,8 @@ final class SettingsSkin {
                 sendAway();
             };
         }
-        if ((code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER) && aheadStill()) {
+        if ((code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER) && aheadStill()
+                && !app.equals(TCL)) {
             // Pressed before the TV's own remote has arrived there: the row itself is pressed.
             AccessibilityNodeInfo node = nodeOf(ahead);
             if (node != null && node.isClickable()) {
@@ -289,6 +320,7 @@ final class SettingsSkin {
     /** A page of the TV's is about to open: the glass is there before it, so that nothing else is ever seen. */
     void expect(Bitmap older, TvSettings.Setting page) {
         leaving = 0;
+        unwanted = false;
         visit++;
         through = page.through;
         passed = "";
@@ -411,7 +443,7 @@ final class SettingsSkin {
     /** Another app came to the front, or another page of the same; page is the name of its class where it is known. */
     void front(String next, String page) {
         boolean ours = knows(next);
-        if (ours && SystemClock.uptimeMillis() - leaving < LEAVING_MS && menu != null && menu.shown()) {
+        if (ours && SystemClock.uptimeMillis() - leaving < LEAVING_MS && menu != null && (menu.shown() || unwanted)) {
             // Another page of its own lay under the one he left, or one came after he had left: that one goes as well.
             if (!goes) {
                 sendAway();
@@ -640,6 +672,7 @@ final class SettingsSkin {
     /** He went back before the page had come, or it never came: the glass stays under the menu until the TV's page is gone. */
     void abandon() {
         on = false;
+        unwanted = true;
         if (app.isEmpty()) {
             // Not even its window: nothing to send away, and one that comes late is met by front().
             leaving = SystemClock.uptimeMillis();

@@ -285,6 +285,9 @@ public final class KeyService extends AccessibilityService {
         if (event.getAction() == KeyEvent.ACTION_DOWN && !event.isPrintingKey()) {
             heard = event.getKeyCode() + " s" + event.getScanCode();
         }
+        if (!GlassVolume.knows(event.getKeyCode())) {
+            GlassVolume.otherDown = event.getAction() == KeyEvent.ACTION_DOWN;
+        }
         return power != null && key(RemoteKeys.code(event), event.getAction() == KeyEvent.ACTION_DOWN);
     }
 

@@ -68,6 +68,33 @@ describe("what the recorder keeps and watches for", () => {
     expect(clips.map((clip) => new Date(clip.from).getHours())).toEqual([9, 8]);
     expect(asked[1]).toContain("<searchResultPostion>1</searchResultPostion>");
   });
+  it("gives the newest where the recorder has more than fits", async () => {
+    const HOUR = 3_600_000;
+    const to = new Date(2026, 11, 28, 12).getTime();
+    const stamp = (at: number) => new Date(at - new Date(at).getTimezoneOffset() * 60_000).toISOString().slice(0, 19) + "Z";
+    const read = (written: string) => new Date(written.slice(0, 19)).getTime();
+    // Every twenty minutes for three days, the oldest first, forty at a time.
+    const there = Array.from({ length: 216 }, (_, index) => to - 72 * HOUR + index * (HOUR / 3));
+    const about = createAbout((path, _, body = "") => {
+      if (!path.endsWith("/search")) {
+        return Promise.resolve({ status: 200, text: "" });
+      }
+      const start = read(/<startTime>([^<]*)/.exec(body)?.[1] ?? "");
+      const end = read(/<endTime>([^<]*)/.exec(body)?.[1] ?? "");
+      const position = Number(/<searchResultPostion>(\d+)/.exec(body)?.[1]);
+      const fits = there.filter((at) => at + 60_000 > start && at < end);
+      const page = fits.slice(position, position + 40);
+      const more = position + page.length < fits.length;
+      return Promise.resolve({
+        status: 200,
+        text: `<r><responseStatusStrg>${more ? "MORE" : "OK"}</responseStatusStrg>${page.map((at) => item(stamp(at), stamp(at + 60_000), "motion")).join("")}</r>`,
+      });
+    });
+    const clips = await about.clips([3], to - 72 * HOUR, to);
+    expect(clips[0].from).toBe(there[215]);
+    expect(new Set(clips.map((clip) => clip.from)).size).toBe(clips.length);
+    expect(clips.length).toBeGreaterThan(200);
+  });
   it("says no when the user may not change it, and sends nothing when all is set already", async () => {
     const sent: string[] = [];
     const answers = (motion: string, trigger: string, put = 200) =>
