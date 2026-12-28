@@ -10,6 +10,7 @@
     "build:dev": "npm run build -- --dev",
     "build:demo": "npm run build -- --demo",
     "build:android": "npm run build -- --android",
+    "build:webos": "npm run build -- --webos && node tools/package-webos.mjs",
     "dev": "vite",
     "test": "node --test tests/*.test.cjs",
     "test:service": "node tests/helpers/run_packaged_service_tests.cjs",

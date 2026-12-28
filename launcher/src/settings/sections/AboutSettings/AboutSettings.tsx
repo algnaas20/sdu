@@ -6,6 +6,7 @@ import { useStore } from "../../../shared/hooks/useStore";
 import type { MessageKey } from "../../../shared/i18n/catalogues";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { SDU_REPOSITORY } from "../../../shared/sduVersion";
+import { tvSystem } from "../../../shared/tvSystem";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { ChoiceOption } from "../../components/ChoiceOption/ChoiceOption";
 import { ControlGroup } from "../../components/ControlGroup/ControlGroup";
@@ -86,15 +87,17 @@ export const AboutSettings = ({ active }: { active: boolean }) => {
             </ChoiceOption>
           </ControlGroup>
         </SettingsField>
-        <SettingsField title={t("sadu.updateMode")} description={t("sadu.updateModeHint")} icon={DownloadCloud}>
-          <ChoiceGroup
-            id="update-mode"
-            label={t("sadu.updateMode")}
-            value={saduUpdateMode}
-            options={MODES}
-            onSelect={(mode) => settings.update({ saduUpdateMode: mode })}
-          />
-        </SettingsField>
+        {!tvSystem().updates?.byComputer && (
+          <SettingsField title={t("sadu.updateMode")} description={t("sadu.updateModeHint")} icon={DownloadCloud}>
+            <ChoiceGroup
+              id="update-mode"
+              label={t("sadu.updateMode")}
+              value={saduUpdateMode}
+              options={MODES}
+              onSelect={(mode) => settings.update({ saduUpdateMode: mode })}
+            />
+          </SettingsField>
+        )}
       </SettingsGroup>
     </>
   );

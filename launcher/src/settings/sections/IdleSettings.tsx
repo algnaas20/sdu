@@ -31,6 +31,8 @@ export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
     ...SADU_SLEEP_MINUTES.map((minutes) => ({ value: String(minutes), labelKey: `sadu.sleep${minutes}` as const })),
   ];
   const samsung = tvSystem().samsungFeatures;
+  // An ordinary app, as on LG, cannot turn the TV off.
+  const ends = samsung || tvSystem().configureRemote !== undefined;
   return (
     <>
       <SettingsGroup>
@@ -75,7 +77,7 @@ export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
       </SettingsGroup>
       {/* Turning it off needs the same permission as long as SDU's card is still the TV's screen saver. */}
       {(settings.saduIdleEnabled || tvSystem().systemIdle?.()) && <IdlePermission />}
-      <SettingsGroup>
+      <SettingsGroup hidden={!ends}>
         <SettingsField
           title={t("sadu.away")}
           description={t(samsung ? "sadu.awayHintSamsung" : "sadu.awayHint")}

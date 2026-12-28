@@ -589,6 +589,8 @@ export const createHomeController = (
       if (code === K.BACK || code === K.ESC) {
         if (current.page !== "home") {
           showPage("home");
+        } else {
+          tvSystem().leave?.();
         }
         return;
       }

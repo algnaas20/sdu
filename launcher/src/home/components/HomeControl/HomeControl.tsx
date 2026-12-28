@@ -2,6 +2,7 @@ import type { ComponentChildren } from "preact";
 import { useCallback, useRef } from "preact/hooks";
 
 import { useStoreSelector } from "../../../shared/hooks/useStore";
+import { tvSystem } from "../../../shared/tvSystem";
 import type { HomeEnvironment } from "../../types";
 
 import styles from "./HomeControl.module.css";
@@ -72,6 +73,7 @@ export const HomeControl = ({
       data-moving={moving ? "true" : undefined}
       aria-pressed={pressed}
       style={style}
+      onMouseEnter={tvSystem().pointer && registered ? () => env.select(controlKey) : undefined}
       onClick={() => {
         if (!preserveSelection) {
           env.select(controlKey);

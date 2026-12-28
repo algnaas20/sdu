@@ -1,4 +1,5 @@
 import type { ComponentChildren } from "preact";
+import { flushSync } from "preact/compat";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import { useStore } from "../../../shared/hooks/useStore";
@@ -90,7 +91,14 @@ export const SettingsDrawer = ({ active, panes }: { active: boolean; panes: Sett
               icon={category.icon}
               label={t(SECTION_TEXTS[category.id].title)}
               inside={t(SECTION_TEXTS[category.id].inside)}
-              onSelect={() => drawer.set({ category: category.id, expanded: true })}
+              onSelect={() => {
+                // A pointer presses a section the remote has not walked to: its page has to be there before its first row
+                // is looked for.
+                if (shown !== category.id) {
+                  flushSync(() => setResting(category.id));
+                }
+                drawer.set({ category: category.id, expanded: true });
+              }}
             />
           ))}
         </div>

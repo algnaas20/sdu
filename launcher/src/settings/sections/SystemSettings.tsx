@@ -31,7 +31,7 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
   const [health, setHealth] = useState<TvHealth | null | undefined>(undefined);
   const [freeing, setFreeing] = useState<Freeing>("idle");
   useEffect(() => {
-    if (!active) {
+    if (!active || !(tvSystem().samsungFeatures || tvSystem().readHealth)) {
       return;
     }
     // Read now and every 5 s while the page is open (one root call each, about 1 s for the processor reading).
@@ -88,10 +88,11 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
     labelKey: hours ? (`sadu.close${hours}` as const) : ("sadu.closeNever" as const),
   }));
   const samsung = tvSystem().samsungFeatures;
+  const told = samsung || tvSystem().readHealth !== undefined;
   return (
     <>
       {/* First on the page: on the TV a status at the bottom wrapped below the panel's edge, out of reach. */}
-      <SettingsGroup>
+      <SettingsGroup hidden={!told}>
         <SettingsField
           title={t("sadu.systemHealth")}
           icon={Activity}

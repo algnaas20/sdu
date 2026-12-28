@@ -61,8 +61,12 @@ export interface TvSystem {
   readonly configureRemote?: (choice: RemoteChoice) => void;
   /** Closes the given background apps; resolves to how many closed. Missing where the TV does not allow it. */
   freeMemory?(apps: readonly string[]): Promise<number>;
+  /** Back on Home: out to the maker's own Home, where SDU is an app among the others (LG). */
+  leave?(): void;
   /** Whether the owner has allowed SDU what needs it once (Android's ADB service), and the way to ask him. */
   readonly permission?: { allowed(): boolean; ask(): void; refused(): boolean };
+  /** The remote is a pointer too: what it points at is what the remote stands on (LG). */
+  readonly pointer?: boolean;
   /** The way to call to prayer over other apps, where the TV has one. */
   readonly prayers?: TvPrayers;
   readHealth?(): Promise<TvHealth | undefined>;
@@ -77,7 +81,13 @@ export interface TvSystem {
   /** True when the TV's own screen saver is SDU's idle screen (Android), so Home need not keep the time itself. */
   readonly systemIdle?: () => boolean;
   /** This TV type's own releases and installer; Samsung's when missing. */
-  readonly updates?: { installer: SduUpdateInstaller; release: SduReleaseSource; version: string };
+  readonly updates?: {
+    /** Only the computer it came from can bring a newer one (LG): no choice of when to install. */
+    byComputer?: boolean;
+    installer: SduUpdateInstaller;
+    release: SduReleaseSource;
+    version: string;
+  };
 }
 
 const SAMSUNG: TvSystem = { brand: "Samsung", brandArabic: "سامسونج", store: "Samsung", samsungFeatures: true };

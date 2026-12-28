@@ -31,6 +31,10 @@ const homeLogos: Record<string, string> = {
   "com.google.android.youtube.tv": youtubeIcon,
   "com.netflix.ninja": netflixIcon,
   "com.thmanyah.shasha.tv": thmanyahIcon,
+  // LG's names for them.
+  netflix: netflixIcon,
+  "youtube.leanback.v4": youtubeIcon,
+  "com.webos.app.browser": browserIcon,
 };
 
 export const knownAppLogo = (id: string) => homeLogos[id];
@@ -63,7 +67,14 @@ const androidHome = [
   "com.disneyplus.mea",
   "com.google.android.youtube.tv",
 ] as const;
-const defaultHome = [...samsungHome, ...androidHome];
+const webosHome = [
+  "youtube.leanback.v4",
+  "netflix",
+  "com.disney.disneyplus-prod",
+  "amazon",
+  "com.apple.appletv",
+] as const;
+const defaultHome = [...samsungHome, ...androidHome, ...webosHome];
 export const saduAppOrder = (settings: SettingsSnapshot): readonly string[] =>
   settings.saduDockCustomized ? settings.home : defaultHome;
 export const LIBRARY_COLUMNS = 6;
