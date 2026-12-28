@@ -350,9 +350,14 @@ final class GlassStage {
         return context.getSystemService(WindowManager.class);
     }
 
+    private int askedWide;
+    private int askedHigh;
+
     /** False when the TV refuses the window. */
     boolean show() {
         if (!shown) {
+            askedWide = place.width;
+            askedHigh = place.height;
             try {
                 windows().addView(view, place);
                 shown = true;
@@ -395,11 +400,14 @@ final class GlassStage {
     void moveTo(int x, int y) {
         int left = Math.round(x * unit);
         int top = Math.round(y * unit);
-        if (place.x == left && place.y == top && view.getWidth() == place.width && view.getHeight() == place.height) {
+        // What was asked for last, not what the view measures: that comes a frame later.
+        if (place.x == left && place.y == top && askedWide == place.width && askedHigh == place.height) {
             return;
         }
         place.x = left;
         place.y = top;
+        askedWide = place.width;
+        askedHigh = place.height;
         if (shown) {
             windows().updateViewLayout(view, place);
         }

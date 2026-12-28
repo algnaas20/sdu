@@ -108,7 +108,7 @@ final class CamPage {
             SurfaceHolder holder = view.getHolder();
             if (at != null && player == null && !barred && holder.getSurface() != null && holder.getSurface().isValid()) {
                 player = new CamPlayer(at, channel, sharp, from, to, holder.getSurface(),
-                        ROUND * root.getWidth() / 1920f, state -> main.post(() -> {
+                        below ? 0 : ROUND * root.getWidth() / 1920f, state -> main.post(() -> {
                     if (state == CamPlayer.State.REFUSED) {
                         barred = true;
                         worker.execute(() -> CamLink.sentAway(home, "refused"));

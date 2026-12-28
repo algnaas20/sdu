@@ -5,7 +5,6 @@ import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
 import android.media.MediaFormat;
-import android.os.Build;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.Surface;
@@ -29,6 +28,11 @@ final class CamPlayer implements AutoCloseable {
     private static final int WAIT_US = 10_000;
     /** A decoder that takes nothing for so long is behind: from there on only from the next whole picture. */
     private static final int BEHIND_MS = 400;
+    /** Pictures go in and none comes out for so long: the decoder hangs, and only a new one helps. The first may take longer. */
+    private static final int STUCK_MS = 1500;
+    private static final int FIRST_MS = 5000;
+    /** So often in one visit, and the small picture that runs is better than the sharp one that stops. */
+    private static final int MOST_STUCK = 3;
 
     private final CamStore.Recorder recorder;
     private final int channel;
@@ -47,6 +51,7 @@ final class CamPlayer implements AutoCloseable {
     private volatile boolean closed;
     private volatile CamStream stream;
     private volatile State told;
+    private int stuck;
 
     CamPlayer(CamStore.Recorder recorder, int channel, boolean sharp, long from, long to, Surface surface, float round,
             Teller teller) {
@@ -156,6 +161,9 @@ final class CamPlayer implements AutoCloseable {
         private boolean painted;
         private final Object gate = new Object();
         private long clock;
+        /** When the last picture came out, and how many went in since. */
+        private volatile long shownAt;
+        private volatile int since;
 
         @Override
         public CamFrames opened(boolean hevc, byte[] setup) {
@@ -167,10 +175,9 @@ final class CamPlayer implements AutoCloseable {
             // The real size is in the stream; this one only tells the decoder how much room to keep.
             MediaFormat format = MediaFormat.createVideoFormat(kind, sharp ? 3840 : 1280, sharp ? 2160 : 720);
             format.setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, sharp ? 3 * 1024 * 1024 : 1024 * 1024);
+            // No KEY_LOW_LATENCY: with it Realtek's decoder (TCL, Android 14) gives a dozen pictures and then none. Without
+            // it each picture still comes out as soon as it has gone in.
             format.setInteger(MediaFormat.KEY_PRIORITY, 0);
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1);
-            }
             String plain = sharp ? null : plain(kind);
             painted = plain != null && paints;
             if (painted) {
@@ -179,6 +186,7 @@ final class CamPlayer implements AutoCloseable {
             codec = plain == null ? MediaCodec.createDecoderByType(kind) : MediaCodec.createByCodecName(plain);
             codec.configure(format, painted ? null : surface, null, 0);
             codec.start();
+            shownAt = SystemClock.elapsedRealtime() + FIRST_MS - STUCK_MS;
             shows = new Thread(this::show, "sdu-camera-show-" + channel);
             shows.start();
         }
@@ -193,13 +201,16 @@ final class CamPlayer implements AutoCloseable {
                 if (codec == null) {
                     open();
                 }
-                long since = SystemClock.elapsedRealtime();
+                if (hangs()) {
+                    return;
+                }
+                long asked = SystemClock.elapsedRealtime();
                 int at;
                 while ((at = codec.dequeueInputBuffer(WAIT_US)) < 0) {
-                    if (closed || over) {
+                    if (closed || over || hangs()) {
                         return;
                     }
-                    if (SystemClock.elapsedRealtime() - since > BEHIND_MS) {
+                    if (SystemClock.elapsedRealtime() - asked > BEHIND_MS) {
                         waitForKey = true;
                         return;
                     }
@@ -213,6 +224,7 @@ final class CamPlayer implements AutoCloseable {
                 room.clear();
                 room.put(data, 0, length);
                 codec.queueInputBuffer(at, 0, length, timeUs, key ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
+                since++;
             } catch (IOException | IllegalStateException | IllegalArgumentException broken) {
                 Log.w("SDU", "Camera " + channel + " decoder: " + broken);
                 over = true;
@@ -222,6 +234,23 @@ final class CamPlayer implements AutoCloseable {
                     live.close();
                 }
             }
+        }
+
+        /** True once it has been given up. A recording waits for its time and is no such case. */
+        private boolean hangs() {
+            if (from > 0 || since == 0 || SystemClock.elapsedRealtime() - shownAt < STUCK_MS) {
+                return over;
+            }
+            Log.w("SDU", "Camera " + channel + ": no picture for " + since + " that went in");
+            if (++stuck >= MOST_STUCK) {
+                sharp = false;
+            }
+            over = true;
+            CamStream live = stream;
+            if (live != null) {
+                live.close();
+            }
+            return true;
         }
 
         private void show() {
@@ -250,6 +279,8 @@ final class CamPlayer implements AutoCloseable {
                     if (at < 0) {
                         continue;
                     }
+                    shownAt = SystemClock.elapsedRealtime();
+                    since = 0;
                     if (paint == null) {
                         if (from > 0) {
                             pace(info.presentationTimeUs / 1000);

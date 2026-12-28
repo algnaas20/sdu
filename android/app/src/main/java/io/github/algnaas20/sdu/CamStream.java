@@ -113,6 +113,7 @@ final class CamStream implements AutoCloseable {
     private void pictures(CamFrames frames) throws IOException {
         byte[] packet = new byte[65536];
         long asked = System.nanoTime();
+        long seen = asked;
         while (!closed) {
             int first = in.read();
             if (first < 0) {
@@ -128,6 +129,10 @@ final class CamStream implements AutoCloseable {
             fill(packet, length);
             if (channel == 0) {
                 frames.packet(packet, 0, length);
+                seen = System.nanoTime();
+            } else if (System.nanoTime() - seen > SILENT_MS * 1_000_000L) {
+                // Its clock still ticks beside a picture that has stopped.
+                throw new EOFException("The recorder sends no pictures any more");
             }
             if (System.nanoTime() - asked > KEEP_MS * 1_000_000) {
                 asked = System.nanoTime();

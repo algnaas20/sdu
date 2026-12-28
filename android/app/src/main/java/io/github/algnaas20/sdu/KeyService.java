@@ -249,6 +249,9 @@ public final class KeyService extends AccessibilityService {
     }
 
     private void cameToFront(String app, String page) {
+        if (skin.orders(app)) {
+            return;
+        }
         RemoteKeys.read(this);
         home = RemoteKeys.home(this);
         skin.windows(home);
@@ -264,7 +267,7 @@ public final class KeyService extends AccessibilityService {
         makersPage = makers && SettingsSkin.knows(app);
         front = app;
         // The TV asks something of its own about a change made in our menu: that question needs the arrows now.
-        if (menu.shown() && !menu.leading() && SettingsSkin.knows(app)) {
+        if (menu.shown() && !menu.leading() && !skin.leaves() && SettingsSkin.knows(app)) {
             menu.close(null);
         }
         skin.front(choice.menu && !makersPage ? app : "", page);

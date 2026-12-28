@@ -2,6 +2,7 @@ package io.github.algnaas20.sdu;
 
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Rect;
 import android.os.Build;
@@ -37,11 +38,24 @@ final class SettingsSkin {
     private static final int SOFT = 110;
     /** A page that shows nothing we can read is given up after this long: better the TV's own than none. */
     private static final int BLIND_MS = 2500;
+    /** The same for one he asked for in the menu, which stands there meanwhile. */
+    private static final int PATIENT_MS = 4500;
     /** The settings app itself may have to start first. */
     private static final int START_MS = 6500;
     /** So long the light may stand where the TV's own remote is not yet. */
     private static final int AHEAD_MS = 450;
     private static final int LEAVING_MS = 2500;
+    /** So long a page takes to go after a Back. */
+    private static final int GOES_MS = 260;
+    /** The page he is led through may still be there for so long. */
+    private static final int PASSING_MS = 2600;
+    private static final int STANDS_MS = 420;
+    /** So soon after his Back a page that is gone has been left by him. */
+    private static final int BACK_MS = 1500;
+    /** The TV's window for an order: how long it is waited for, and until it has gone again. */
+    private static final int ORDER_MS = 1600;
+    private static final int ORDER_ENDS_MS = 320;
+    private static final String TCL = "com.tcl.settings";
 
     private static final List<String> ANDROIDS = List.of("android", "com.android.systemui");
 
@@ -58,15 +72,31 @@ final class SettingsSkin {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Handler reader;
     private final Runnable read = this::read;
-    private final Runnable give = this::hide;
+    private final Runnable give = this::giveUp;
     private boolean waiting;
     private boolean windows;
     private final GlassStrip strip;
     private GlassStage cover;
     /** The cover before it is needed: a window that comes later would lie over the menu. */
     private GlassStage under;
-    /** Home as it was when he went into a page of the TV's own from there. */
-    private Bitmap home;
+    /** What was on the screen when the menu opened, and the same once it stands behind a page of the TV's own. */
+    private Bitmap seen;
+    private Bitmap behindPage;
+    private int looks;
+    /** The app he was in when he asked for the page. */
+    private String over = "";
+    private long backAt;
+    /** The row that is pressed for him on the page that comes first, and that page's title once it was. */
+    private String through = "";
+    private volatile String passed = "";
+    private long passedAt;
+    /** A page is being sent away. */
+    private boolean goes;
+    /** Counts the pages he asked for: what was still to be done for the one before is left. */
+    private int visit;
+    /** TCL's window is open for an order of ours, and not for him. */
+    private boolean ordering;
+    private long orderedAt = -BACK_MS;
     private final Rect covered = new Rect();
     private volatile boolean on;
     private String title = "";
@@ -98,16 +128,40 @@ final class SettingsSkin {
 
     /** Whose pages are drawn anew. */
     static boolean knows(String app) {
-        return app.equals("com.android.tv.settings") || app.equals("com.tcl.settings");
+        return app.equals("com.android.tv.settings") || app.equals(TCL);
     }
 
     boolean on() {
         return on;
     }
 
-    /** Whether Home is what the menu lies over. */
-    boolean overHome() {
-        return cover == null && inFront.get().equals(service.getPackageName());
+    /** Whether Home is what the menu lies over, and there is no picture of it yet: Android 8 to 10 (HomePicture). */
+    boolean wantsHome() {
+        return cover == null && seen == null && inFront.get().equals(service.getPackageName());
+    }
+
+    /** The menu is about to open: what is on the screen now stays there, whatever the TV does behind the glass. */
+    void look() {
+        if (cover != null || Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            return;
+        }
+        int mine = ++looks;
+        ScreenPicture.take(service, picture -> {
+            if (mine == looks && cover == null) {
+                forgetSeen();
+                seen = picture;
+            } else {
+                picture.recycle();
+            }
+        });
+    }
+
+    private void forgetSeen() {
+        looks++;
+        if (seen != null) {
+            seen.recycle();
+            seen = null;
+        }
     }
 
     void from(GlassMenu asked) {
@@ -148,6 +202,38 @@ final class SettingsSkin {
         return null;
     }
 
+    /** The page goes, and the ones it was reached through; only then the glass that hides them. */
+    private void sendAway() {
+        app = "";
+        title = "";
+        ahead = null;
+        noMoreWait();
+        leaving = SystemClock.uptimeMillis();
+        goes = true;
+        sendAway(visit, 4);
+    }
+
+    private void sendAway(int which, int times) {
+        service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+        reader.postDelayed(() -> {
+            AccessibilityNodeInfo root = service.getRootInActiveWindow();
+            String next = root == null ? over : String.valueOf(root.getPackageName());
+            boolean there = knows(next);
+            main.post(() -> {
+                if (which != visit || !app.isEmpty()) {
+                    goes = false;
+                } else if (there && times > 1) {
+                    sendAway(which, times - 1);
+                } else {
+                    goes = false;
+                    leave();
+                    // A window of TCL's goes without a word of who is in front now.
+                    gone.accept(there ? over : next);
+                }
+            });
+        }, GOES_MS);
+    }
+
     private boolean aheadStill() {
         return ahead != null && SystemClock.uptimeMillis() - aheadAt < AHEAD_MS;
     }
@@ -155,6 +241,9 @@ final class SettingsSkin {
     /** What the key does on a page of the TV's own; null when the page itself is to have it. */
     Runnable does(int code) {
         PageReader.Page page = last;
+        if (code == android.view.KeyEvent.KEYCODE_BACK) {
+            backAt = SystemClock.uptimeMillis();
+        }
         if (!on || page == null || page.strip || page.typing) {
             return null;
         }
@@ -163,12 +252,11 @@ final class SettingsSkin {
         }
         if (code == android.view.KeyEvent.KEYCODE_BACK && menu != null && menu.stashed() && mirror.atFirst()) {
             return () -> {
-                GlassMenu under = menu;
-                app = "";
-                leaving = SystemClock.uptimeMillis();
-                hide();
-                service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
-                under.unstash();
+                on = false;
+                last = null;
+                mirror.close(null);
+                menu.unstash();
+                sendAway();
             };
         }
         if ((code == android.view.KeyEvent.KEYCODE_DPAD_CENTER || code == android.view.KeyEvent.KEYCODE_ENTER) && aheadStill()) {
@@ -199,10 +287,16 @@ final class SettingsSkin {
     }
 
     /** A page of the TV's is about to open: the glass is there before it, so that nothing else is ever seen. */
-    void expect(Bitmap picture) {
+    void expect(Bitmap older, TvSettings.Setting page) {
         leaving = 0;
-        if (picture != null && cover == null) {
-            home = picture;
+        visit++;
+        through = page.through;
+        passed = "";
+        over = inFront.get();
+        if (seen == null && older != null) {
+            seen = older;
+        }
+        if (!page.served || over.equals(service.getPackageName())) {
             cover(new Rect(0, 0, 1920, 1080));
         } else if (!lastSide.isEmpty()) {
             cover(new Rect(lastSide));
@@ -210,11 +304,103 @@ final class SettingsSkin {
         waitForPage(START_MS);
     }
 
+    /** A window of TCL's lies beside the film, which goes on; a page of Android's fills the screen. */
+    private boolean beside() {
+        return app.equals(TCL) && !over.equals(service.getPackageName());
+    }
+
+    /**
+     * Something of TCL's is set through its own window, which opens for that moment: out of sight, under the menu, and read
+     * for what it then stands on. Empty when it did not say.
+     */
+    void order(Intent set, Intent close, Consumer<String> stands) {
+        ordering = true;
+        ready();
+        if (under != null) {
+            // Over Home all of it, because TCL's window darkens what is around it; over a film, which goes on, only its place.
+            Rect place = seen != null && inFront.get().equals(service.getPackageName()) ? new Rect(0, 0, 1920, 1080)
+                    : lastSide.isEmpty() ? new Rect(1084, 0, 1920, 1080) : lastSide;
+            under.stage.clear();
+            if (seen != null) {
+                under.whole(under.stage, seen);
+            } else {
+                under.plate(under.stage, 0, 0, 1920, 1080, 1, 0xFF0B0909);
+            }
+            under.window(place.left, 0, place.width(), 1080);
+            under.stage.shift(-place.left, 0);
+            under.stage.light(1);
+        }
+        start(set);
+        long until = SystemClock.uptimeMillis() + ORDER_MS;
+        reader.postDelayed(new Runnable() {
+            @Override
+            public void run() {
+                AccessibilityNodeInfo root = service.getRootInActiveWindow();
+                String now = root == null || !TCL.contentEquals(String.valueOf(root.getPackageName())) ? "" : PageReader.chosen(root);
+                if (now.isEmpty() && SystemClock.uptimeMillis() < until) {
+                    reader.postDelayed(this, READ_AGAIN_MS);
+                    return;
+                }
+                main.post(() -> {
+                    start(close);
+                    main.postDelayed(() -> {
+                        ordering = false;
+                        orderedAt = SystemClock.uptimeMillis();
+                        if (under != null) {
+                            under.stage.clear();
+                            under.window(0, 0, 1, 1);
+                            if (menu == null || !menu.shown()) {
+                                done();
+                            }
+                        }
+                        stands.accept(now);
+                    }, ORDER_ENDS_MS);
+                });
+            }
+        }, READ_AGAIN_MS);
+    }
+
+    private void start(Intent asked) {
+        try {
+            service.startService(asked);
+        } catch (SecurityException | IllegalStateException refused) {
+            android.util.Log.w("SDU", "TCL's window: " + refused);
+        }
+    }
+
+    /** This window of TCL's as a page of the menu that is open. */
+    void lead(Intent window) {
+        if (menu != null && menu.shown()) {
+            menu.lead(window);
+        }
+    }
+
+    /** He has just gone back from the TV's pages to the menu: what they still say on their way out closes nothing. */
+    boolean leaves() {
+        return goes || SystemClock.uptimeMillis() - leaving < LEAVING_MS;
+    }
+
+    /** The TV's window is there for an order: nothing has come to the front. */
+    boolean orders(String next) {
+        return next.equals(TCL) && (ordering || SystemClock.uptimeMillis() - orderedAt < BACK_MS && app.isEmpty()
+                && (menu == null || !menu.leading()));
+    }
+
     /** Better the TV's own page than none: nothing of ours stays over what we cannot read. */
     private void waitForPage(int ms) {
         main.removeCallbacks(give);
         waiting = true;
         main.postDelayed(give, ms);
+    }
+
+    private void giveUp() {
+        waiting = false;
+        if (menu != null && menu.leading()) {
+            // Asked for from the menu: the menu says so, and the TV's page is never seen bare.
+            menu.failed();
+        } else {
+            hide();
+        }
     }
 
     private void noMoreWait() {
@@ -226,21 +412,39 @@ final class SettingsSkin {
     void front(String next, String page) {
         boolean ours = knows(next);
         if (ours && SystemClock.uptimeMillis() - leaving < LEAVING_MS && menu != null && menu.shown()) {
-            // Another page of its own lay under the one he left: that one goes as well.
-            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+            // Another page of its own lay under the one he left, or one came after he had left: that one goes as well.
+            if (!goes) {
+                sendAway();
+            }
             return;
         }
         app = ours ? next : "";
-        makers = next.equals("com.tcl.settings") || page.startsWith("com.tcl.");
+        makers = next.equals(TCL) || page.startsWith("com.tcl.");
         listen(ours);
         if (ours) {
-            waitForPage(BLIND_MS);
+            waitForPage(menu != null && menu.leading() ? PATIENT_MS : BLIND_MS);
             again();
-        } else if (on || cover != null) {
+            return;
+        }
+        boolean elsewhere = !next.isEmpty() && !next.equals(over);
+        if (menu != null && menu.leading()) {
+            if (elsewhere) {
+                // The page handed him on (signing in is Google's own): that is seen as it is.
+                menu.leave();
+                hide();
+            }
+            return;
+        }
+        if (on || cover != null) {
             hide();
         }
-        if (!ours && menu != null && menu.stashed()) {
-            menu.forget();
+        if (menu != null && menu.stashed()) {
+            if (!elsewhere && SystemClock.uptimeMillis() - backAt < BACK_MS) {
+                // Back led out of the TV's own pages: that is into the menu he came from.
+                menu.unstash();
+            } else {
+                menu.forget();
+            }
         }
     }
 
@@ -433,25 +637,16 @@ final class SettingsSkin {
 
     private static volatile boolean covering;
 
-    /** He went back before the page had come. */
+    /** He went back before the page had come, or it never came: the glass stays under the menu until the TV's page is gone. */
     void abandon() {
-        leaving = SystemClock.uptimeMillis();
-        boolean there = !app.isEmpty();
-        app = "";
-        if (cover != null) {
-            // Back under the menu, which stands there still.
-            under = cover;
-            cover = null;
-            home = null;
-            covering = false;
-            covered.setEmpty();
-            Motion.stop(under.fade);
-            under.stage.clear();
-            under.window(0, 0, 1, 1);
-        }
-        hide();
-        if (there) {
-            service.performGlobalAction(AccessibilityService.GLOBAL_ACTION_BACK);
+        on = false;
+        if (app.isEmpty()) {
+            // Not even its window: nothing to send away, and one that comes late is met by front().
+            leaving = SystemClock.uptimeMillis();
+            noMoreWait();
+            leave();
+        } else {
+            sendAway();
         }
     }
 
@@ -470,11 +665,18 @@ final class SettingsSkin {
             under.hide();
             under = null;
         }
+        if (cover == null) {
+            forgetSeen();
+        }
     }
 
-    /** The place of the page under Home as it was, or under Turaif's sky, so that the TV's own colours are never seen. */
+    /** The place of the page under what was there before, or under Turaif's sky, so that the TV's own colours are never seen. */
     private void cover(Rect at) {
-        Rect place = home == null ? at : new Rect(0, 0, 1920, 1080);
+        Rect place = beside() ? at : new Rect(0, 0, 1920, 1080);
+        if (behindPage == null) {
+            behindPage = seen;
+            seen = null;
+        }
         if (cover != null && covered.equals(place)) {
             return;
         }
@@ -486,8 +688,8 @@ final class SettingsSkin {
         boolean whole = place.width() == 1920;
         if (fresh || whole != covering) {
             cover.stage.clear();
-            if (home != null) {
-                cover.whole(cover.stage, home);
+            if (behindPage != null) {
+                cover.whole(cover.stage, behindPage);
             } else if (whole) {
                 cover.scene(cover.stage, phase());
             } else {
@@ -516,7 +718,7 @@ final class SettingsSkin {
     }
 
     private void show(String from, PageReader.Page page, Rect place) {
-        if (!from.equals(app)) {
+        if (!from.equals(app) || leadsOn(page)) {
             return;
         }
         noMoreWait();
@@ -588,6 +790,45 @@ final class SettingsSkin {
         }
     }
 
+    /** True while this page is only the way to the one he asked for. */
+    private boolean leadsOn(PageReader.Page page) {
+        if (!passed.isEmpty()) {
+            if (page.title.equals(passed) && SystemClock.uptimeMillis() - passedAt < PASSING_MS) {
+                return true;
+            }
+            passed = "";
+        }
+        if (through.isEmpty()) {
+            return false;
+        }
+        for (TvSettings.Setting row : page.rows) {
+            AccessibilityNodeInfo node = row.name.equals(through) ? page.nodes.get(row) : null;
+            if (node != null) {
+                through = "";
+                passed = page.title;
+                passedAt = SystemClock.uptimeMillis();
+                // These pages open what the remote stands on: it has to be there first, and what it leads to beside it.
+                reader.post(() -> node.performAction(AccessibilityNodeInfo.ACTION_FOCUS));
+                reader.postDelayed(new Runnable() {
+                    @Override
+                    public void run() {
+                        AccessibilityNodeInfo root = service.getRootInActiveWindow();
+                        PageReader.Page now = root == null || passed.isEmpty() ? null : PageReader.read(root, 1920, false);
+                        if (now != null && now.title.equals(passed)) {
+                            node.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                            reader.postDelayed(this, STANDS_MS);
+                        }
+                    }
+                }, STANDS_MS);
+                waitForPage(PATIENT_MS);
+                return true;
+            }
+        }
+        // Not on it: then he sees where he is.
+        through = "";
+        return false;
+    }
+
     void hide() {
         noMoreWait();
         on = false;
@@ -606,14 +847,32 @@ final class SettingsSkin {
         last = null;
         ahead = null;
         mirror.close(null);
-        if (cover != null) {
-            GlassStage gone = cover;
+        if (cover != null && menu != null && menu.shown()) {
+            // The menu stands there: the glass goes back under it, as small as a window can be, for the next page.
+            under = cover;
             cover = null;
-            home = null;
+            seen = behindPage;
+            behindPage = null;
+            covering = false;
+            covered.setEmpty();
+            Motion.stop(under.fade);
+            under.stage.clear();
+            under.window(0, 0, 1, 1);
+        } else if (cover != null) {
+            GlassStage gone = cover;
+            Bitmap picture = behindPage;
+            cover = null;
+            behindPage = null;
             covering = false;
             covered.setEmpty();
             double from = gone.stage.light();
-            Motion.run(gone.fade, .16, part -> gone.stage.light(from * (1 - part)), gone::hide);
+            Motion.run(gone.fade, .16, part -> gone.stage.light(from * (1 - part)), () -> {
+                gone.stage.clear();
+                gone.hide();
+                if (picture != null) {
+                    picture.recycle();
+                }
+            });
         }
     }
 }

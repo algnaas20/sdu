@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.content.res.Resources;
 import android.media.AudioManager;
 import android.media.tv.TvInputInfo;
 import android.net.ConnectivityManager;
@@ -34,6 +35,9 @@ import java.util.Map;
 final class TvSettings {
     static final String ROOT = "mainmenu";
     private static final String TCL = "content://com.tcl.settings.slice/";
+    private static final String TV_SETTINGS = "com.android.tv.settings";
+    /** TCL's own list of everything about the system. */
+    private static final String TCL_SYSTEM = "com.android.tv.settings.DEVICES";
 
     enum Kind { PAGE, SWITCH, CHOICE, SLIDER, FACTS, AWAY, RUN, HEAD, NOTE }
 
@@ -64,6 +68,8 @@ final class TvSettings {
         Intent away;
         /** It is a service of the TV's that shows the page. */
         boolean served;
+        /** The page is only a way: the row of this name on it is pressed, and what that opens is shown. */
+        String through = "";
         PendingIntent press;
         Runnable run;
         Writer writer;
@@ -116,11 +122,13 @@ final class TvSettings {
     private final boolean arabic;
     private final PowerPlan power;
     private final PictureMode picture = new PictureMode();
+    private final PictureOrder order;
     private final ContentResolver resolver;
     private final Map<String, Boolean> pages = new HashMap<>();
 
-    TvSettings(Context context, boolean arabic, PowerPlan power) {
+    TvSettings(Context context, boolean arabic, PowerPlan power, SettingsSkin skin) {
         this.context = context;
+        order = new PictureOrder(context, skin);
         this.arabic = arabic;
         this.power = power;
         resolver = context.getContentResolver();
@@ -157,6 +165,28 @@ final class TvSettings {
             setting.away = intent;
             setting.help = help;
             group.add(setting);
+        }
+    }
+
+    /**
+     * TCL's settings (Android 11) leave some pages empty when they are asked for by themselves, and fill them when he comes
+     * from the page before. So that one is opened and its row pressed, out of sight; word is the TV's own name for the row.
+     */
+    private void through(List<Setting> group, String before, String word) {
+        Intent way = there(new Intent(TCL_SYSTEM)) == null ? null : there(new Intent(before));
+        if (way == null || group.isEmpty()) {
+            return;
+        }
+        try {
+            Resources words = context.getPackageManager().getResourcesForApplication(TV_SETTINGS);
+            int name = words.getIdentifier(word, "string", TV_SETTINGS);
+            if (name != 0) {
+                Setting last = group.get(group.size() - 1);
+                last.away = way;
+                last.through = words.getString(name);
+            }
+        } catch (PackageManager.NameNotFoundException | Resources.NotFoundException none) {
+            // Asked for by itself, then.
         }
     }
 
@@ -304,7 +334,7 @@ final class TvSettings {
         leads(smart, "intelligent_setting", say("ذكي", "Smart"), "");
         tile(tiles, smart.isEmpty() ? null : smart.get(0), "smart");
         tile(tiles, captions(), "captions");
-        tile(tiles, one("accounts", say("الحسابات", "Accounts"), "", ACCOUNTS), "account");
+        tile(tiles, page("account", say("الحسابات", "Accounts"), ""), "account");
         tile(tiles, one("apps", say("التطبيقات", "Apps"), "", Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS,
                 Settings.ACTION_APPLICATION_SETTINGS), "apps");
         tile(tiles, page("power", say("إطفاء وتشغيل", "Power"), ""), "power");
@@ -318,10 +348,18 @@ final class TvSettings {
     /** Each press goes on to the next mode; a TV that lets no app do that keeps the arrow to its own page. */
     private Setting pictureMode() {
         PictureMode.Mode now = picture.now();
+        Setting setting = new Setting("picture-mode", say("وضع الصورة", "Picture mode"), Kind.CHOICE);
+        if (now == null && !order.names().isEmpty()) {
+            setting.options.addAll(order.names());
+            setting.value = order.now();
+            setting.shown = setting.value;
+            setting.on = setting.options.indexOf(setting.value) > 0;
+            setting.writer = changed -> order.choose(changed.value);
+            return setting;
+        }
         if (now == null) {
             return picture(say("الصورة", "Picture"));
         }
-        Setting setting = new Setting("picture-mode", say("وضع الصورة", "Picture mode"), Kind.CHOICE);
         for (PictureMode.Mode mode : picture.modes()) {
             setting.options.add(say(mode.ar, mode.en));
         }
@@ -472,19 +510,29 @@ final class TvSettings {
                 modes.add(one);
             }
         }
+        if (now == null && !order.names().isEmpty()) {
+            List<Setting> modes = new ArrayList<>();
+            page.add(modes);
+            modes.add(new Setting("modes", say("وضع الصورة", "Picture mode"), Kind.HEAD));
+            for (String name : order.names()) {
+                Setting one = new Setting("mode-" + name, name, Kind.CHOICE);
+                one.group = "picture-mode";
+                one.on = name.equals(order.now());
+                one.settles = 900;
+                one.writer = chosen -> order.choose(name);
+                modes.add(one);
+            }
+        }
         List<Setting> group = new ArrayList<>();
         page.add(group);
-        Setting mode = picture(now == null ? say("وضع الصورة والسطوع والألوان", "Picture mode, brightness, colours")
+        Setting mode = picture(now == null && order.names().isEmpty()
+                ? say("وضع الصورة والسطوع والألوان", "Picture mode, brightness, colours")
                 : say("السطوع والألوان والتفاصيل", "Brightness, colours and more"));
         if (mode != null) {
             group.add(mode);
         }
         leads(group, "game_mode_auto", say("وضع الألعاب", "Game mode"), "");
         inline(page, "intelligent_setting/intelligent_picture");
-        List<Setting> rest = new ArrayList<>();
-        page.add(rest);
-        away(rest, "ambient", say("شاشة التوقف", "Screen saver"), "", "com.google.android.tv.settings.ambient",
-                Settings.ACTION_DREAM_SETTINGS);
     }
 
     private void sound(List<List<Setting>> page) {
@@ -571,6 +619,7 @@ final class TvSettings {
         page.add(group);
         away(group, "accounts", say("حساباتي", "My accounts"),
                 say("حسابات Google المسجّلة في الشاشة: تبديل وحذف ومزامنة.", "The Google accounts on this TV."), ACCOUNTS);
+        through(group, Settings.ACTION_SETTINGS, "accounts_category_title");
         away(group, "add-account", say("تسجيل دخول Gmail أو حساب جديد", "Sign in with Gmail or another account"),
                 say("تسجيل الدخول نفسه تكمله في صفحة Google.", "Google's own page does the sign-in."),
                 Settings.ACTION_ADD_ACCOUNT);
@@ -612,6 +661,7 @@ final class TvSettings {
                 setting -> Settings.Global.putInt(resolver, Settings.Global.AUTO_TIME, setting.on ? 1 : 0)));
         away(time, "date", say("التاريخ والوقت", "Date and time"), "", Settings.ACTION_DATE_SETTINGS);
         away(time, "language", say("اللغة", "Language"), "", Settings.ACTION_LOCALE_SETTINGS);
+        through(time, TCL_SYSTEM, "system_language");
         away(time, "keyboard", say("لوحة المفاتيح", "Keyboard"), "", Settings.ACTION_INPUT_METHOD_SETTINGS);
         List<Setting> access = new ArrayList<>();
         page.add(access);
@@ -621,13 +671,14 @@ final class TvSettings {
                 Settings.ACTION_ACCESSIBILITY_SETTINGS);
         List<Setting> more = new ArrayList<>();
         page.add(more);
-        away(more, "energy", say("الطاقة والإطفاء التلقائي", "Power and energy"), "", "com.google.android.tv.settings.energymodes",
-                "com.android.tv.settings.SLEEP_TIMER");
+        away(more, "energy", say("الطاقة والإطفاء التلقائي", "Power and energy"), "", "com.google.android.tv.settings.energymodes");
         away(more, "location", say("الموقع", "Location"), "", Settings.ACTION_LOCATION_SOURCE_SETTINGS);
         away(more, "security", say("الأمان والقيود", "Security"), "", Settings.ACTION_SECURITY_SETTINGS);
         inline(page, "advanced_settings");
         List<Setting> last = new ArrayList<>();
         page.add(last);
+        away(last, "system-all", say("كل إعدادات النظام", "All system settings"),
+                say("AirPlay، قفل الأطفال، حساب TCL، وغيرها.", "AirPlay, the parents' lock, the TCL account and more."), TCL_SYSTEM);
         away(last, "developer", say("خيارات المطوّر", "Developer options"), "", Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS);
         last.add(page("power", say("إطفاء وتشغيل", "Power"), ""));
         away(last, "reset", say("إعادة ضبط المصنع", "Factory reset"),

@@ -24,9 +24,8 @@ final class GlassMenu {
     private static final int HOLD_MS = 420;
     private static final int AGAIN_MS = 75;
     private static final int TOP = 234;
-    /** A page of the TV's own that takes this long gets a word, and after the other is given up. */
+    /** A page of the TV's own that takes this long gets a word. */
     private static final int SLOW_MS = 700;
-    private static final int NEVER_MS = 6000;
 
     private final Context context;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -205,6 +204,35 @@ final class GlassMenu {
         return leading;
     }
 
+    /** The TV's own page did not come, or nothing on it can be read. */
+    void failed() {
+        if (!leading) {
+            return;
+        }
+        leading = false;
+        skin.abandon();
+        GlassScreen top = open.get(open.size() - 1);
+        if (shown && top instanceof GlassList) {
+            ((GlassList) top).reflect(List.of(List.of(new TvSettings.Setting("failed",
+                    say("شاشتك ما فتحت هالصفحة. ارجع وجرّب غيرها.", "The TV did not open this page. Go back and try another."),
+                    TvSettings.Kind.NOTE))), null);
+        }
+    }
+
+    /** The page he asked for went on to another app, which is what he sees now. */
+    void leave() {
+        leading = false;
+        close(null);
+    }
+
+    /** A window of TCL's own, as one more page of this menu. */
+    void lead(Intent window) {
+        TvSettings.Setting setting = new TvSettings.Setting("window", say("وضع الصورة", "Picture mode"), TvSettings.Kind.AWAY);
+        setting.away = window;
+        setting.served = true;
+        away(setting);
+    }
+
     void reflect(String title, List<List<TvSettings.Setting>> groups, TvSettings.Setting focus, boolean same) {
         prepare();
         reflecting = true;
@@ -257,7 +285,7 @@ final class GlassMenu {
         arabic = ar;
         glass = new GlassStage(context, "SDU menu", rightToLeft, rightToLeft ? 930 : 60, TOP, GlassScreen.WIDTH,
                 GlassScreen.HEIGHT);
-        settings = new TvSettings(context, arabic, power);
+        settings = new TvSettings(context, arabic, power, skin);
         GlassTiles.forget();
         GlassList.forget();
         if (worker == null) {
@@ -295,6 +323,7 @@ final class GlassMenu {
         if (!shown) {
             glass.stage.light(0);
             if (skin != null) {
+                skin.look();
                 skin.ready();
             }
             if (!glass.show()) {
@@ -413,12 +442,6 @@ final class GlassMenu {
                             TvSettings.Kind.NOTE))), null);
                 }
             }, SLOW_MS);
-            main.postDelayed(() -> {
-                if (leading && top(page)) {
-                    // It never came.
-                    back();
-                }
-            }, NEVER_MS);
             start(setting);
             return;
         }
@@ -429,11 +452,15 @@ final class GlassMenu {
         ComponentName page = setting.away.getComponent();
         if (skin != null && page != null && SettingsSkin.knows(page.getPackageName())) {
             // Home first as it is: it stays in sight while the TV's page works out of sight.
-            boolean overHome = skin.overHome();
+            if (!skin.wantsHome()) {
+                skin.expect(null, setting);
+                launch(setting, page);
+                return;
+            }
             work(() -> {
-                Bitmap home = overHome ? HomePicture.of(context) : null;
+                Bitmap home = HomePicture.of(context);
                 post(() -> {
-                    skin.expect(home);
+                    skin.expect(home, setting);
                     launch(setting, page);
                 });
             });

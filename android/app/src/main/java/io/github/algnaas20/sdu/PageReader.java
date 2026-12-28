@@ -95,6 +95,30 @@ final class PageReader {
         return page.rows.isEmpty() ? null : page;
     }
 
+    /** What is on in the list to pick from that is open; empty while there is none. */
+    static String chosen(AccessibilityNodeInfo root) {
+        // By what it is: names of parts are only told to this service while it reads a page.
+        if (type(root).endsWith("ListView")) {
+            for (int index = 0; index < root.getChildCount(); index++) {
+                AccessibilityNodeInfo row = root.getChild(index);
+                if (row != null && row.isSelected()) {
+                    Parts parts = new Parts();
+                    parts(row, parts, 0);
+                    return parts.name;
+                }
+            }
+            return "";
+        }
+        for (int index = 0; index < root.getChildCount(); index++) {
+            AccessibilityNodeInfo child = root.getChild(index);
+            String found = child == null ? "" : chosen(child);
+            if (!found.isEmpty()) {
+                return found;
+            }
+        }
+        return "";
+    }
+
     private static AccessibilityNodeInfo named(AccessibilityNodeInfo node, String id, int depth) {
         if (id(node).equals(id)) {
             return node;
@@ -280,6 +304,8 @@ final class PageReader {
         AccessibilityNodeInfo check;
         RangeInfo range;
         boolean field;
+        /** The remote is in the field itself and not on the row around it. */
+        boolean typed;
         CharSequence hint;
         boolean stands;
     }
@@ -295,6 +321,7 @@ final class PageReader {
         }
         if (node.isEditable()) {
             parts.field = true;
+            parts.typed |= node.isFocused();
             parts.hint = node.getHintText();
         }
         String text = node.isPassword() && node.getText() != null
@@ -352,7 +379,7 @@ final class PageReader {
             row.number = parts.range.getCurrent();
             row.shown = parts.value.isEmpty() ? String.valueOf((int) row.number) : parts.value;
         }
-        page.typing |= parts.field && parts.stands;
+        page.typing |= parts.typed;
         if (parts.stands && page.focus < 0) {
             page.focus = page.rows.size();
         }
