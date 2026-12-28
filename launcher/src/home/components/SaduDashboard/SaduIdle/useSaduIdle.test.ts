@@ -107,3 +107,21 @@ test("the Home key on Android ends Home's own idle screen", async () => {
   expect(result.current.idle).toBe(false);
   unmount();
 });
+
+test("a camera that filled the screen holds the idle screen back, and the wait begins when it is closed", async () => {
+  host.takeIdleRequest.mockResolvedValue(undefined);
+  const { result, rerender, unmount } = renderHook(
+    ({ busy }: { busy: boolean }) => useSaduIdle({ busy, enabled: true, minutes: 1, mediaPlaying: () => false }),
+    { initialProps: { busy: true } },
+  );
+  await wait(200_000);
+  expect(result.current.idle).toBe(false);
+  // Back closes it, and that key is the last one.
+  window.dispatchEvent(new Event("keydown"));
+  rerender({ busy: false });
+  await wait(59_000);
+  expect(result.current.idle).toBe(false);
+  await wait(2000);
+  expect(result.current.idle).toBe(true);
+  unmount();
+});

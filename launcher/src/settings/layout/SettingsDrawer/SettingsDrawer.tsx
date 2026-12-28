@@ -1,4 +1,4 @@
-import { type ComponentChildren, Fragment } from "preact";
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import { useStore } from "../../../shared/hooks/useStore";
@@ -6,8 +6,7 @@ import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { warmGlass } from "../../../shared/turaif/turaifPainter";
 import { SettingsPanel } from "../../components/SettingsPanel/SettingsPanel";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
-import type { VisibleCategory } from "../categories";
-import { categories, categoryText, GROUP_NAMES } from "../categories";
+import { allSections, categories, SECTION_TEXTS, sectionText, type VisibleCategory } from "../categories";
 import { SettingsCategory } from "../SettingsCategory/SettingsCategory";
 import { SettingsHelp } from "../SettingsHelp/SettingsHelp";
 
@@ -21,18 +20,21 @@ const SHOW_AFTER_MS = 90;
 
 export type SettingsPanes = Record<VisibleCategory, (active: boolean) => ComponentChildren>;
 
-/** The rail with the sections, and beside it the one the remote stands on: seen at once, entered with OK. */
+/**
+ * The rail with the sections, and beside it the one the remote stands on: seen at once, entered with OK. What belongs to a
+ * card of Home opens by itself, without the rail.
+ */
 export const SettingsDrawer = ({ active, panes }: { active: boolean; panes: SettingsPanes }) => {
   const { drawer, categoryMenu, categoryContent, categoryScroll, panes: paneRefs, root } = useSettingsEnvironment();
   const state = useStore(drawer);
   const { t } = useTranslation();
   const [resting, setResting] = useState(state.category);
   const shown = state.expanded ? state.category : resting;
-  const section = categories.find((category) => category.id === shown);
+  const section = allSections.find((category) => category.id === shown);
   const visited = useRef(new Set<VisibleCategory>());
   const before = useRef({ shown, up: false });
   if (before.current.shown !== shown) {
-    const place = (id: string) => categories.findIndex((category) => category.id === id);
+    const place = (id: string) => allSections.findIndex((category) => category.id === id);
     before.current = { shown, up: place(shown) < place(before.current.shown) };
   }
   useEffect(() => {
@@ -58,7 +60,7 @@ export const SettingsDrawer = ({ active, panes }: { active: boolean; panes: Sett
   const [, prepare] = useState(0);
   useEffect(() => {
     // The other sections are built one by one while nothing else happens, so that the first look at each is at once.
-    const next = categories.find((category) => !visited.current.has(category.id));
+    const next = allSections.find((category) => !visited.current.has(category.id));
     if (!next || typeof window.requestIdleCallback !== "function") {
       return;
     }
@@ -73,38 +75,35 @@ export const SettingsDrawer = ({ active, panes }: { active: boolean; panes: Sett
       class={styles.frame}
       data-settings-drawer="frame"
       data-expanded={state.expanded ? "true" : "false"}
+      data-alone={state.alone ? "" : undefined}
       expandFrom={document.getElementById("gear")}
     >
       <aside class={styles.sidebar} data-settings-drawer="sidebar">
         <div class={styles.menu} data-settings-drawer="menu" data-focus-ground aria-label={t("common.settings")} ref={categoryMenu}>
           <i class={styles.plate} data-focus-drop aria-hidden="true" />
-          {categories.map((category, index) => (
-            <Fragment key={category.id}>
-              {categories[index - 1]?.group !== category.group && (
-                <h3 class={styles.railGroup}>{t(GROUP_NAMES[category.group])}</h3>
-              )}
-              <SettingsCategory
-                focusKey={"section:" + category.id}
-                expanded={state.category === category.id && state.expanded}
-                current={state.category === category.id}
-                icon={category.icon}
-                label={t(categoryText(category).title)}
-                inside={t(categoryText(category).inside)}
-                onSelect={() => drawer.set({ category: category.id, expanded: true })}
-              />
-            </Fragment>
+          {categories.map((category) => (
+            <SettingsCategory
+              key={category.id}
+              focusKey={"section:" + category.id}
+              expanded={state.category === category.id && state.expanded}
+              current={state.category === category.id}
+              icon={category.icon}
+              label={t(SECTION_TEXTS[category.id].title)}
+              inside={t(SECTION_TEXTS[category.id].inside)}
+              onSelect={() => drawer.set({ category: category.id, expanded: true })}
+            />
           ))}
         </div>
       </aside>
       <div class={styles.main} data-settings-drawer="main" ref={categoryContent}>
         <header class={styles.head}>
           <h2 class={styles.title} data-settings-title>
-            {section ? t(categoryText(section).title) : ""}
+            {section ? t(sectionText(section.id).title) : ""}
           </h2>
-          <span class={styles.hint}>{section ? t(categoryText(section).hint) : ""}</span>
+          <span class={styles.hint}>{section ? t(sectionText(section.id).hint) : ""}</span>
         </header>
         <div class={styles.scroll} data-settings-drawer="scroll" ref={categoryScroll}>
-          {categories.map((category) => (
+          {allSections.map((category) => (
             <section
               key={category.id}
               class={styles.pane}

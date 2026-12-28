@@ -79,6 +79,6 @@ test("where OK cannot install, it opens the page that tells more", async () => {
   await act(() => store.set({ ...noUpdate, latestVersion: "1.1.0", install: "pconly" }));
   fireEvent.click(screen.getByRole("button"));
   stop();
-  expect(opened).toHaveBeenCalledWith({ category: "about" });
+  expect(opened).toHaveBeenCalledWith({ category: "system" });
   expect(updates.install).not.toHaveBeenCalled();
 });

@@ -1,6 +1,6 @@
 import type { CameraEvent, CameraZoom } from "../../../shared/cameras/cameras";
 
-export const BUTTONS = ["zoom", "all", "log", "tune"] as const;
+export const BUTTONS = ["zoom", "all", "log", "tune", "settings"] as const;
 export type Button = (typeof BUTTONS)[number];
 
 export interface CamerasView {
@@ -14,6 +14,8 @@ export interface CamerasView {
   readonly line: number;
   /** What is played out of the log. */
   readonly play?: CameraEvent;
+  /** He asked for the settings of the cameras. */
+  readonly settings?: boolean;
   /** What is open at the side; its own keys are its own business. */
   readonly side?: "log" | "tune";
   readonly zoom?: CameraZoom;
@@ -43,6 +45,8 @@ const pressed = (view: CamerasView, button: Button): CamerasView => {
     }
     case "all":
       return { ...view, all: !view.all, zoom: undefined, bar: undefined };
+    case "settings":
+      return { ...view, settings: true };
     default:
       return { ...view, side: button, line: 0 };
   }

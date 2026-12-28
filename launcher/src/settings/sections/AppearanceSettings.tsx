@@ -1,4 +1,4 @@
-import { CalendarDays, Clock, Clock12, Droplets, Music2 } from "lucide-preact";
+import { Clock12, Droplets, Music2 } from "lucide-preact";
 
 import { useTranslation } from "../../shared/i18n/useTranslation";
 import { SOUND_KEY } from "../../shared/navigationSound/createNavigationSound";
@@ -6,9 +6,10 @@ import { GLASS_CLARITY } from "../../shared/turaif/turaifPainter";
 import { ChoiceGroup } from "../components/ChoiceGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
 import { SettingsGroup } from "../components/SettingsGroup/SettingsGroup";
-import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../types";
+
+import { LanguageSettings } from "./LanguageSettings";
 
 const HOURS = [
   { value: "12", labelKey: "sadu.clock12" },
@@ -34,33 +35,6 @@ export const AppearanceSettings = ({ settings, actions }: SettingsSectionProps) 
   return (
     <>
       <SettingsGroup>
-        <SettingsField title={t("sadu.homeTime")} icon={Clock} on={settings.showTime}>
-          <SettingsToggle
-            focusKey="home-time"
-            label={t("sadu.homeTime")}
-            checked={settings.showTime}
-            onChange={actions.setTimeVisible}
-          />
-        </SettingsField>
-        <SettingsField title={t("sadu.homeDates")} icon={CalendarDays} on={settings.showDate}>
-          <SettingsToggle
-            focusKey="home-dates"
-            label={t("sadu.homeDates")}
-            checked={settings.showDate}
-            onChange={actions.setDateVisible}
-          />
-        </SettingsField>
-      </SettingsGroup>
-      <SettingsGroup>
-        <SettingsField title={t("sadu.clockHours")} icon={Clock12} hidden={!settings.showTime}>
-          <ChoiceGroup
-            id="sadu-clock-hours"
-            label={t("sadu.clockHours")}
-            value={settings.timeFormat}
-            options={HOURS}
-            onSelect={(format) => actions.setTimeFormat(format)}
-          />
-        </SettingsField>
         <SettingsField title={t("sadu.glassClarity")} description={t("sadu.glassClarityHint")} icon={Droplets}>
           <ChoiceGroup
             id="sadu-glass-clarity"
@@ -79,6 +53,18 @@ export const AppearanceSettings = ({ settings, actions }: SettingsSectionProps) 
             onSelect={(saduSound) => change({ saduSound })}
           />
         </SettingsField>
+        <SettingsField title={t("sadu.clockHours")} icon={Clock12} hidden={!settings.showTime}>
+          <ChoiceGroup
+            id="sadu-clock-hours"
+            label={t("sadu.clockHours")}
+            value={settings.timeFormat}
+            options={HOURS}
+            onSelect={(format) => actions.setTimeFormat(format)}
+          />
+        </SettingsField>
+      </SettingsGroup>
+      <SettingsGroup>
+        <LanguageSettings language={settings.language} />
       </SettingsGroup>
     </>
   );

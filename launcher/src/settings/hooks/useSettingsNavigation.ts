@@ -158,14 +158,14 @@ export const useSettingsNavigation = (
         }
         if (code === K.BACK || code === K.ESC) {
           event.preventDefault();
-          flushSync(() => {
-            // From among the choices onto their row, from there to the sections.
-            if (navigation.leave()) {
-              navigation.focus();
-            } else {
-              drawer.set({ ...currentDrawer, expanded: false });
-            }
-          });
+          if (navigation.leave()) {
+            // From among the choices onto their row, from there to the sections, or back to the card.
+            flushSync(() => navigation.focus());
+          } else if (currentDrawer.alone) {
+            bridge.close();
+          } else {
+            flushSync(() => drawer.set({ ...currentDrawer, expanded: false }));
+          }
           return;
         }
         const role = current?.getAttribute("role");
@@ -193,7 +193,7 @@ export const useSettingsNavigation = (
             if (code === out && navigation.current() === current) {
               if (navigation.leave()) {
                 navigation.focus();
-              } else {
+              } else if (!currentDrawer.alone) {
                 drawer.set({ ...currentDrawer, expanded: false });
               }
             }

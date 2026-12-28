@@ -13,7 +13,6 @@ import { SettingsField } from "../../components/SettingsField/SettingsField";
 import { SettingsGroup } from "../../components/SettingsGroup/SettingsGroup";
 import { SettingsHint } from "../../components/SettingsHint/SettingsHint";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
-import { LanguageSettings } from "../LanguageSettings";
 
 import styles from "./AboutSettings.module.css";
 
@@ -46,7 +45,7 @@ const INSTALL_MESSAGES: Readonly<Record<LauncherUpdateInstall, MessageKey | null
 // read, which clears the gear dot on Home; the Home label stays until the update is installed.
 export const AboutSettings = ({ active }: { active: boolean }) => {
   const { updates, drawer, settings } = useSettingsEnvironment();
-  const { language, saduUpdateMode } = useStore(settings);
+  const { saduUpdateMode } = useStore(settings);
   const { t } = useTranslation();
   const { check, install, installedVersion, latestVersion, unread } = useStore(updates);
   const installable = Boolean(latestVersion) && install !== "unavailable" && install !== "pconly";
@@ -55,7 +54,7 @@ export const AboutSettings = ({ active }: { active: boolean }) => {
   const state = useStore(drawer);
   useEffect(() => {
     // Reopening Settings can collapse the drawer before this effect runs.
-    if (active && unread && state.category === "about" && state.expanded && drawer.getSnapshot() === state) {
+    if (active && unread && state.category === "system" && state.expanded && drawer.getSnapshot() === state) {
       updates.acknowledge();
     }
   }, [active, drawer, state, unread, updates]);
@@ -64,6 +63,7 @@ export const AboutSettings = ({ active }: { active: boolean }) => {
       <SettingsGroup>
         <SettingsField
           title={t("sadu.aboutVersion") + " " + installedVersion}
+          description={t("settings.about.licenseValue") + " · " + projectUrl}
           icon={RefreshCw}
           detailsHidden={!message}
           details={
@@ -95,31 +95,7 @@ export const AboutSettings = ({ active }: { active: boolean }) => {
             onSelect={(mode) => settings.update({ saduUpdateMode: mode })}
           />
         </SettingsField>
-        <LanguageSettings language={language} />
       </SettingsGroup>
-      <div class={styles.info}>
-        <p class={styles.lead}>{t("sadu.aboutLead")}</p>
-        <dl class={styles.facts} data-about-facts>
-          <dt class={styles.term}>{t("sadu.aboutVersion")}</dt>
-          <dd class={styles.definition}>
-            <bdi>{installedVersion}</bdi>
-          </dd>
-          {latestVersion && (
-            <>
-              <dt class={styles.term}>{t("settings.about.updateAvailable")}</dt>
-              <dd class={styles.definition} data-about-update>
-                <bdi>{latestVersion}</bdi>
-              </dd>
-            </>
-          )}
-          <dt class={styles.term}>{t("sadu.aboutBase")}</dt>
-          <dd class={styles.definition}>
-            <code>{projectUrl}</code>
-          </dd>
-          <dt class={styles.term}>{t("settings.about.licenseLabel")}</dt>
-          <dd class={styles.definition}>{t("settings.about.licenseValue")}</dd>
-        </dl>
-      </div>
     </>
   );
 };

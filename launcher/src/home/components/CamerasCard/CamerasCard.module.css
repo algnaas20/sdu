@@ -84,3 +84,33 @@
 .card[data-place="pair"] .camera + .camera {
   --camera-width: 200px;
 }
+
+/* No picture yet: what is missing, and that a press leads there. */
+.setup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  height: calc(var(--camera-width) * 9 / 16);
+  max-height: 280px;
+  color: var(--sadu-cream);
+  background: #0000003d;
+  text-align: center;
+
+  svg {
+    width: 54px;
+    height: 54px;
+    color: var(--sadu-gold);
+  }
+
+  strong {
+    margin: 16px 24px 6px;
+    font-size: 27px;
+    font-weight: 500;
+  }
+
+  small {
+    color: var(--sadu-cream-2);
+    font-size: 22px;
+  }
+}

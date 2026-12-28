@@ -10,8 +10,9 @@ import { AboutSettings } from "./sections/AboutSettings/AboutSettings";
 import { AppearanceSettings } from "./sections/AppearanceSettings";
 import { HomeAppsSettings } from "./sections/apps/HomeAppsSettings/HomeAppsSettings";
 import { CameraSettings } from "./sections/cameras/CameraSettings";
+import { HomeSettings } from "./sections/HomeSettings";
 import { IdleSettings } from "./sections/IdleSettings";
-import { CastingSettings } from "./sections/inputs/CastingSettings";
+import { DockInputs } from "./sections/inputs/DockInputs";
 import { InputSettings } from "./sections/inputs/InputSettings";
 import { MatchSettings } from "./sections/MatchSettings";
 import { PrayerSettings } from "./sections/PrayerSettings";
@@ -43,11 +44,11 @@ export const SettingsContent = memo(({ active }: { active: boolean }) => {
       <SettingsDrawer
         active={active}
         panes={{
-          appearance: () => <AppearanceSettings settings={settings} actions={actions} />,
+          home: (live) => <HomeSettings settings={settings} actions={actions} active={live} />,
+          look: () => <AppearanceSettings settings={settings} actions={actions} />,
           prayer: (live) => (
             <PrayerSettings
               settings={settings}
-              actions={actions}
               active={live}
               apps={apps}
               describeApp={services.describeApp}
@@ -55,35 +56,37 @@ export const SettingsContent = memo(({ active }: { active: boolean }) => {
           ),
           matches: (live) => <MatchSettings settings={settings} actions={actions} active={live} />,
           remote: () => <RemoteSettings settings={settings} />,
-          apps: (live) => (
-            <HomeAppsSettings
-              home={dock.apps}
-              slotsUsed={slotsUsed}
-              apps={apps}
-              actions={actions}
-              active={live}
-              describeApp={services.describeApp}
-              fireplaceId={services.config.FIREPLACE_ID}
-            />
-          ),
-          system: (live) => <SystemSettings settings={settings} actions={actions} active={live} />,
-          about: (live) => <AboutSettings active={live} />,
-          cameras: (live) => (
-            <CameraSettings settings={settings} active={live} apps={apps} describeApp={services.describeApp} />
-          ),
-          idle: () => <IdleSettings settings={settings} actions={actions} />,
-          sources: (live) => (
+          dock: (live) => (
             <>
-              <InputSettings
+              <DockInputs
                 settings={settings}
                 actions={actions}
                 inputs={inputs}
                 selectedPorts={dock.ports}
                 slotsUsed={slotsUsed}
               />
-              <CastingSettings active={live} />
+              <HomeAppsSettings
+                home={dock.apps}
+                slotsUsed={slotsUsed}
+                apps={apps}
+                actions={actions}
+                active={live}
+                describeApp={services.describeApp}
+                fireplaceId={services.config.FIREPLACE_ID}
+              />
+              <InputSettings settings={settings} actions={actions} inputs={inputs} active={live} />
             </>
           ),
+          system: (live) => (
+            <>
+              <AboutSettings active={live} />
+              <SystemSettings settings={settings} actions={actions} active={live} />
+            </>
+          ),
+          cameras: (live) => (
+            <CameraSettings settings={settings} active={live} apps={apps} describeApp={services.describeApp} />
+          ),
+          idle: () => <IdleSettings settings={settings} actions={actions} />,
         }}
       />
       <SettingsNavigation active={active} layout={layout} />

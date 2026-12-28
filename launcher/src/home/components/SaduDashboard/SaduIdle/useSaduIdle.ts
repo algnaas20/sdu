@@ -20,7 +20,10 @@ export const useSaduIdle = ({
   enabled,
   minutes,
   mediaPlaying,
+  busy = false,
 }: {
+  /** A camera fills the screen, or a prayer is called: the wait begins anew when that is over, without a key. */
+  busy?: boolean;
   enabled: boolean;
   mediaPlaying(): boolean;
   minutes: number;
@@ -29,7 +32,7 @@ export const useSaduIdle = ({
   const reasonNow = useRef<IdleReason>();
   reasonNow.current = reason;
   const latestPlaying = useRef(mediaPlaying);
-  latestPlaying.current = mediaPlaying;
+  latestPlaying.current = () => busy || mediaPlaying();
   const returning = useRef(0);
   const shownAt = useRef(0);
   /** Starts the wait of Home left alone again; set while the owner has the idle screen on. */
@@ -93,6 +96,13 @@ export const useSaduIdle = ({
       unsubscribeFireplace?.();
     };
   }, [enabled, minutes]);
+
+  // The Back that closed a camera came while it was still there: nothing else would start the wait.
+  useEffect(() => {
+    if (!busy) {
+      restart.current?.();
+    }
+  }, [busy]);
 
   // Android: SDU left the screen (another app, its own key on the remote) or the Home key called it to the front.
   useEffect(() => {

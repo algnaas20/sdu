@@ -59,7 +59,7 @@ export const SaduUpdateNotice = ({ env }: { env: HomeEnvironment }) => {
     if (!version) {
       return;
     }
-    const press = () => (pressable ? updates.install() : openSettingsAt({ category: "about" }));
+    const press = () => (pressable ? updates.install() : openSettingsAt({ category: "system" }));
     window.addEventListener(UPDATE_EVENT, press);
     return () => window.removeEventListener(UPDATE_EVENT, press);
   }, [pressable, updates, version]);

@@ -46,12 +46,15 @@ export const CamerasPage = ({
   now,
   onClose,
   onPreferences,
+  onSettings,
 }: {
   cameras: readonly Camera[];
   first: number;
   now: number;
   onClose(): void;
   onPreferences(change: Partial<TunePreferences>): void;
+  /** To the settings of all cameras, from this one. */
+  onSettings(channel: number): void;
   preferences: TunePreferences;
 }) => {
   const { t } = useTranslation();
@@ -108,6 +111,8 @@ export const CamerasPage = ({
       const next = turnCameras(before, event, cameras.length, seen);
       if (!next) {
         onClose();
+      } else if (next.settings) {
+        onSettings(cameras[next.at].channel);
       } else if (before.side === "tune" && next.side === "tune") {
         tuneKeys.current?.(event.key);
       } else {
@@ -116,7 +121,7 @@ export const CamerasPage = ({
     };
     window.addEventListener("keydown", handle, true);
     return () => window.removeEventListener("keydown", handle, true);
-  }, [cameras.length, onClose]);
+  }, [cameras, onClose, onSettings]);
 
   const played = view.play;
   const one =

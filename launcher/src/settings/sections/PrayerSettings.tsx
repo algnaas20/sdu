@@ -1,4 +1,4 @@
-import { AudioLines, CloudSun, Moon, Sunset } from "lucide-preact";
+import { AudioLines, Moon } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 
 import type { InstalledApp } from "../../contracts/launcher";
@@ -14,11 +14,9 @@ import { ChoiceOption } from "../components/ChoiceOption/ChoiceOption";
 import { ControlGroup } from "../components/ControlGroup/ControlGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
 import { SettingsGroup } from "../components/SettingsGroup/SettingsGroup";
-import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps, SettingsServices } from "../types";
 
-import { SaduCityField } from "./home/SaduCityField";
 import { IdlePermission } from "./IdlePermission";
 import styles from "./PrayerSettings.module.css";
 
@@ -46,14 +44,13 @@ const useKept = (adhan: Adhan, wanted: boolean) => {
   return kept;
 };
 
-/** Everything about the prayers and the weather: the city both follow, the notice and the adhan, the Hijri date. */
+/** What belongs to the prayer card: the notice, the adhan and the Hijri date. The city is set for all of Home, in the gear. */
 export const PrayerSettings = ({
   settings,
-  actions,
   active,
   apps,
   describeApp,
-}: SettingsSectionProps & {
+}: Pick<SettingsSectionProps, "settings"> & {
   active: boolean;
   apps: readonly InstalledApp[];
   describeApp: SettingsServices["describeApp"];
@@ -72,9 +69,6 @@ export const PrayerSettings = ({
   };
   return (
     <>
-      <SettingsGroup>
-        <SaduCityField settings={settings} actions={actions} active={active} />
-      </SettingsGroup>
       <AlertsField
         id="prayer-alerts"
         title={t("prayer.alerts")}
@@ -144,24 +138,6 @@ export const PrayerSettings = ({
             value={String(settings.saduHijriShift)}
             options={HIJRI_SHIFTS}
             onSelect={(days) => change({ saduHijriShift: Number(days) })}
-          />
-        </SettingsField>
-      </SettingsGroup>
-      <SettingsGroup>
-        <SettingsField title={t("sadu.homePrayer")} icon={Sunset} on={settings.saduShowPrayer}>
-          <SettingsToggle
-            focusKey="home-prayer"
-            label={t("sadu.homePrayer")}
-            checked={settings.saduShowPrayer}
-            onChange={actions.setSaduShowPrayer}
-          />
-        </SettingsField>
-        <SettingsField title={t("sadu.homeWeather")} icon={CloudSun} on={settings.showWeather}>
-          <SettingsToggle
-            focusKey="home-weather"
-            label={t("sadu.homeWeather")}
-            checked={settings.showWeather}
-            onChange={actions.setWeatherVisible}
           />
         </SettingsField>
       </SettingsGroup>

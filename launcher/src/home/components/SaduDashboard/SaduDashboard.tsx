@@ -21,14 +21,13 @@ import { openSettingsAt, type SettingsPlace } from "../../../shared/settingsAt";
 import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
 import { tvSystem } from "../../../shared/tvSystem";
 import type { HomeEnvironment } from "../../types";
-import { cameraOfKey } from "../CamerasCard/cameraKeys";
+import { CAMERA_SETUP_KEY, cameraKey, cameraOfKey } from "../CamerasCard/cameraKeys";
 import { CamerasCard } from "../CamerasCard/CamerasCard";
 import { CamerasPage } from "../CamerasPage/CamerasPage";
 import { HomeControl } from "../HomeControl/HomeControl";
 import { PrayerCall } from "../PrayerCall/PrayerCall";
 import { usePrayerPlan } from "../PrayerCall/usePrayerPlan";
 
-import { type CardChoice, matchChoices, prayerChoices, weatherChoices } from "./cardChoices";
 import { CardSettings } from "./CardSettings";
 import {
   calledOff,
@@ -104,6 +103,8 @@ export const SaduDashboard = memo(
     setHijriShift(hijriShift);
     const now = useStore(env.status.time);
     const preferences = useStore(env.settings);
+    // The camera that fills the screen.
+    const [camera, setCamera] = useState<number>();
     // A prayer is being called on the page.
     const [calling, setCalling] = useState(false);
     const inputPlayback = useStoreSelector(env.runtime.inputs, (snapshot) => snapshot.playback);
@@ -114,10 +115,12 @@ export const SaduDashboard = memo(
     } = useSaduIdle({
       enabled: preferences.saduIdleEnabled,
       minutes: preferences.saduIdleMinutes,
-      mediaPlaying: () => camera !== undefined || calling || isMediaPlaying(inputPlayback),
+      busy: camera !== undefined || calling,
+      mediaPlaying: () => isMediaPlaying(inputPlayback),
     });
     const recorder = useCameras();
-    const plan = usePrayerPlan(preferences, now);
+    // The card is off: so is all that belongs to it.
+    const plan = usePrayerPlan(preferences.saduShowPrayer ? preferences : { ...preferences, saduPrayerAlerts: "off" }, now);
     // What may lie over the cameras of Home: the menu of an app, and the first question of all.
     const covered =
       useStoreSelector(env.state, (state) => state.menu !== null) || preferences.saduSound === null || (calling && tvSystem().cameras?.outside);
@@ -125,8 +128,8 @@ export const SaduDashboard = memo(
     const barred = recorder.status === "refused" || recorder.status === "locked";
     const cameras =
       preferences.saduCameras && !barred ? shownCameras(recorder.cameras, preferences.saduCameraHidden) : [];
-    // The camera that fills the screen.
-    const [camera, setCamera] = useState<number>();
+    // Turned on, and nothing to be seen yet: the card says what is missing and leads there.
+    const unlinked = preferences.saduCameras && tvSystem().cameras !== undefined && !cameras.length;
     const matchKeys = useRef<(key: string) => boolean>(null);
     // The card whose details are on screen; it outlives `card` while the sheet shrinks back.
     const [shown, setShown] = useState<Card>();
@@ -167,7 +170,14 @@ export const SaduDashboard = memo(
       return key === "sadu-weather" ? t("sadu.weatherOf", { city: saduCityName() }) : teamTitle(teamSlot(key));
     };
     useEffect(() => {
-      const press = (event: Event) => setCamera((shownNow) => cameraOfKey((event as CustomEvent<string>).detail) ?? shownNow);
+      const press = (event: Event) => {
+        const key = (event as CustomEvent<string>).detail;
+        if (key === CAMERA_SETUP_KEY) {
+          openSettingsAt({ category: "cameras" });
+        } else {
+          setCamera((shownNow) => cameraOfKey(key) ?? shownNow);
+        }
+      };
       // A notice over an app was answered, now or while the page was still starting.
       const notice = () => {
         const wanted = tvSystem().cameras?.wanted?.();
@@ -232,13 +242,9 @@ export const SaduDashboard = memo(
     const close = useRef<HTMLButtonElement>(null);
     /** Where the settings open once the sheet has gone back into its card. */
     const settingsAfter = useRef<SettingsPlace>();
-    const press = (choice: CardChoice) => {
-      if ("change" in choice.press) {
-        env.settings.update(choice.press.change);
-      } else {
-        settingsAfter.current = choice.press.open;
-        onClose();
-      }
+    const settle = (place: SettingsPlace) => {
+      settingsAfter.current = place;
+      onClose();
     };
     const fixtures = preferences.saduTeams.map((_, slot) => upcomingMatches(data.fixtures?.[slot], now));
     // When two of the teams meet, the second one's row shows its following game instead of a copy.
@@ -411,7 +417,7 @@ export const SaduDashboard = memo(
         } else if (teamSlot(card) >= 0) {
           matchKeys.current?.(event.key);
         } else {
-          stepCard(event.key, document.documentElement.dir === "rtl");
+          stepCard(event.key);
         }
       };
       window.addEventListener("keydown", handle, true);
@@ -431,7 +437,7 @@ export const SaduDashboard = memo(
       <>
         <section
           class={styles.dashboard}
-          data-cameras={cameras.length ? preferences.saduCameraPlace : undefined}
+          data-cameras={cameras.length || unlinked ? preferences.saduCameraPlace : undefined}
           aria-label={t("sadu.dashboard")}
           aria-hidden={!visible}
         >
@@ -448,8 +454,9 @@ export const SaduDashboard = memo(
               </HomeControl>
             )}
           </div>
-          {cameras.length > 0 && (
+          {(cameras.length > 0 || unlinked) && (
             <CamerasCard
+              status={recorder.status}
               env={env}
               cameras={cameras}
               names={preferences.saduCameraNames}
@@ -590,6 +597,10 @@ export const SaduDashboard = memo(
             first={camera}
             now={now}
             onClose={closeCamera}
+            onSettings={(channel) => {
+              setCamera(undefined);
+              openSettingsAt({ back: cameraKey(channel), category: "cameras" });
+            }}
           />
         )}
         <DetailSheet
@@ -616,9 +627,14 @@ export const SaduDashboard = memo(
                 </span>
               </div>
               <div class={styles.ways}>
-                {/* The weather fills its sheet; its one setting stands beside the way out. */}
+                {shown === "sadu-prayer" && (
+                  <CardSettings onPress={() => settle({ back: shown, category: "prayer" })} />
+                )}
                 {shown === "sadu-weather" && (
-                  <CardSettings beside choices={weatherChoices(saduCityName())} onPress={press} />
+                  <CardSettings
+                    label={t("sadu.city")}
+                    onPress={() => settle({ category: "home", key: "sadu-city:change" })}
+                  />
                 )}
                 <button ref={close} class={styles.back} data-card-stop="out" onClick={onClose}>
                   {t("sadu.back")}
@@ -643,12 +659,9 @@ export const SaduDashboard = memo(
               upcoming={fixtures[teamSlot(shown)] ?? []}
               unknown={!data.fixtures || data.unknown?.[teamSlot(shown)]}
               first={rows[teamSlot(shown)]?.id}
-              choices={matchChoices(preferences, language === "ar")}
-              onChoice={press}
+              teams={preferences.saduTeams.map((_, slot) => teamTitle(slot))}
+              onSettings={() => settle({ back: shown, category: "matches" })}
             />
-          )}
-          {shown === "sadu-prayer" && (
-            <CardSettings choices={prayerChoices(preferences, saduCityName())} onPress={press} />
           )}
         </DetailSheet>
         <PrayerCall plan={plan} onCalling={setCalling} />

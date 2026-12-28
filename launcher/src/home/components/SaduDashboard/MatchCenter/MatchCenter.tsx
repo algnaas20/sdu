@@ -5,7 +5,6 @@ import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } fro
 import type { SaduTeam } from "../../../../contracts/preferences";
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
 import { Icon } from "../../../../shared/icons/Icon/Icon";
-import type { CardChoice } from "../cardChoices";
 import {
   calledOff,
   displayScore,
@@ -33,7 +32,6 @@ import { MatchSummary } from "./MatchSummary";
 import type { Opened, TeamRef } from "./opened";
 import { PlayerCard } from "./PlayerCard";
 import { Scorers } from "./Scorers";
-import { Stop } from "./Stop";
 import { type Arrow, entryOf, focusStop, nextStop, stopsIn } from "./stops";
 import { TeamGames } from "./TeamGames";
 import { TieRow } from "./TieRow";
@@ -74,17 +72,18 @@ export const MatchCenter = ({
   first,
   keys,
   unknown = false,
-  choices: own,
-  onChoice,
+  teams: followed,
+  onSettings,
 }: {
-  /** The settings of this card, in a section of their own. */
-  choices: readonly CardChoice[];
   /** The game the card showed when it was opened. */
   first?: string;
   /** Takes a key of the remote; false when the sheet has nothing left to go back from. */
   keys: Ref<(key: string) => boolean>;
-  onChoice(choice: CardChoice): void;
+  /** The settings of this card, which stand last among its sections. */
+  onSettings(): void;
   team: SaduTeam;
+  /** The teams he follows, by name. */
+  teams: readonly string[];
   /** The team's games have not come yet: that is not the same as having none. */
   unknown?: boolean;
   upcoming: readonly Match[];
@@ -264,6 +263,8 @@ export const MatchCenter = ({
     if (arrow === "ArrowUp" || arrow === "ArrowDown") {
       const next = sections[sections.indexOf(section) + (arrow === "ArrowDown" ? 1 : -1)] as Section | undefined;
       choose(next ?? section);
+    } else if (section === "settings" && (key === "Enter" || arrow === into)) {
+      onSettings();
     } else if ((key === "Enter" || arrow === into) && shown) {
       const entry = entryOf(shown);
       if (entry) {
@@ -451,13 +452,9 @@ export const MatchCenter = ({
                 )}
               </Lines>
             )}
-            {section === "settings" &&
-              own.map((choice) => (
-                <Stop key={choice.id} class={styles.choiceRow} onPress={() => onChoice(choice)}>
-                  <strong>{t(choice.title)}</strong>
-                  {choice.value && <b>{"keys" in choice.value ? choice.value.keys.map((key) => t(key)).join(" · ") : <bdi>{choice.value.text}</bdi>}</b>}
-                </Stop>
-              ))}
+            {section === "settings" && (
+              <p class={styles.note}>{t("sadu.followed", { teams: followed.join(t("sadu.listComma")) })}</p>
+            )}
             {section === "cup" && (
               <CupRounds
                 choices={choices.current}

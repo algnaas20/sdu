@@ -1,9 +1,8 @@
 import {
   AppWindow,
-  Cable,
   Cctv,
+  Droplets,
   Gauge,
-  Info,
   LayoutDashboard,
   MoonStar,
   Sunset,
@@ -11,46 +10,48 @@ import {
   Trophy,
 } from "lucide-preact";
 
-import { tvSystem } from "../../shared/tvSystem";
-// Only the sections that drive the Sadu home. Older panes (themes, wallpapers, header clock, weather city,
-// language) are not shown: the Sadu home ignores them, and their stored values stay untouched.
-// In the order he meets the things: the cards of Home from the top, what he opens, the TV itself. Each one says under
-// its name what is in it.
+// What the gear holds: few sections, and nothing twice. The cards of Home are only turned on and off here; what belongs to
+// a card is set inside it (`cardSections`), in the same panel, without the list of sections beside it.
 export const categories = [
-  { id: "appearance", group: "home", icon: LayoutDashboard },
-  { id: "prayer", group: "home", icon: Sunset },
-  { id: "matches", group: "home", icon: Trophy },
-  { id: "cameras", group: "home", icon: Cctv },
-  { id: "apps", group: "open", icon: AppWindow },
-  { id: "sources", group: "open", icon: Cable },
-  { id: "remote", group: "tv", icon: TabletSmartphone },
-  { id: "idle", group: "tv", icon: MoonStar },
-  { id: "system", group: "tv", icon: Gauge },
-  { id: "about", group: "tv", icon: Info },
+  { id: "home", icon: LayoutDashboard },
+  { id: "look", icon: Droplets },
+  { id: "dock", icon: AppWindow },
+  { id: "idle", icon: MoonStar },
+  { id: "remote", icon: TabletSmartphone },
+  { id: "system", icon: Gauge },
 ] as const;
-export type VisibleCategory = (typeof categories)[number]["id"];
-export const GROUP_NAMES = { home: "gear.home", open: "gear.open", tv: "gear.tv" } as const;
+export const cardSections = [
+  { id: "prayer", icon: Sunset },
+  { id: "matches", icon: Trophy },
+  { id: "cameras", icon: Cctv },
+] as const;
+export type GearSection = (typeof categories)[number]["id"];
+export type CardSection = (typeof cardSections)[number]["id"];
+export type VisibleCategory = CardSection | GearSection;
+export const allSections = [...categories, ...cardSections];
+export const inGear = (id: string): id is GearSection => categories.some((category) => category.id === id);
 
 /** Its name, what is in it, and what it is for. */
-const TEXTS = {
-  appearance: { title: "gear.appearance", inside: "gear.appearance.in", hint: "gear.appearance.hint" },
-  prayer: { title: "gear.prayer", inside: "gear.prayer.in", hint: "gear.prayer.hint" },
-  matches: { title: "gear.matches", inside: "gear.matches.in", hint: "gear.matches.hint" },
-  cameras: { title: "gear.cameras", inside: "gear.cameras.in", hint: "gear.cameras.hint" },
-  apps: { title: "gear.apps", inside: "gear.apps.in", hint: "gear.apps.hint" },
-  sources: { title: "gear.sources", inside: "gear.sources.in", hint: "gear.sources.hint" },
-  remote: { title: "gear.remote", inside: "gear.remote.in", hint: "gear.remote.hint" },
+export const SECTION_TEXTS = {
+  home: { title: "gear.home", inside: "gear.home.in", hint: "gear.home.hint" },
+  look: { title: "gear.look", inside: "gear.look.in", hint: "gear.look.hint" },
+  dock: { title: "gear.dock", inside: "gear.dock.in", hint: "gear.dock.hint" },
   idle: { title: "gear.idle", inside: "gear.idle.in", hint: "gear.idle.hint" },
+  remote: { title: "gear.remote", inside: "gear.remote.in", hint: "gear.remote.hint" },
   system: { title: "gear.system", inside: "gear.system.in", hint: "gear.system.hint" },
-  speed: { title: "gear.speed", inside: "gear.speed.in", hint: "gear.speed.hint" },
-  about: { title: "gear.about", inside: "gear.about.in", hint: "gear.about.hint" },
 } as const;
-/** A TV that is no Samsung has no picture for each app. */
-export const categoryText = ({ id }: { readonly id: VisibleCategory }) =>
-  TEXTS[id === "system" && !tvSystem().samsungFeatures ? "speed" : id];
+export const CARD_TEXTS = {
+  prayer: { title: "gear.prayer", hint: "gear.prayer.hint" },
+  matches: { title: "gear.matches", hint: "gear.matches.hint" },
+  cameras: { title: "gear.cameras", hint: "gear.cameras.hint" },
+} as const;
+export const sectionText = (id: VisibleCategory) => (inGear(id) ? SECTION_TEXTS[id] : CARD_TEXTS[id]);
+
 // Retired panes keep their ids so their (unmounted) components still type-check.
 export type Category = VisibleCategory | "language" | "status" | "weather";
 export interface SettingsDrawerState {
+  /** Opened from its card of Home: no list of sections, and Back leads out to the card. */
+  alone?: boolean;
   category: Category;
   expanded: boolean;
 }

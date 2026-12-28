@@ -7,7 +7,7 @@ import { focusControl } from "../../shared/navigation/focusControl";
 import { type Arrow, type Box, straightStep } from "../../shared/navigation/straightStep";
 import { createStore } from "../../shared/state/createStore";
 import { tvSystem } from "../../shared/tvSystem";
-import { cameraOfKey } from "../components/CamerasCard/cameraKeys";
+import { CAMERA_SETUP_KEY, cameraOfKey } from "../components/CamerasCard/cameraKeys";
 import { TEAM_KEYS } from "../components/SaduDashboard/teamKeys";
 import { ADD_APPS_KEY } from "../homeControls";
 import {
@@ -123,7 +123,7 @@ export const createHomeController = (
   let started = false;
   let navigated = false;
   let saduFocusSet = false;
-  const cameraKeys = () => [...nodes.keys()].filter((key) => cameraOfKey(key) !== undefined);
+  const cameraKeys = () => [...nodes.keys()].filter((key) => key === CAMERA_SETUP_KEY || cameraOfKey(key) !== undefined);
   const ARROWS: Readonly<Partial<Record<number, Arrow>>> = {
     [runtime.config.KEY.LEFT]: "left",
     [runtime.config.KEY.RIGHT]: "right",

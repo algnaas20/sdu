@@ -1,30 +1,30 @@
-import { Eye, EyeOff, Heading, Pin, Tv } from "lucide-preact";
+import { Eye, EyeOff, Heading, Tv } from "lucide-preact";
 
 import type { InputOption } from "../../../contracts/launcher";
-import { SADU_HOME_LIMIT } from "../../../home/saduApps";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { tvSystem } from "../../../shared/tvSystem";
 import { LockedSettings } from "../../components/LockedSettings/LockedSettings";
 import { SettingsField } from "../../components/SettingsField/SettingsField";
 import { SettingsGroup } from "../../components/SettingsGroup/SettingsGroup";
+import { SettingsMore } from "../../components/SettingsMore/SettingsMore";
 import { SettingsToggle } from "../../components/SettingsToggle/SettingsToggle";
 import type { SettingsSectionProps } from "../../types";
 
+import { CastingSettings } from "./CastingSettings";
 import { InputName } from "./InputName";
 import { IpControlProbe } from "./IpControlProbe";
 
 interface Props extends SettingsSectionProps {
   inputs: readonly InputOption[];
-  selectedPorts?: readonly string[];
-  slotsUsed?: number;
 }
 
-export const InputSettings = ({ settings, actions, inputs, selectedPorts, slotsUsed = 0 }: Props) => {
+/** What few change about them, and the phone's picture on the TV: under one row. */
+export const InputSettings = ({ settings, actions, inputs, active }: Props & { active: boolean }) => {
   const { t } = useTranslation();
   // The live TV card and IP Remote are Samsung's: an Android TV lists its own TV app among the apps.
   const samsung = tvSystem().samsungFeatures;
   return (
-    <>
+    <SettingsMore id="inputs-more" title={t("gear.inputsMore")} description={t("gear.inputsMoreHint")}>
       <SettingsGroup>
         {samsung && (
           <SettingsField
@@ -91,30 +91,6 @@ export const InputSettings = ({ settings, actions, inputs, selectedPorts, slotsU
             );
           })}
       </SettingsGroup>
-      <SettingsGroup label={t("sadu.sourcePins")}>
-        {inputs.map((input) => {
-          const pinned = selectedPorts
-            ? selectedPorts.includes(input.port)
-            : (settings.saduSourcePins[input.port] ?? input.connected ?? false);
-          return (
-            <SettingsField
-              key={input.port}
-              title={settings.inputNames[input.port] || input.placeholder || input.port}
-              description={t("sadu.sourcePinsHint")}
-              icon={Pin}
-              on={pinned}
-            >
-              <SettingsToggle
-                focusKey={"sadu-pin:" + input.port}
-                label={t("sadu.pinSource", { port: input.port })}
-                checked={pinned}
-                disabled={Boolean(selectedPorts && !pinned && slotsUsed >= SADU_HOME_LIMIT)}
-                onChange={(value) => actions.setSaduSourcePin(input.port, value)}
-              />
-            </SettingsField>
-          );
-        })}
-      </SettingsGroup>
       <SettingsGroup id="input-names" label={t("inputs.names")}>
         {inputs.map((input) => (
           <InputName key={input.port} {...input} name={settings.inputNames[input.port]} actions={actions} />
@@ -125,6 +101,7 @@ export const InputSettings = ({ settings, actions, inputs, selectedPorts, slotsU
           <IpControlProbe />
         </LockedSettings>
       )}
-    </>
+      <CastingSettings active={active} />
+    </SettingsMore>
   );
 };

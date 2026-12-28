@@ -11,9 +11,10 @@ import { createNavigation } from "../shared/navigation/createNavigation";
 import { focusControl } from "../shared/navigation/focusControl";
 import { glideScroll } from "../shared/navigation/glideScroll";
 import { restingPlace } from "../shared/navigation/restingPlace";
-import { onSettingsAt } from "../shared/settingsAt";
+import { onSettingsAt, openCard } from "../shared/settingsAt";
 import { createStore } from "../shared/state/createStore";
 
+import { inGear } from "./layout/categories";
 import { createSettingsBridge } from "./services/createSettingsBridge";
 import { createSettingsInventory } from "./services/createSettingsInventory";
 import { createSettingsServices } from "./services/createSettingsServices";
@@ -40,14 +41,14 @@ export const mountSettings = (
   const actions = createSettingsActions(settings, services, flushSync);
   const root = createRef<HTMLDivElement>();
   const drawer = createStore<import("./layout/categories").SettingsDrawerState>({
-    category: "appearance",
+    category: "home",
     expanded: false,
   });
   // Settings always open on the category list: collapse a drawer that was closed while expanded.
   const bridge = createSettingsBridge(view, services, flushSync, Date.now, () => {
     const current = drawer.getSnapshot();
-    if (current.expanded) {
-      drawer.set({ ...current, expanded: false });
+    if (current.expanded || current.alone) {
+      drawer.set({ category: inGear(current.category) ? current.category : "home", expanded: false });
     }
   });
   const categoryMenu = createRef<HTMLDivElement>();
@@ -93,16 +94,29 @@ export const mountSettings = (
     panes: new Map(),
   };
   // From a card of Home, straight to one row.
-  const stopListening = onSettingsAt(({ category, key }) => {
+  let card: string | undefined;
+  const stopListening = onSettingsAt(({ back, category, key }) => {
     bridge.open();
     bridge.focus();
-    flushSync(() => drawer.set({ category, expanded: true }));
-    if (key) {
-      navigation.select(key);
+    card = back;
+    flushSync(() => drawer.set({ alone: !inGear(category), category, expanded: true }));
+    // A section that is drawn for the first time now has its rows only from here on.
+    const row = key ?? navigation.firstKey(environment.panes.get(category));
+    if (row) {
+      navigation.select(row);
       navigation.focus();
     }
   });
+  const stopWatching = view.subscribe(() => {
+    if (!view.getSnapshot().open && card) {
+      // Through with them: the card he came from is there again.
+      const key = card;
+      card = undefined;
+      window.setTimeout(() => openCard(key), 0);
+    }
+  });
   const home = () => {
+    card = undefined;
     if (bridge.isOpen()) {
       bridge.close();
     }
@@ -111,6 +125,7 @@ export const mountSettings = (
   const dispose = () => {
     window.removeEventListener("sdu-home", home);
     stopListening();
+    stopWatching();
     render(null, mount);
     inventory.dispose();
   };

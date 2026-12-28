@@ -1,4 +1,4 @@
-import { Cctv, LayoutGrid, Play } from "lucide-preact";
+import { LayoutGrid, Play } from "lucide-preact";
 
 import type { InstalledApp } from "../../../contracts/launcher";
 import { CAMERA_PLACES, type CameraPlace } from "../../../shared/cameras/cameras";
@@ -11,7 +11,6 @@ import { ChoiceOption } from "../../components/ChoiceOption/ChoiceOption";
 import { ControlGroup } from "../../components/ControlGroup/ControlGroup";
 import { SettingsField } from "../../components/SettingsField/SettingsField";
 import { SettingsGroup } from "../../components/SettingsGroup/SettingsGroup";
-import { SettingsToggle } from "../../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps, SettingsServices } from "../../types";
 
@@ -26,7 +25,7 @@ const PLACE_NAMES = {
 } as const;
 const PLACES = CAMERA_PLACES.map((place) => ({ value: place, labelKey: PLACE_NAMES[place] }));
 
-/** The owner's security cameras: off until he turns them on and links his own recorder. */
+/** What belongs to the cameras: the recorder, what they tell him, and which of them stand where on Home. */
 export const CameraSettings = ({
   settings,
   active,
@@ -43,32 +42,6 @@ export const CameraSettings = ({
   const linked = recorder.cameras.length > 0;
   return (
     <>
-      <SettingsGroup>
-        <SettingsField
-          title={t("cameras.onHome")}
-          description={t("cameras.onHomeHint")}
-          icon={Cctv}
-          on={settings.saduCameras}
-        >
-          <SettingsToggle
-            focusKey="cameras-on"
-            label={t("cameras.onHome")}
-            checked={settings.saduCameras}
-            onChange={(saduCameras) => store.update({ saduCameras })}
-          />
-        </SettingsField>
-        {settings.saduCameras && (
-          <SettingsField title={t("cameras.place")} icon={LayoutGrid}>
-            <ChoiceGroup<CameraPlace>
-              id="cameras-place"
-              label={t("cameras.place")}
-              value={settings.saduCameraPlace}
-              options={PLACES}
-              onSelect={(saduCameraPlace) => store.update({ saduCameraPlace })}
-            />
-          </SettingsField>
-        )}
-      </SettingsGroup>
       <RecorderField recorder={recorder} active={active} />
       {linked && (
         <SettingsGroup>
@@ -116,6 +89,19 @@ export const CameraSettings = ({
           </SettingsField>
         )}
       </AlertsField>
+      {linked && (
+        <SettingsGroup>
+          <SettingsField title={t("cameras.place")} icon={LayoutGrid}>
+            <ChoiceGroup<CameraPlace>
+              id="cameras-place"
+              label={t("cameras.place")}
+              value={settings.saduCameraPlace}
+              options={PLACES}
+              onSelect={(saduCameraPlace) => store.update({ saduCameraPlace })}
+            />
+          </SettingsField>
+        </SettingsGroup>
+      )}
     </>
   );
 };
