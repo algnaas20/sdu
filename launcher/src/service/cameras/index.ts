@@ -5,7 +5,8 @@ import type { DiagnosticsStorageHost } from "../../diagnostics/service/openDiagn
 import type { CameraChoice, CameraEvent, CameraState } from "../../shared/cameras/cameras";
 import openHomeStore from "../openHomeStore";
 
-import { addEvent, readEvent, type Seen } from "./events";
+import { createAbout } from "./about";
+import { addEvent, caresFor, readEvent, type Seen } from "./events";
 import { openPhone, type Typed, typedOf } from "./phone";
 import { createRecorder, findRecorders, isRecorder, type Recorder, RecorderError } from "./recorder";
 import { keptPath, livePath, openStream } from "./stream";
@@ -74,6 +75,8 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
   let notices: (() => void)[] = [];
   const told: Record<string, number> = {};
   let homeAsked = 0;
+  /** Which way gives the larger stills, once it is known (recorder.ts). */
+  let largeFrom: number | undefined;
   let opened: { channel: number; id: number } | undefined;
   let stopped = false;
 
@@ -224,12 +227,14 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     }
     keep();
     changed();
-    const care = choice.cares[String(seen.channel)] ?? "both";
+    // Something that only moved is told of once for all that goes on at that camera; a person or a car by themselves.
     const name = seen.channel + seen.kind;
-    if (seen.kind === "motion" || (care !== "both" && care !== seen.kind) || now - (told[name] || 0) < QUIET_MS) {
+    const last = seen.kind === "motion" ? told[String(seen.channel)] : told[name];
+    if (!caresFor(choice.cares[String(seen.channel)], seen.kind) || now - (last || 0) < QUIET_MS) {
       return;
     }
     told[name] = now;
+    told[String(seen.channel)] = now;
     tell(seen);
   };
   const listen = async (mine: number) => {
@@ -352,7 +357,9 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     list.push(once);
   };
 
+  const shown = () => state.cameras.filter((camera) => camera.online).map((camera) => camera.channel);
   const command = async (name: string, body: Record<string, unknown>): Promise<unknown> => {
+    const about = recorder && !barred() ? createAbout(createRecorder(recorder).ask) : undefined;
     switch (name) {
       case "choice": {
         const next = body as unknown as CameraChoice;
@@ -401,6 +408,12 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
         phone?.close();
         phone = body.on === true ? openPhone(link, changed) : undefined;
         return {};
+      case "about":
+        return about ? about.about(shown()) : undefined;
+      case "clips":
+        return { clips: about ? await about.clips(shown(), Number(body.from), Number(body.to)) : [] };
+      case "watch":
+        return { taken: about ? await about.watch(Number(body.channel)) : false };
       case "tunes":
         return recorder ? createRecorder(recorder).tunes(Number(body.channel)) : {};
       case "tune":
@@ -485,8 +498,15 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
           answer();
         }
       } else if (name === "still" && recorder && !barred()) {
-        createRecorder(recorder)
-          .still(Number(query.channel))
+        const asks = createRecorder(recorder);
+        const channel = Number(query.channel);
+        (query.large === "1"
+          ? asks.largeStill(channel, largeFrom).then((still) => {
+              largeFrom = still?.from;
+              return still?.body;
+            })
+          : asks.still(channel)
+        )
           .then(
             (still) => {
               reply.writeHead(still ? 200 : 404, { "Content-Type": "image/jpeg", "Cache-Control": "no-store" });

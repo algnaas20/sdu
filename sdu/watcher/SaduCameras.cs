@@ -19,7 +19,7 @@ public sealed class SaduCameras {
   // One from before this start, or from while the TV was asleep, is in the log and nowhere else.
   if(!on||!news||now-notice.GetProperty("at").GetInt64()>LateMs)return "";
   string alerts=choice.TryGetProperty("alerts",out var how)?how.GetString():"";string kind=notice.GetProperty("kind").GetString();
-  if(alerts!="all"&&alerts!="except"&&alerts!="home"||kind!="person"&&kind!="car")return "";
+  if(alerts!="all"&&alerts!="except"&&alerts!="home"||kind!="person"&&kind!="car"&&kind!="motion")return "";
   string app=front();if(app=="off")return "";
   if(alerts=="home"&&app!=Home)return "";
   if(alerts=="except"&&choice.TryGetProperty("except",out var quiet)&&quiet.ValueKind==JsonValueKind.Array)foreach(var one in quiet.EnumerateArray())if(one.GetString()==app)return "";

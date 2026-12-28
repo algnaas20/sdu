@@ -327,7 +327,7 @@ public final class KeyService extends AccessibilityService {
         if (power == null || !getSystemService(android.os.PowerManager.class).isInteractive()) {
             return;
         }
-        int showing = notice.show(seen.channel, name, seen.kind.equals(CamEvents.PERSON), power.noticed() || adhan.shown());
+        int showing = notice.show(seen.channel, name, seen.kind, power.noticed() || adhan.shown());
         if (showing > 0) {
             new Thread(() -> {
                 byte[] still = picture.get();
@@ -427,9 +427,9 @@ public final class KeyService extends AccessibilityService {
             int seconds = Integer.parseInt(words[1]);
             main.post(() -> power.pretend(seconds));
         } else if (what.equals("camera") && words.length > 2) {
-            // As if the recorder had said it: camera <channel> <person|car>.
+            // As if the recorder had said it: camera <channel> <person|car|motion>.
             int channel = Integer.parseInt(words[1]);
-            main.post(() -> notice.show(channel, "D" + channel, words[2].equals(CamEvents.PERSON), power.noticed()));
+            main.post(() -> notice.show(channel, "D" + channel, words[2], power.noticed()));
         } else if (what.equals("prayer")) {
             // As if it began now: Home's own button, and a trial from the PC.
             main.post(this::samplePrayer);

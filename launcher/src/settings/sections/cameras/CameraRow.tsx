@@ -1,5 +1,6 @@
-import { type Camera, cameraName } from "../../../shared/cameras/cameras";
+import { type Camera, CAMERA_CARES, type CameraCares, cameraName } from "../../../shared/cameras/cameras";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { ChoiceGroup } from "../../components/ChoiceGroup";
 import { SettingsField } from "../../components/SettingsField/SettingsField";
 import { SettingsTextInput } from "../../components/SettingsTextInput/SettingsTextInput";
 import { SettingsToggle } from "../../components/SettingsToggle/SettingsToggle";
@@ -7,18 +8,23 @@ import { SettingsToggle } from "../../components/SettingsToggle/SettingsToggle";
 import styles from "./CameraSettings.module.css";
 
 const LONGEST = 24;
+const CARES = CAMERA_CARES.map((cares) => ({ value: cares, labelKey: `cameras.cares.${cares}` as const }));
 
-/** One camera: what he calls it, and whether it is shown. */
+/** One camera: whether it is shown, what he calls it, and what it tells him of. */
 export const CameraRow = ({
   camera,
   hidden,
   name,
+  cares,
+  onCares,
   onHide,
   onName,
 }: {
   camera: Camera;
+  cares: CameraCares;
   hidden: boolean;
   name: string;
+  onCares(cares: CameraCares): void;
   onHide(hidden: boolean): void;
   onName(name: string): void;
 }) => {
@@ -44,6 +50,15 @@ export const CameraRow = ({
           onCommit={onName}
         />
       </div>
+      <SettingsField title={t("cameras.tuneCares")} description={t("cameras.caresHint")}>
+        <ChoiceGroup<CameraCares>
+          id={"camera-cares-" + camera.channel}
+          label={t("cameras.tuneCares")}
+          value={cares}
+          options={CARES}
+          onSelect={onCares}
+        />
+      </SettingsField>
     </>
   );
 };

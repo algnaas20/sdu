@@ -1,0 +1,88 @@
+import { describe, expect, it } from "vitest";
+
+import { createAbout, readDisks, readSegments, withCentre, withMotion } from "./about";
+
+const MOTION =
+  "<MotionDetection><enabled>false</enabled><enableHighlight>false</enableHighlight><Grid><rowGranularity>18</rowGranularity>" +
+  `<columnGranularity>22</columnGranularity></Grid><sensitivityLevel>0</sensitivityLevel><gridMap>${"0".repeat(108)}</gridMap></MotionDetection>`;
+const TRIGGER =
+  "<EventTrigger><id>VMD-3</id><EventTriggerNotificationList><EventTriggerNotification><id>record-3</id>" +
+  "<notificationMethod>record</notificationMethod></EventTriggerNotification></EventTriggerNotificationList></EventTrigger>";
+const item = (from: string, to: string, meta: string) =>
+  `<searchMatchItem><trackID>301</trackID><timeSpan><startTime>${from}</startTime><endTime>${to}</endTime></timeSpan>` +
+  `<metadataMatches><metadataDescriptor>recordType.meta.hikvision.com/${meta}</metadataDescriptor></metadataMatches></searchMatchItem>`;
+
+describe("what the recorder keeps and watches for", () => {
+  it("reads its disks in megabytes", () => {
+    const xml =
+      "<storage><hddList><hdd><id>1</id><status>ok</status><capacity>1907729</capacity><freeSpace>0</freeSpace></hdd>" +
+      "<hdd><id>2</id><status>error</status><capacity>100</capacity><freeSpace>7</freeSpace></hdd></hddList></storage>";
+    expect(readDisks(xml)).toEqual([
+      { capacity: 1907729, free: 0, good: true },
+      { capacity: 100, free: 7, good: false },
+    ]);
+  });
+  it("switches detection on over the whole picture and leaves the rest alone", () => {
+    const lit = withMotion(MOTION);
+    expect(lit).toContain("<enabled>true</enabled><enableHighlight>false</enableHighlight>");
+    expect(lit).toContain(`<gridMap>${"fffffc".repeat(18)}</gridMap>`);
+    expect(lit).toContain("<sensitivityLevel>60</sensitivityLevel>");
+    const chosen = MOTION.replace(/0{108}/, "0f".repeat(54)).replace(">0<", ">80<");
+    expect(withMotion(chosen)).toBe(chosen.replace("<enabled>false", "<enabled>true"));
+  });
+  it("has it tell of a movement, once, and go on recording", () => {
+    const told = withCentre(TRIGGER);
+    expect(told).toContain("<notificationMethod>center</notificationMethod>");
+    expect(told).toContain("<notificationMethod>record</notificationMethod>");
+    expect(withCentre(told)).toBe(told);
+    expect(withCentre("<EventTrigger><EventTriggerNotificationList/></EventTrigger>")).toContain("center");
+    expect(withCentre("<EventTrigger><id>1</id></EventTrigger>")).toContain("center");
+  });
+  it("takes its Z for the clock on the wall, and tells a movement from the usual recording", () => {
+    const [first, second] = readSegments(
+      item("2026-12-28T10:00:00Z", "2026-12-28T10:00:30Z", "motion") +
+        item("2026-12-28T11:00:00Z", "2026-12-28T12:00:00Z", "timing"),
+    );
+    expect(first).toEqual({
+      from: new Date(2026, 11, 28, 10).getTime(),
+      to: new Date(2026, 11, 28, 10, 0, 30).getTime(),
+      moved: true,
+    });
+    expect(second.moved).toBe(false);
+  });
+  it("asks page by page, and gives the newest movement first", async () => {
+    const pages = [
+      `<r><responseStatusStrg>MORE</responseStatusStrg>${item("2026-12-28T08:00:00Z", "2026-12-28T08:01:00Z", "motion")}</r>`,
+      `<r><responseStatusStrg>OK</responseStatusStrg>${item("2026-12-28T09:00:00Z", "2026-12-28T09:01:00Z", "VMD")}</r>`,
+    ];
+    const asked: string[] = [];
+    const about = createAbout((path, _, body = "") => {
+      if (!path.endsWith("/search")) {
+        return Promise.resolve({ status: 200, text: "" });
+      }
+      asked.push(body);
+      return Promise.resolve({ status: 200, text: pages.shift() ?? "" });
+    });
+    const to = new Date(2026, 11, 28, 12).getTime();
+    const clips = await about.clips([3], to - 86_400_000, to);
+    expect(clips.map((clip) => new Date(clip.from).getHours())).toEqual([9, 8]);
+    expect(asked[1]).toContain("<searchResultPostion>1</searchResultPostion>");
+  });
+  it("says no when the user may not change it, and sends nothing when all is set already", async () => {
+    const sent: string[] = [];
+    const answers = (motion: string, trigger: string, put = 200) =>
+      createAbout((path, method = "GET", body = "") => {
+        if (method === "PUT") {
+          sent.push(body);
+          return Promise.resolve({ status: put, text: "" });
+        }
+        return Promise.resolve({ status: 200, text: path.includes("triggers") ? trigger : motion });
+      });
+    expect(await answers(MOTION, TRIGGER, 403).watch(3)).toBe(false);
+    sent.length = 0;
+    expect(await answers(withMotion(MOTION), withCentre(TRIGGER)).watch(3)).toBe(true);
+    expect(sent).toEqual([]);
+    expect(await answers(MOTION, TRIGGER).watch(3)).toBe(true);
+    expect(sent).toHaveLength(2);
+  });
+});

@@ -1,6 +1,6 @@
 import type { CameraEvent, CameraZoom } from "../../../shared/cameras/cameras";
 
-export const BUTTONS = ["zoom", "all", "log", "tune", "settings"] as const;
+export const BUTTONS = ["zoom", "clear", "all", "log", "tune", "settings"] as const;
 export type Button = (typeof BUTTONS)[number];
 
 export interface CamerasView {
@@ -10,6 +10,8 @@ export interface CamerasView {
   readonly at: number;
   /** The button the remote stands on; undefined while the bar is closed. */
   readonly bar?: Button;
+  /** The part he looks at stands still, made clearer. */
+  readonly clear?: boolean;
   /** The line the remote stands on in what is open at the side. */
   readonly line: number;
   /** What is played out of the log. */
@@ -22,7 +24,7 @@ export interface CamerasView {
 }
 
 const BACK = 10009;
-const LARGEST = 4;
+const TIMES = [2, 3, 4, 6, 8] as const;
 const PAN = 0.12;
 
 /** The middle stays where the picture still fills the screen. */
@@ -31,18 +33,22 @@ const inside = ({ times, x, y }: CameraZoom): CameraZoom => {
   return { times, x: Math.min(1 - edge, Math.max(edge, x)), y: Math.min(1 - edge, Math.max(edge, y)) };
 };
 
-const buttonsOf = (count: number) => BUTTONS.filter((button) => button !== "all" || count > 1);
+/** What there is to press now: a clearer picture is made of the part he looks at, and only of what is live. */
+export const buttonsOf = ({ play, zoom }: CamerasView, count: number) =>
+  BUTTONS.filter((button) => (button !== "all" || count > 1) && (button !== "clear" || (zoom && !play)));
 
 const pressed = (view: CamerasView, button: Button): CamerasView => {
   switch (button) {
     case "zoom": {
-      const times = view.zoom ? view.zoom.times + 1 : 2;
+      const times = TIMES.find((step) => step > (view.zoom?.times ?? 1));
       return {
         ...view,
         all: false,
-        zoom: times > LARGEST ? undefined : inside({ x: view.zoom?.x ?? 0.5, y: view.zoom?.y ?? 0.5, times }),
+        zoom: times && inside({ x: view.zoom?.x ?? 0.5, y: view.zoom?.y ?? 0.5, times }),
       };
     }
+    case "clear":
+      return { ...view, bar: undefined, clear: true };
     case "all":
       return { ...view, all: !view.all, zoom: undefined, bar: undefined };
     case "settings":
@@ -60,6 +66,11 @@ export const turnCameras = (
   events: readonly CameraEvent[],
 ): CamerasView | undefined => {
   const back = key === "Escape" || keyCode === BACK;
+  if (view.clear) {
+    // Any key leads back to the live picture; an arrow goes on from there.
+    const live = { ...view, clear: false };
+    return back || key === "Enter" ? live : turnCameras(live, { key, keyCode }, count, events);
+  }
   if (back) {
     if (view.play) {
       return { ...view, play: undefined };
@@ -85,7 +96,7 @@ export const turnCameras = (
     }
   }
   if (view.bar) {
-    const buttons = buttonsOf(count);
+    const buttons = buttonsOf(view, count);
     const at = buttons.indexOf(view.bar);
     switch (key) {
       case "ArrowLeft":

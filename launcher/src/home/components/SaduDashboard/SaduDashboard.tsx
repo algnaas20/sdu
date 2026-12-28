@@ -592,8 +592,7 @@ export const SaduDashboard = memo(
         {camera !== undefined && cameras.length > 0 && (
           <CamerasPage
             cameras={cameras}
-            preferences={preferences}
-            onPreferences={(change) => env.settings.update(change)}
+            names={preferences.saduCameraNames}
             first={camera}
             now={now}
             onClose={closeCamera}

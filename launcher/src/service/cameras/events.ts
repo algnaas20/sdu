@@ -38,6 +38,10 @@ export const readEvent = (xml: string): Seen | undefined => {
   return MOVES.test(type) ? { channel, kind: "motion" } : undefined;
 };
 
+/** Whether he wants to be told of this kind at a camera; of everything, when he has not chosen. */
+export const caresFor = (cares: string | undefined, kind: CameraEventKind) =>
+  cares === kind || cares === undefined || cares === "any" || (cares === "people" && kind !== "motion");
+
 /** Adds what was seen to the log, newest first; the same one still going on only grows longer. */
 export const addEvent = (
   log: readonly CameraEvent[],

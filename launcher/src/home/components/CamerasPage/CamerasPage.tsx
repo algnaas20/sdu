@@ -1,26 +1,32 @@
 import { createPortal } from "preact/compat";
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { CameraPicture } from "../../../shared/cameras/CameraPicture/CameraPicture";
 import { type Camera, type CameraEvent, cameraName } from "../../../shared/cameras/cameras";
+import { mergeEvents } from "../../../shared/cameras/recorderText";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { tvSystem } from "../../../shared/tvSystem";
 import { formatTime } from "../SaduDashboard/dashboardData";
 
 import { CameraBar } from "./CameraBar";
+import { CameraClear } from "./CameraClear";
 import { CameraLog } from "./CameraLog";
 import styles from "./CamerasPage.module.css";
 import { CameraTuning } from "./CameraTuning";
-import type { TunePreferences } from "./tuneRows";
-import { type CamerasView, turnCameras } from "./turnCameras";
+import { buttonsOf, type CamerasView, turnCameras } from "./turnCameras";
 
 /** The words over the picture go by themselves; any key brings them back. */
 const WORDS_MS = 5000;
 /** A recording begins a little before the recorder noticed anything, and ends a little after. */
 const BEFORE_MS = 5000;
 const AFTER_MS = 10_000;
+/** So far back the list of what happened reaches. */
+const KEPT_MS = 3 * 86_400_000;
 
 const hintsOf = (view: CamerasView, several: boolean) => {
+  if (view.clear) {
+    return ["cameras.hintLive"] as const;
+  }
   if (view.side === "log") {
     return ["cameras.hintPlay", "cameras.hintBack"] as const;
   }
@@ -41,25 +47,23 @@ const hintsOf = (view: CamerasView, several: boolean) => {
  */
 export const CamerasPage = ({
   cameras,
-  preferences,
+  names,
   first,
   now,
   onClose,
-  onPreferences,
   onSettings,
 }: {
   cameras: readonly Camera[];
   first: number;
+  /** What he calls them, by channel. */
+  names: Readonly<Record<string, string>>;
   now: number;
   onClose(): void;
-  onPreferences(change: Partial<TunePreferences>): void;
   /** To the settings of all cameras, from this one. */
   onSettings(channel: number): void;
-  preferences: TunePreferences;
 }) => {
   const { t } = useTranslation();
   const page = useRef<HTMLDivElement>(null);
-  const names = preferences.saduCameraNames;
   const [view, setView] = useState<CamerasView>(() => ({
     at: Math.max(
       0,
@@ -68,7 +72,9 @@ export const CamerasPage = ({
     all: false,
     line: 0,
   }));
-  const [events, setEvents] = useState<readonly CameraEvent[]>([]);
+  const [heard, setHeard] = useState<readonly CameraEvent[]>([]);
+  const [kept, setKept] = useState<readonly CameraEvent[]>([]);
+  const events = useMemo(() => mergeEvents(heard, kept), [heard, kept]);
   const [words, setWords] = useState(0);
   const tuneKeys = useRef<((key: string) => void) | null>(null);
   const outside = tvSystem().cameras?.outside === true;
@@ -84,12 +90,30 @@ export const CamerasPage = ({
   const channels = cameras.map((camera) => camera.channel).join();
   useEffect(() => {
     const read = () =>
-      setEvents(
+      setHeard(
         (tvSystem().cameras?.events() ?? []).filter((event) => channels.split(",").includes(String(event.channel))),
       );
     read();
     return tvSystem().cameras?.subscribe(read);
   }, [channels]);
+  const log = view.side === "log";
+  useEffect(() => {
+    if (!log) {
+      return;
+    }
+    // The recorder is asked only when he looks: it knows of the hours this TV was asleep.
+    let here = true;
+    void tvSystem()
+      .cameras?.clips(Date.now() - KEPT_MS, Date.now())
+      .then((clips) => {
+        if (here) {
+          setKept(clips);
+        }
+      });
+    return () => {
+      here = false;
+    };
+  }, [log]);
   useEffect(() => {
     const timer = window.setTimeout(() => {
       setWords(-1);
@@ -164,13 +188,14 @@ export const CamerasPage = ({
           </div>
         ))}
       </div>
+      {view.clear && view.zoom && <CameraClear channel={one.channel} zoom={view.zoom} />}
       {saying && <time class={styles.clock}>{formatTime(now)}</time>}
       {view.side === "log" && <CameraLog events={events} names={names} at={view.line} now={now} />}
       {view.side === "tune" && (
-        <CameraTuning camera={one} preferences={preferences} keys={tuneKeys} onPreferences={onPreferences} />
+        <CameraTuning camera={one} names={names} keys={tuneKeys} />
       )}
       {view.bar && !view.side && (
-        <CameraBar at={view.bar} times={view.zoom?.times ?? 1} several={cameras.length > 1} />
+        <CameraBar at={view.bar} times={view.zoom?.times ?? 1} buttons={buttonsOf(view, cameras.length)} />
       )}
       {saying && !(view.bar && !view.side) && (
         <p class={styles.hints}>

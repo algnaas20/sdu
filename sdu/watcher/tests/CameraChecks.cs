@@ -9,6 +9,7 @@ public static class CameraChecks {
   string Weigh(byte[] answer,string front="vYmY3ACVaa.emby")=>SaduCameras.Weigh(answer,Now,()=>front,ref since,out on);
   string word=Weigh(Said(1));Check(word.StartsWith("camera 3 person ")&&Encoding.UTF8.GetString(Convert.FromBase64String(word.Split(' ')[3]))=="الحوش"&&since==1,"a person over a film");
   Check(Weigh(Said(1))==""&&on,"once");Check(Weigh(Said(2,kind:"car")).StartsWith("camera 3 car "),"a car");
+  Check(Weigh(Said(3,kind:"motion")).StartsWith("camera 3 motion ")&&Weigh(Said(2,kind:"else"))=="","anything that moves, and nothing unknown");
   Check(Weigh(Said(3,at:Now-60000))==""&&since==3,"what is a minute old is no news");
   Check(Weigh(Said(4,"home"))==""&&Weigh(Said(5,"home"),"DclHome001.Home")!="","only on Home");
   Check(Weigh(Said(6,"except","\"vYmY3ACVaa.emby\""))==""&&Weigh(Said(7,"except","\"vYmY3ACVaa.emby\""),"org.tizen.netflix-app")!="","not over the apps he left out");

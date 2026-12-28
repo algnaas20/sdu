@@ -46,7 +46,7 @@ final class CamNotice {
     }
 
     /** below: another notice stands at the corner already. Gives back the number of this showing, for its picture. */
-    int show(int camera, String name, boolean person, boolean below) {
+    int show(int camera, String name, String kind, boolean below) {
         hide();
         android.content.res.Configuration tv = context.getResources().getConfiguration();
         boolean arabic = "ar".equals(tv.getLocales().get(0).getLanguage());
@@ -60,9 +60,11 @@ final class CamNotice {
         glass.picture(stage, "away-body", 0, 0, WIDTH + ROOM * 2, HEIGHT + ROOM * 2).tint(bodyTint);
         glass.picture(stage, "away-light", ROOM, ROOM, WIDTH, HEIGHT);
         glass.picture(stage, "tile", end - 68, ROOM + 40, 68, 68);
-        glass.picture(stage, person ? "icon-person" : "icon-car", end - 52, ROOM + 56, 36, 36);
+        boolean person = kind.equals(CamEvents.PERSON);
+        boolean car = kind.equals(CamEvents.CAR);
+        glass.picture(stage, person ? "icon-person" : car ? "icon-car" : "icon-camera", end - 52, ROOM + 56, 36, 36);
         double room = WIDTH - 28 - 88 - PICTURE - 34;
-        String what = arabic ? (person ? "شخص" : "سيارة") : person ? "Person" : "Car";
+        String what = person ? arabic ? "شخص" : "Person" : car ? arabic ? "سيارة" : "Car" : arabic ? "حركة" : "Motion";
         glass.line(stage, what + " · " + name, end - 88, ROOM + 38, 30, GlassStage.CREAM, room, true, GlassStage.Side.START);
         glass.line(stage, arabic ? "الحين. OK يفتح الكاميرا" : "Now. OK opens the camera", end - 88, ROOM + 82, 21,
                 GlassStage.SOFT, room);

@@ -1,0 +1,56 @@
+.way {
+  display: flex;
+  flex-wrap: wrap;
+  padding: 10px 28px 24px;
+}
+
+.codes {
+  display: flex;
+  flex: none;
+
+  figure {
+    width: 176px;
+    margin: 0;
+    -webkit-margin-end: 24px;
+    text-align: center;
+  }
+
+  svg {
+    display: block;
+    width: 176px;
+    height: 176px;
+  }
+
+  figcaption {
+    margin-top: 8px;
+    font-size: 21px;
+  }
+}
+
+.steps {
+  flex: 1 1 380px;
+  margin: 0;
+  padding: 0 26px 0 0;
+  font-size: 22px;
+  line-height: 1.5;
+
+  [dir="ltr"] & {
+    padding: 0 0 0 26px;
+  }
+
+  li {
+    margin-bottom: 8px;
+  }
+
+  b {
+    color: var(--sadu-gold);
+    font-weight: 500;
+  }
+}
+
+.note {
+  flex: 1 0 100%;
+  margin: 12px 0 0;
+  color: var(--settings-muted);
+  font-size: 20px;
+}

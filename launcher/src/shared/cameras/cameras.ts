@@ -8,8 +8,8 @@ import type { Alerts } from "../alerts";
 export const CAMERA_PLACES = ["sky", "side", "wide", "pair"] as const;
 export type CameraPlace = (typeof CAMERA_PLACES)[number];
 
-/** What a camera's notices are for: both, one of the two, or none from this one. */
-export const CAMERA_CARES = ["both", "person", "car", "none"] as const;
+/** What a camera's notices are for: anything that moves, people and cars, one of the two, or none from this one. */
+export const CAMERA_CARES = ["any", "people", "person", "car", "none"] as const;
 export type CameraCares = (typeof CAMERA_CARES)[number];
 
 /** More than this at once is too much for a modest TV. */
@@ -56,6 +56,20 @@ export interface CameraEvent {
   readonly to?: number;
 }
 
+/** What the recorder keeps and watches for; asked for only while he looks at it. */
+export interface RecorderAbout {
+  /** Hikvision's own way to his phone: whether the recorder is open to it, and whether it got through. */
+  readonly app?: { readonly on: boolean; readonly online: boolean };
+  /** In megabytes. */
+  readonly disks: readonly { readonly capacity: number; readonly free: number; readonly good: boolean }[];
+  /** Whether each camera looks for movement, and whether the recorder tells of it. */
+  readonly motions: readonly { readonly channel: number; readonly detects: boolean; readonly tells: boolean }[];
+  /** When the oldest recording it still has began (epoch ms). */
+  readonly oldest?: number;
+  /** The number that app adds it by. */
+  readonly serial?: string;
+}
+
 export type PictureState = "live" | "lost" | "waiting";
 
 /** A part of what the recorder keeps, played instead of what is there now (epoch ms). */
@@ -76,7 +90,7 @@ export interface CameraLook {
 
 export interface CameraChoice {
   readonly alerts: Alerts;
-  /** By channel; both when it is not there. */
+  /** By channel; anything that moves when it is not there. */
   readonly cares: Readonly<Record<string, CameraCares>>;
   /** Apps he wants no notice over, by their id. */
   readonly except: readonly string[];
@@ -108,8 +122,14 @@ export interface CameraZoom {
 }
 
 export interface TvCameras {
+  /** What the recorder keeps and watches for; undefined when it does not say. */
+  about(): Promise<RecorderAbout | undefined>;
   /** Back from a camera that a notice opened over another app. */
   back?(): void;
+  /** The part he looks at as one clearer still, made of several real ones: the address of an image, or undefined. */
+  clear(channel: number, zoom: CameraZoom): Promise<string | undefined>;
+  /** What the recorder itself kept because something moved, the newest first (epoch ms). */
+  clips(from: number, to: number): Promise<readonly CameraEvent[]>;
   /** What it should do while the page is not there. */
   configure(choice: CameraChoice): void;
   /** What was seen, the newest first. */
@@ -135,6 +155,8 @@ export interface TvCameras {
   unlink(): void;
   /** The camera a notice was answered for, once. */
   wanted?(): number;
+  /** Has the recorder look for movement at a camera and tell of it; false when it does not let this user. */
+  watch(channel: number): Promise<boolean>;
 }
 
 /** D3 until he gives it a name. */

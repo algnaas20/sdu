@@ -101,6 +101,7 @@ export const mountSettings = (
     card = back;
     flushSync(() => drawer.set({ alone: !inGear(category), category, expanded: true }));
     // A section that is drawn for the first time now has its rows only from here on.
+    navigation.invalidate();
     const row = key ?? navigation.firstKey(environment.panes.get(category));
     if (row) {
       navigation.select(row);

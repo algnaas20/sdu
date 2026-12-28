@@ -18,5 +18,5 @@ export const TuneShare = ({ value }: { value: TuneValue }) => {
       </>
     );
   }
-  return <b>{"key" in value ? t(value.key) : <bdi>{value.text}</bdi>}</b>;
+  return <b>{t(value.key)}</b>;
 };

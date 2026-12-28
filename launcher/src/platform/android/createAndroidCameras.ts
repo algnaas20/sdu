@@ -5,6 +5,7 @@ import type {
   CameraState,
   CameraTune,
   PictureState,
+  RecorderAbout,
   TvCameras,
 } from "../../shared/cameras/cameras";
 
@@ -12,7 +13,7 @@ import type {
 export interface AndroidCameraBridge {
   /**
    * Something the recorder has to be asked for; the answer comes as the event `sdu-camera-answer` with this number.
-   * JSON `{ what: "tunes" | "tune", channel, change? }`.
+   * JSON `{ what: "tunes" | "tune" | "about" | "clips" | "watch" | "clear", channel?, change?, from?, to?, x?, y?, times? }`.
    */
   cameraAsk(id: number, question: string): void;
   /** Back to the app a notice was answered over. */
@@ -40,6 +41,8 @@ const PAGE_WIDTH = 1920;
 /** A box still on its way (Home comes back from the list of apps) is shown once it stands. */
 const LOOK_MS = 120;
 const ANSWER_MS = 12_000;
+/** Several questions to the recorder, one after the other. */
+const LONG_MS = 40_000;
 const STATUSES: readonly CameraState["status"][] = ["none", "connecting", "ready", "refused", "locked", "unreachable"];
 
 const parse = (text: string): unknown => {
@@ -134,7 +137,7 @@ export const createAndroidCameras = (bridge: AndroidCameraBridge): TvCameras => 
     }
   };
   let questions = 0;
-  const ask = (what: string, more: object) =>
+  const ask = (what: string, more: object, patience = ANSWER_MS) =>
     new Promise<unknown>((resolve) => {
       const id = ++questions;
       const done = (answer: unknown) => {
@@ -148,7 +151,7 @@ export const createAndroidCameras = (bridge: AndroidCameraBridge): TvCameras => 
           done(parse(answer.state));
         }
       };
-      const late = window.setTimeout(() => done(undefined), ANSWER_MS);
+      const late = window.setTimeout(() => done(undefined), patience);
       window.addEventListener("sdu-camera-answer", heard);
       bridge.cameraAsk(id, JSON.stringify({ what, ...more }));
     });
@@ -158,6 +161,14 @@ export const createAndroidCameras = (bridge: AndroidCameraBridge): TvCameras => 
     views.get(id)?.look.onState(known[state] ?? "waiting");
   });
   return {
+    about: () =>
+      ask("about", {}, LONG_MS).then((answer) =>
+        Array.isArray((answer as RecorderAbout | undefined)?.disks) ? (answer as RecorderAbout) : undefined,
+      ),
+    clear: (channel, zoom) =>
+      ask("clear", { channel, ...zoom }).then((answer) => (typeof answer === "string" ? answer : undefined)),
+    clips: (from, to) =>
+      ask("clips", { from, to }, LONG_MS).then((answer) => (Array.isArray(answer) ? (answer as CameraEvent[]) : [])),
     outside: true,
     back: () => bridge.cameraBack(),
     configure: (choice) => bridge.cameraChoice(JSON.stringify(choice)),
@@ -196,5 +207,7 @@ export const createAndroidCameras = (bridge: AndroidCameraBridge): TvCameras => 
     tunes: (channel) => ask("tunes", { channel }).then(readTune),
     unlink: () => bridge.cameraUnlink(),
     wanted: () => bridge.cameraWanted(),
+    watch: (channel) =>
+      ask("watch", { channel }, LONG_MS).then((answer) => (answer as { taken?: unknown } | undefined)?.taken === true),
   };
 };

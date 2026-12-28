@@ -15,7 +15,7 @@ static class CameraNotice {
  public static void Hear(string word){
   var words=word.Split(' ');if(words.Length<4||words[0]!="camera"||!int.TryParse(words[1],out int channel))return;
   if(art==""){waiting=word;return;}
-  Show(channel,words[2]=="person",Encoding.UTF8.GetString(Convert.FromBase64String(words[3])));
+  Show(channel,words[2],Encoding.UTF8.GetString(Convert.FromBase64String(words[3])));
  }
  static void Draw(){
   view=new MenuView(art,SettingsMenu.RightToLeft,"sdu-camera",1920-Edge-Width-Room,Edge-Room,Width+Room*2,Height+Room*2);var stage=view.Stage;stage.Light=0;double end=Room+Width-28;
@@ -27,11 +27,12 @@ static class CameraNotice {
   // The letters decide the font of a heading: its own come later, and are of the same script.
   what=view.Line(stage,SettingsMenu.Say("ش","P"),end-88,Room+52,28,Tone.Cream,room,true);when=view.Line(stage," ",end-88,Room+94,21,Tone.Soft,room);
  }
- static void Show(int channel,bool person,string name){
+ static void Show(int channel,string kind,string name){
+  bool person=kind=="person",car=kind=="car";
   if(view==null)Draw();
   int mine=++turn;camera=channel;double end=Room+Width-28,room=Width-28-88-PictureWidth-34;
-  view.Change(icon,person?"icon-person":"icon-car");
-  view.Write(what,SettingsMenu.RightToLeft?(person?"شخص":"سيارة")+" · "+name:(person?"Person":"Car")+" · "+name,end-88,Room+52,room);
+  view.Change(icon,person?"icon-person":car?"icon-car":"icon-camera");
+  view.Write(what,SettingsMenu.Say(person?"شخص":car?"سيارة":"حركة",person?"Person":car?"Car":"Motion")+" · "+name,end-88,Room+52,room);
   view.Write(when,SettingsMenu.Say("الحين. OK يفتح الكاميرا","Now. OK opens the camera"),end-88,Room+94,room);
   Drop();
   // Under the others when they are there.

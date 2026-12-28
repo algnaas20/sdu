@@ -22,7 +22,7 @@ import java.util.Map;
  */
 final class CamWatch {
     interface Seer {
-        /** Main thread: a new person or car, and its picture a moment later or null. */
+        /** Main thread: something new that moved, a person or a car, and its picture a moment later or null. */
         void seen(CamEvents.Seen seen, String name, Later picture);
 
         /** The app in front. */
@@ -161,8 +161,8 @@ final class CamWatch {
     /** Whether he wants to be told of it: this kind at this camera, and over the app that is in front now. */
     private boolean wanted(CamEvents.Seen seen) {
         JSONObject cares = choice.optJSONObject("cares");
-        String care = cares == null ? "both" : cares.optString(String.valueOf(seen.channel), "both");
-        if (seen.kind.equals(CamEvents.MOTION) || !care.equals("both") && !care.equals(seen.kind)) {
+        String care = cares == null ? "any" : cares.optString(String.valueOf(seen.channel), "any");
+        if (!care.equals("any") && !care.equals(seen.kind) && (!care.equals("people") || seen.kind.equals(CamEvents.MOTION))) {
             return false;
         }
         String front = seer.front();
@@ -192,11 +192,13 @@ final class CamWatch {
         }
         boolean fresh = events.add(seen, now);
         String key = seen.channel + seen.kind;
-        Long last = told.get(key);
+        // Something that only moved is told of once for all that goes on at that camera; a person or a car by themselves.
+        Long last = told.get(seen.kind.equals(CamEvents.MOTION) ? String.valueOf(seen.channel) : key);
         if (!fresh || !wanted(seen) || last != null && now - last < QUIET_MS) {
             return;
         }
         told.put(key, now);
+        told.put(String.valueOf(seen.channel), now);
         JSONObject names = choice.optJSONObject("names");
         String name = names == null ? "" : names.optString(String.valueOf(seen.channel)).trim();
         String shown = name.isEmpty() ? "D" + seen.channel : name;

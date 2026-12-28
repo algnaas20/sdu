@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { addEvent, readEvent } from "./events";
+import { addEvent, caresFor, readEvent } from "./events";
 
 const said = (type: string, target = "", channel = 3, state = "active") =>
   `<EventNotificationAlert><channelID>${channel}</channelID><eventType>${type}</eventType><eventState>${state}</eventState>` +
@@ -20,6 +20,12 @@ describe("what the recorder says it saw", () => {
   });
   it("reads the number of a network camera both ways", () => {
     expect(readEvent(said("VMD", "", 35))?.channel).toBe(3);
+  });
+  it("tells of everything until he chooses", () => {
+    expect(caresFor(undefined, "motion")).toBe(true);
+    expect(caresFor("any", "motion")).toBe(true);
+    expect([caresFor("people", "motion"), caresFor("people", "car")]).toEqual([false, true]);
+    expect([caresFor("person", "car"), caresFor("none", "person")]).toEqual([false, false]);
   });
   it("writes one line for one visit, from its beginning to its end", () => {
     const seen = { channel: 3, kind: "person" } as const;

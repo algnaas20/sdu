@@ -171,7 +171,7 @@ export const normalizeSettings = (
     saduCameraAlerts: choice(data.saduCameraAlerts, ALERTS, defaults.saduCameraAlerts),
     saduCameraCares: Object.entries(dictionary<string>(data.saduCameraCares, "string")).reduce<
       Record<string, CameraCares>
-    >((cares, [channel, care]) => ({ ...cares, [channel]: choice(care, CAMERA_CARES, "both") }), {}),
+    >((cares, [channel, care]) => ({ ...cares, [channel]: choice(care, CAMERA_CARES, "any") }), {}),
     saduCameraExcept: dictionary<boolean>(data.saduCameraExcept, "boolean"),
     saduCameraHidden: dictionary<boolean>(data.saduCameraHidden, "boolean"),
     saduCameraNames: dictionary<string>(data.saduCameraNames, "string"),

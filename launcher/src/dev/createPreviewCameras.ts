@@ -1,4 +1,5 @@
 import type { Camera, CameraTune, TvCameras } from "../shared/cameras/cameras";
+import { clearPicture } from "../shared/cameras/clearPicture";
 
 const CAMERAS: readonly Camera[] = [
   { channel: 3, name: "Camera 01", online: true },
@@ -6,6 +7,7 @@ const CAMERAS: readonly Camera[] = [
 ];
 const SEEN_AGO_MS = 9 * 60 * 1000;
 const SEEN_FOR_MS = 14 * 1000;
+const MINUTE_MS = 60 * 1000;
 const FIRST_PICTURE_MS = 400;
 
 /** A recorder that is not there, for the preview on a PC: two painted yards, or pictures put in `window.cameraStills`. */
@@ -19,7 +21,22 @@ export const createPreviewCameras = (): TvCameras => {
     sharpness: 50,
     turned: false,
   };
+  let watched = [3];
   return {
+    about: () =>
+      Promise.resolve({
+        app: { on: false, online: false },
+        disks: [{ capacity: 1_907_729, free: 214_000, good: true }],
+        motions: CAMERAS.map(({ channel }) => ({ channel, detects: watched.includes(channel), tells: true })),
+        oldest: Date.now() - 19 * 24 * 60 * MINUTE_MS,
+        serial: "A00000000",
+      }),
+    clear: (channel, zoom) =>
+      clearPicture(async () => (stills[channel] ? (await fetch(stills[channel])).blob() : undefined), zoom),
+    clips: () =>
+      Promise.resolve([
+        { channel: 4, kind: "motion", from: Date.now() - 5 * SEEN_AGO_MS, to: Date.now() - 5 * SEEN_AGO_MS + MINUTE_MS },
+      ]),
     outside: false,
     configure: () => undefined,
     events: () => [
@@ -52,5 +69,9 @@ export const createPreviewCameras = (): TvCameras => {
     read: () => ({ status: "ready", address: "192.168.1.20", model: "NVR", cameras: CAMERAS }),
     subscribe: () => () => undefined,
     unlink: () => undefined,
+    watch(channel) {
+      watched = [...watched, channel];
+      return Promise.resolve(true);
+    },
   };
 };

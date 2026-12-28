@@ -1,0 +1,215 @@
+package io.github.algnaas20.sdu;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Calendar;
+import java.util.GregorianCalendar;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * What the recorder keeps and what it watches for (ISAPI); service/cameras/about.ts is the same on the Samsung. Changes
+ * nothing but the detection of movement, and that only when the owner presses for it.
+ */
+final class CamAbout {
+    private static final int PAGE = 40;
+    private static final int MOST_PAGES = 4;
+    private static final int MOST = 200;
+    /** A recording that only ran because it was time to, and not because something moved. */
+    private static final Pattern USUAL = Pattern.compile("timing|cmr|manual|schedule|");
+    private static final Pattern TELLS = Pattern.compile("<notificationMethod>\\s*center\\s*</notificationMethod>",
+            Pattern.CASE_INSENSITIVE);
+    private static final String CENTRE = "<EventTriggerNotification><id>center</id><notificationMethod>center"
+            + "</notificationMethod></EventTriggerNotification>";
+
+    private final CamRecorder asks;
+
+    CamAbout(CamRecorder asks) {
+        this.asks = asks;
+    }
+
+    private String text(String path) throws IOException {
+        CamRecorder.Answer answer = asks.ask("GET", path, "");
+        return answer.status == 200 ? answer.text() : "";
+    }
+
+    private static List<String> blocks(String xml, String name) {
+        List<String> found = new ArrayList<>();
+        Matcher block = Pattern.compile("<" + name + "(?:\\s[^>]*)?>(.*?)</" + name + ">", Pattern.DOTALL).matcher(xml);
+        while (block.find()) {
+            found.add(block.group(1));
+        }
+        return found;
+    }
+
+    /** The recorder writes the time on its own clock, which is the TV's, and calls it Z all the same. */
+    private static long moment(String text) {
+        Matcher part = Pattern.compile("(\\d+)-(\\d+)-(\\d+)T(\\d+):(\\d+):(\\d+)").matcher(text);
+        return part.find() ? new GregorianCalendar(number(part, 1), number(part, 2) - 1, number(part, 3), number(part, 4),
+                number(part, 5), number(part, 6)).getTimeInMillis() : 0;
+    }
+
+    private static int number(Matcher part, int group) {
+        return Integer.parseInt(part.group(group));
+    }
+
+    private static String written(long moment) {
+        Calendar at = new GregorianCalendar();
+        at.setTimeInMillis(moment);
+        return String.format(Locale.ROOT, "%04d-%02d-%02dT%02d:%02d:%02dZ", at.get(Calendar.YEAR), at.get(Calendar.MONTH) + 1,
+                at.get(Calendar.DAY_OF_MONTH), at.get(Calendar.HOUR_OF_DAY), at.get(Calendar.MINUTE), at.get(Calendar.SECOND));
+    }
+
+    private String search(int channel, long from, long to, int position, int most) throws IOException {
+        CamRecorder.Answer answer = asks.ask("POST", "/ISAPI/ContentMgmt/search",
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?><CMSearchDescription><searchID>C5D2A7E0-0000-0000-0000-"
+                + String.format(Locale.ROOT, "%012d", from % 1_000_000_000_000L) + "</searchID><trackIDList><trackID>" + channel
+                + "01</trackID></trackIDList><timeSpanList><timeSpan><startTime>" + written(from) + "</startTime><endTime>"
+                + written(to) + "</endTime></timeSpan></timeSpanList><maxResults>" + most + "</maxResults><searchResultPostion>"
+                + position + "</searchResultPostion><metadataList><metadataDescriptor>//recordType.meta.std-cgi.com"
+                + "</metadataDescriptor></metadataList></CMSearchDescription>");
+        return answer.status == 200 ? answer.text() : "";
+    }
+
+    /** JSON { disks, motions, oldest?, app?, serial? }, as RecorderAbout in shared/cameras/cameras.ts. */
+    JSONObject about(List<Integer> channels) throws IOException, JSONException {
+        JSONArray disks = new JSONArray();
+        for (String disk : blocks(text("/ISAPI/ContentMgmt/Storage"), "hdd")) {
+            disks.put(new JSONObject().put("capacity", size(CamRecorder.tag(disk, "capacity")))
+                    .put("free", size(CamRecorder.tag(disk, "freeSpace")))
+                    .put("good", CamRecorder.tag(disk, "status").toLowerCase(Locale.ROOT).matches("ok|idle|sleeping|")));
+        }
+        JSONArray motions = new JSONArray();
+        long oldest = 0;
+        for (int channel : channels) {
+            motions.put(new JSONObject().put("channel", channel)
+                    .put("detects", "true".equalsIgnoreCase(CamRecorder.tag(text(motion(channel)), "enabled")))
+                    .put("tells", TELLS.matcher(text(trigger(channel))).find()));
+            for (String first : blocks(search(channel, new GregorianCalendar(2015, 0, 1).getTimeInMillis(),
+                    System.currentTimeMillis(), 0, 1), "searchMatchItem")) {
+                long began = moment(CamRecorder.tag(first, "startTime"));
+                oldest = began > 0 && (oldest == 0 || began < oldest) ? began : oldest;
+                break;
+            }
+        }
+        JSONObject about = new JSONObject().put("disks", disks).put("motions", motions);
+        if (oldest > 0) {
+            about.put("oldest", oldest);
+        }
+        String cloud = text("/ISAPI/System/Network/EZVIZ");
+        if (!cloud.isEmpty()) {
+            about.put("app", new JSONObject().put("on", "true".equalsIgnoreCase(CamRecorder.tag(cloud, "enabled")))
+                    .put("online", "true".equalsIgnoreCase(CamRecorder.tag(cloud, "registerStatus"))));
+        }
+        Matcher serial = Pattern.compile("[A-Z]\\d{8}(?=[A-Z]*$)")
+                .matcher(CamRecorder.tag(text("/ISAPI/System/deviceInfo"), "serialNumber"));
+        if (serial.find()) {
+            about.put("serial", serial.group());
+        }
+        return about;
+    }
+
+    private static long size(String megabytes) {
+        try {
+            return Math.round(Double.parseDouble(megabytes));
+        } catch (NumberFormatException none) {
+            return 0;
+        }
+    }
+
+    /** What was kept because something moved, the newest first: [{ channel, kind, from, to }]. */
+    JSONArray clips(List<Integer> channels, long from, long to) throws IOException, JSONException {
+        List<JSONObject> all = new ArrayList<>();
+        // The password is settled by a question without a body: some recorders lose the line over one they did not expect.
+        asks.check();
+        for (int channel : channels) {
+            int position = 0;
+            for (int page = 0; page < MOST_PAGES; page++) {
+                String found = search(channel, from, to, position, PAGE);
+                List<String> items = blocks(found, "searchMatchItem");
+                for (String item : items) {
+                    String kind = CamRecorder.tag(item, "metadataDescriptor").toLowerCase(Locale.ROOT);
+                    long began = moment(CamRecorder.tag(item, "startTime"));
+                    if (began > 0 && !USUAL.matcher(kind.substring(kind.lastIndexOf('/') + 1).trim()).matches()) {
+                        all.add(new JSONObject().put("channel", channel).put("kind", CamEvents.MOTION).put("from", began)
+                                .put("to", moment(CamRecorder.tag(item, "endTime"))));
+                    }
+                }
+                position += items.size();
+                if (items.isEmpty() || !"MORE".equalsIgnoreCase(CamRecorder.tag(found, "responseStatusStrg"))) {
+                    break;
+                }
+            }
+        }
+        all.sort((one, other) -> Long.compare(other.optLong("from"), one.optLong("from")));
+        return new JSONArray(all.subList(0, Math.min(MOST, all.size())));
+    }
+
+    // ---- Movement ---------------------------------------------------------------------------------------------------------
+
+    private static String motion(int channel) {
+        return "/ISAPI/ContentMgmt/InputProxy/channels/" + channel + "/video/motionDetection";
+    }
+
+    private static String trigger(int channel) {
+        return "/ISAPI/Event/triggers/VMD-" + channel;
+    }
+
+    /** Switches detection on for one camera and has the recorder tell of it; false when it does not let this user. */
+    boolean watch(int channel) throws IOException {
+        String detects = text(motion(channel));
+        String tells = text(trigger(channel));
+        if (detects.isEmpty() || tells.isEmpty()) {
+            return false;
+        }
+        String lit = withMotion(detects);
+        String told = withCentre(tells);
+        return (lit.equals(detects) || asks.ask("PUT", motion(channel), lit).status == 200)
+                && (told.equals(tells) || asks.ask("PUT", trigger(channel), told).status == 200);
+    }
+
+    /** Detection switched on, over the whole picture where no part of it was chosen yet; everything else as it was. */
+    static String withMotion(String xml) {
+        String lit = xml.replaceFirst("(<enabled>\\s*)false(\\s*</enabled>)", "$1true$2")
+                .replaceFirst("(<sensitivityLevel>\\s*)0(\\s*</sensitivityLevel>)", "$160$2");
+        Matcher map = Pattern.compile("(<gridMap>\\s*)(0+)(\\s*</gridMap>)").matcher(lit);
+        if (!map.find()) {
+            return lit;
+        }
+        int rows = CamRecorder.number(CamRecorder.tag(xml, "rowGranularity"));
+        int columns = CamRecorder.number(CamRecorder.tag(xml, "columnGranularity"));
+        rows = rows == 0 ? 18 : rows;
+        columns = columns == 0 ? 22 : columns;
+        int wide = map.group(2).length() / rows == 0 ? (columns + 3) / 4 : map.group(2).length() / rows;
+        StringBuilder row = new StringBuilder();
+        for (int digit = 0; digit < wide; digit++) {
+            row.append(Integer.toHexString(0xF << 4 - Math.max(0, Math.min(4, columns - digit * 4)) & 0xF));
+        }
+        StringBuilder whole = new StringBuilder();
+        for (int index = 0; index < rows; index++) {
+            whole.append(row);
+        }
+        return lit.substring(0, map.start(2)) + whole + lit.substring(map.end(2));
+    }
+
+    /** "Notify Surveillance Center": only then does a movement reach whoever listens. What it did before it goes on doing. */
+    static String withCentre(String xml) {
+        if (TELLS.matcher(xml).find()) {
+            return xml;
+        }
+        Matcher empty = Pattern.compile("<EventTriggerNotificationList([^>]*)/>").matcher(xml);
+        if (empty.find()) {
+            return empty.replaceFirst("<EventTriggerNotificationList$1>" + CENTRE + "</EventTriggerNotificationList>");
+        }
+        return xml.contains("</EventTriggerNotificationList>")
+                ? xml.replace("</EventTriggerNotificationList>", CENTRE + "</EventTriggerNotificationList>")
+                : xml.replace("</EventTrigger>", "<EventTriggerNotificationList>" + CENTRE
+                        + "</EventTriggerNotificationList></EventTrigger>");
+    }
+}

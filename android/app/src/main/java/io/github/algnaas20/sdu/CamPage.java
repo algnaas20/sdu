@@ -243,20 +243,16 @@ final class CamPage {
         });
     }
 
-    /** JSON { what: "tunes" | "tune", channel, change? }; the answer comes as an event with this number. */
+    /** JSON { what: "tunes" | "tune" | "about" | "clips" | "watch", … }; the answer comes as an event with this number. */
     void ask(int id, String question) {
         JSONObject asked = CamStore.object(question);
         worker.execute(() -> {
             String answer = "null";
             CamStore.Recorder at = recorder;
             int channel = asked.optInt("channel");
-            if (at != null && channel > 0) {
+            if (at != null && !barred) {
                 try {
-                    CamRecorder asks = new CamRecorder(at);
-                    answer = asked.optString("what").equals("tune")
-                            ? "{\"taken\":" + asks.tune(channel, asked.optJSONObject("change") == null ? new JSONObject()
-                                    : asked.optJSONObject("change")) + "}"
-                            : asks.tunes(channel).toString();
+                    answer = answer(new CamRecorder(at), asked, channel);
                 } catch (java.io.IOException | JSONException refused) {
                     android.util.Log.i("SDU", "Camera " + channel + ": " + refused);
                 }
@@ -264,6 +260,40 @@ final class CamPage {
             String said = answer;
             main.post(() -> tell("sdu-camera-answer", String.valueOf(id), said));
         });
+    }
+
+    private String answer(CamRecorder asks, JSONObject asked, int channel) throws java.io.IOException, JSONException {
+        switch (asked.optString("what")) {
+            case "tune":
+                return "{\"taken\":" + asks.tune(channel, asked.optJSONObject("change") == null ? new JSONObject()
+                        : asked.optJSONObject("change")) + "}";
+            case "tunes":
+                return asks.tunes(channel).toString();
+            case "watch":
+                return "{\"taken\":" + new CamAbout(asks).watch(channel) + "}";
+            case "about":
+                return new CamAbout(asks).about(online()).toString();
+            case "clear":
+                String picture = CamClear.of(() -> asks.largeStill(channel), asked.optDouble("x", .5), asked.optDouble("y", .5),
+                        Math.max(1, asked.optDouble("times", 1)));
+                return picture == null ? "null" : JSONObject.quote(picture);
+            case "clips":
+                return new CamAbout(asks).clips(online(), asked.optLong("from"), asked.optLong("to")).toString();
+            default:
+                return "null";
+        }
+    }
+
+    private List<Integer> online() {
+        List<Integer> channels = new ArrayList<>();
+        JSONArray cameras = CamStore.object(CamStore.read(home, CamStore.FACTS)).optJSONArray("cameras");
+        for (int index = 0; cameras != null && index < cameras.length(); index++) {
+            JSONObject camera = cameras.optJSONObject(index);
+            if (camera != null && camera.optBoolean("online")) {
+                channels.add(camera.optInt("channel"));
+            }
+        }
+        return channels;
     }
 
     /** JSON [{ id, channel, sharp, behind, x, y, w, h }], in pixels of a page 1920 wide: these and no others. */

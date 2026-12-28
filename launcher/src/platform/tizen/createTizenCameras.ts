@@ -1,4 +1,11 @@
-import type { CameraEvent, CameraState, CameraTune, TvCameras } from "../../shared/cameras/cameras";
+import type {
+  CameraEvent,
+  CameraState,
+  CameraTune,
+  RecorderAbout,
+  TvCameras,
+} from "../../shared/cameras/cameras";
+import { clearPicture } from "../../shared/cameras/clearPicture";
 
 import { playCamera } from "./playCamera";
 import type { ReadonlyTizenFilesystem } from "./readonlyFilesystem";
@@ -149,6 +156,20 @@ export const createTizenCameras = ({
   });
 
   return {
+    about: () =>
+      send("about", {}).then((answer) =>
+        Array.isArray((answer as RecorderAbout | undefined)?.disks) ? (answer as RecorderAbout) : undefined,
+      ),
+    clear: (channel, zoom) =>
+      clearPicture(async () => {
+        const reply = await fetch(address("still", { channel, large: 1 }));
+        return reply.ok ? reply.blob() : undefined;
+      }, zoom).catch((error: unknown) => {
+        console.warn("Clearer picture", error);
+        return undefined;
+      }),
+    clips: (from, to) =>
+      send("clips", { from, to }).then((answer) => (answer as { clips?: CameraEvent[] } | undefined)?.clips ?? []),
     outside: false,
     back() {
       if (fromNotice) {
@@ -191,6 +212,8 @@ export const createTizenCameras = ({
         answer && Object.keys(answer).length ? (answer as CameraTune) : undefined,
       ),
     unlink: () => void send("unlink", {}),
+    watch: (channel) =>
+      send("watch", { channel }).then((answer) => (answer as { taken?: unknown } | undefined)?.taken === true),
     wanted() {
       if (said.open && said.open.id > opened) {
         opened = said.open.id;

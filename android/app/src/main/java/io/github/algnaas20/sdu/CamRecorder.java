@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 
 /**
  * Asks a Hikvision recorder what it is, which cameras it has and what they see (ISAPI). Nothing is changed in it but the
- * picture of a camera, and that only when the owner turns it himself (tune). Over a socket of its own, because Android lets an app's web calls go to encrypted addresses alone and a
+ * picture of a camera and its detection of movement (CamAbout), and those only when the owner turns them himself. Over a socket of its own, because Android lets an app's web calls go to encrypted addresses alone and a
  * recorder at home has no certificate; the password itself is never sent (CamDigest).
  */
 final class CamRecorder {
@@ -150,7 +150,7 @@ final class CamRecorder {
         return ask("GET", path, "");
     }
 
-    private Answer ask(String method, String path, String send) throws IOException {
+    Answer ask(String method, String path, String send) throws IOException {
         try {
             return get(method, path, send, 512 * 1024);
         } catch (Again once) {
@@ -316,6 +316,41 @@ final class CamRecorder {
         Matcher place = Pattern.compile("(<" + name + "(?:\\s[^>]*)?>)[^<]*(</" + name + ">)").matcher(xml);
         return now.status == 200 && place.find()
                 && ask("PUT", path, place.replaceFirst("$1" + value + "$2")).status == 200;
+    }
+
+    private String largePath = "";
+
+    /** The same as large as the camera makes it: best from the camera itself, which the recorder passes on. */
+    byte[] largeStill(int channel) {
+        String[] paths = {"/ISAPI/ContentMgmt/StreamingProxy/channels/" + channel + "01/picture",
+                "/ISAPI/Streaming/channels/" + channel + "01/picture"};
+        if (largePath.isEmpty()) {
+            // Whichever is larger, once; the other questions go straight there.
+            byte[] best = null;
+            for (String path : paths) {
+                byte[] one = still(path);
+                if (one != null && (best == null || one.length > best.length)) {
+                    best = one;
+                    largePath = path;
+                }
+            }
+            return best;
+        }
+        return still(largePath);
+    }
+
+    private byte[] still(String path) {
+        try {
+            Answer answer = null;
+            try {
+                answer = get("GET", path, "", 8 * 1024 * 1024);
+            } catch (Again once) {
+                answer = get("GET", path, "", 8 * 1024 * 1024);
+            }
+            return answer.status == 200 && answer.bytes.length > 1000 && (answer.bytes[0] & 0xFF) == 0xFF ? answer.bytes : null;
+        } catch (IOException none) {
+            return null;
+        }
     }
 
     /** A still of a camera now, as JPEG; null when it gives none. */

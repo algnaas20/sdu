@@ -31,6 +31,8 @@ export class RecorderError extends Error {
 
 const ANSWER_MS = 9000;
 const LARGEST = 512 * 1024;
+/** A still of a camera with 8 million points. */
+const LARGEST_STILL = 8 * 1024 * 1024;
 const RTSP_PORT = 554;
 const LOOK_MS = 400;
 const LOOK_TOGETHER = 24;
@@ -38,7 +40,7 @@ const LOOK_TOGETHER = 24;
 export const tagOf = (xml: string, name: string) =>
   new RegExp("<" + name + "(?:\\s[^>]*)?>\\s*([^<]*?)\\s*</" + name + ">", "i").exec(xml)?.[1] || "";
 
-const blocks = (xml: string, name: string) => {
+export const blocks = (xml: string, name: string) => {
   const found: string[] = [];
   const pattern = new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "g");
   for (let block = pattern.exec(xml); block; block = pattern.exec(xml)) {
@@ -104,7 +106,7 @@ export const createRecorder = (at: Recorder) => {
       attempt(0);
     });
 
-  const ask = async (path: string, method = "GET", body = ""): Promise<Answer> => {
+  const ask = async (path: string, method = "GET", body = "", most = LARGEST): Promise<Answer> => {
     const { reply, close } = await open(method, path, body, ANSWER_MS);
     const whole = await new Promise<Buffer>((resolve, reject) => {
       const parts: Buffer[] = [];
@@ -112,7 +114,7 @@ export const createRecorder = (at: Recorder) => {
       reply.on("data", (part: Buffer) => {
         size += part.length;
         parts.push(part);
-        if (size > LARGEST) {
+        if (size > most) {
           close();
         }
       });
@@ -137,6 +139,11 @@ export const createRecorder = (at: Recorder) => {
   };
 
   return {
+    /** For what is asked elsewhere (about.ts). */
+    async ask(path: string, method?: string, body?: string) {
+      const answer = await ask(path, method, body);
+      return { status: answer.status, text: answer.body.toString("utf8") };
+    },
     /** Whether this user may look; fails with the reason when not. */
     async check() {
       const xml = (await ask("/ISAPI/Security/userCheck")).body.toString("utf8");
@@ -201,6 +208,23 @@ export const createRecorder = (at: Recorder) => {
         reply.on("end", resolve);
         reply.on("aborted", resolve);
       });
+    },
+    /** A still as large as the camera makes it. Which of the two ways gives the larger is asked once: `from`. */
+    async largeStill(channel: number, from?: number) {
+      let best: { readonly body: Buffer; readonly from: number } | undefined;
+      const paths = ["ContentMgmt/StreamingProxy", "Streaming"];
+      for (let way = from ?? 0; way < (from === undefined ? paths.length : from + 1); way++) {
+        const { status, body } = await ask(
+          `/ISAPI/${paths[way]}/channels/${channel}01/picture`,
+          "GET",
+          "",
+          LARGEST_STILL,
+        );
+        if (status === 200 && body[0] === 0xff && body.length > (best?.body.length ?? 1000)) {
+          best = { body, from: way };
+        }
+      }
+      return best;
     },
     realm: () => digest?.realm || at.realm,
     /** A still of a camera now, as JPEG; undefined when it gives none. */

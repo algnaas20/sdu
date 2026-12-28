@@ -6,24 +6,22 @@ import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { tvSystem } from "../../../shared/tvSystem";
 
 import styles from "./CamerasPage.module.css";
-import { type TunePreferences, type TuneRow, tuneRows } from "./tuneRows";
+import { type TuneRow, tuneRows } from "./tuneRows";
 import { TuneShare } from "./TuneShare";
 
 /** Several presses on a slider are one word to the camera. */
 const SEND_MS = 450;
 
-/** Everything that can be set for the camera on the screen: what SDU does with it, and what the camera itself offers. */
+/** The picture of the camera on the screen, as far as the camera itself can be told. */
 export const CameraTuning = ({
   camera,
-  preferences,
+  names,
   keys,
-  onPreferences,
 }: {
   camera: Camera;
   /** Where the page hands on the keys while this is open. */
   keys: MutableRef<((key: string) => void) | null>;
-  onPreferences(change: Partial<TunePreferences>): void;
-  preferences: TunePreferences;
+  names: Readonly<Record<string, string>>;
 }) => {
   const { t } = useTranslation();
   const [at, setAt] = useState(0);
@@ -66,28 +64,23 @@ export const CameraTuning = ({
       }, SEND_MS),
     };
   };
-  const rows = tuneRows(channel, preferences, tune, t);
+  const rows = tuneRows(tune);
   const press = (row: TuneRow, step: -1 | 1) => {
-    const change = row.change(step);
-    if ("own" in change) {
-      onPreferences(change.own);
-    } else {
-      send(change.camera);
-    }
+    send(row.change(step));
   };
   useImperativeHandle(keys, () => (key: string) => {
     if (key === "ArrowUp") {
       setAt(Math.max(0, at - 1));
     } else if (key === "ArrowDown") {
-      setAt(Math.min(rows.length - 1, at + 1));
-    } else {
+      setAt(Math.max(0, Math.min(rows.length - 1, at + 1)));
+    } else if (rows.length) {
       // More lies to the left, as Arabic reads.
       press(rows[Math.min(at, rows.length - 1)], key === "ArrowRight" ? -1 : 1);
     }
   });
   return (
     <aside class={styles.side} aria-label={t("cameras.tune")}>
-      <h2>{t("cameras.tuneOf", { name: cameraName(camera, preferences.saduCameraNames) })}</h2>
+      <h2>{t("cameras.tuneOf", { name: cameraName(camera, names) })}</h2>
       <ul>
         {rows.map(({ id, title, value }, index) => (
           <li key={id} class={styles.setting} data-chosen={index === at ? "" : undefined}>
