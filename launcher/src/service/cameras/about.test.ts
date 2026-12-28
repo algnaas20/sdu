@@ -68,13 +68,21 @@ describe("what the recorder keeps and watches for", () => {
     expect(clips.map((clip) => new Date(clip.from).getHours())).toEqual([9, 8]);
     expect(asked[1]).toContain("<searchResultPostion>1</searchResultPostion>");
   });
-  it("gives the newest where the recorder has more than fits", async () => {
-    const HOUR = 3_600_000;
-    const to = new Date(2026, 11, 28, 12).getTime();
+  const HOUR = 3_600_000;
+  const to = new Date(2026, 11, 28, 12).getTime();
+  const everyTwenty = Array.from({ length: 216 }, (_, index) => to - 72 * HOUR + index * (HOUR / 3));
+  // Every minute for four hours of the last evening, and one an hour otherwise.
+  const windy = [
+    ...Array.from({ length: 54 }, (_, index) => to - 72 * HOUR + index * HOUR),
+    ...Array.from({ length: 240 }, (_, index) => to - 18 * HOUR + index * 60_000),
+    ...Array.from({ length: 13 }, (_, index) => to - 13 * HOUR + index * HOUR),
+  ];
+  it.each([
+    ["regular movement", everyTwenty, 216],
+    ["a windy evening", windy, 200],
+  ])("gives the newest, and reaches back, with %s", async (_name, there, least) => {
     const stamp = (at: number) => new Date(at - new Date(at).getTimezoneOffset() * 60_000).toISOString().slice(0, 19) + "Z";
     const read = (written: string) => new Date(written.slice(0, 19)).getTime();
-    // Every twenty minutes for three days, the oldest first, forty at a time.
-    const there = Array.from({ length: 216 }, (_, index) => to - 72 * HOUR + index * (HOUR / 3));
     const about = createAbout((path, _, body = "") => {
       if (!path.endsWith("/search")) {
         return Promise.resolve({ status: 200, text: "" });
@@ -91,9 +99,9 @@ describe("what the recorder keeps and watches for", () => {
       });
     });
     const clips = await about.clips([3], to - 72 * HOUR, to);
-    expect(clips[0].from).toBe(there[215]);
+    expect(clips[0].from).toBe(there[there.length - 1]);
     expect(new Set(clips.map((clip) => clip.from)).size).toBe(clips.length);
-    expect(clips.length).toBeGreaterThan(200);
+    expect(clips.length).toBeGreaterThanOrEqual(least);
   });
   it("says no when the user may not change it, and sends nothing when all is set already", async () => {
     const sent: string[] = [];

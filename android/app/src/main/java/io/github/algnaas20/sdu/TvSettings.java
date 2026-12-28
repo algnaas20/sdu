@@ -370,6 +370,15 @@ final class TvSettings {
         return setting;
     }
 
+    /** What a page of TCL's said: the picture mode that is on. */
+    void seen(List<Setting> rows) {
+        for (Setting row : rows) {
+            if (row.name.contains("صور") || row.name.toLowerCase(java.util.Locale.ROOT).contains("picture")) {
+                order.seen(row.shown);
+            }
+        }
+    }
+
     /** The TV's own page for the picture. Android's settings app has none of its own: there it lies with the sound. */
     private Setting picture(String name) {
         Setting own = one("picture-mode", name, "", Settings.ACTION_DISPLAY_SETTINGS);
@@ -521,6 +530,7 @@ final class TvSettings {
             }
         }
         if (now == null && !order.names().isEmpty()) {
+            order.ask();
             List<Setting> modes = new ArrayList<>();
             page.add(modes);
             modes.add(new Setting("modes", say("وضع الصورة", "Picture mode"), Kind.HEAD));

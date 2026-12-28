@@ -167,6 +167,8 @@ final class CamAbout {
                     }
                 }
                 end = start;
+                // Quiet again: longer at once, or the asking ends before the first day does.
+                span *= items.size() <= PAGE ? 4 : 1;
             }
         }
         all.sort((one, other) -> Long.compare(other.optLong("from"), one.optLong("from")));

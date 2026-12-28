@@ -110,7 +110,12 @@ final class CamPaint implements AutoCloseable {
         GLES20.glGenTextures(3, textures, 0);
         if (chip != null) {
             GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
-            chip.attachToGLContext(textures[0]);
+            try {
+                chip.attachToGLContext(textures[0]);
+            } catch (RuntimeException refused) {
+                close();
+                throw new IllegalStateException("No texture for the video chip: " + refused.getMessage());
+            }
             return;
         }
         GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1);

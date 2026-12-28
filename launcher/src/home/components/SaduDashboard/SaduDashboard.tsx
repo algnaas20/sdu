@@ -129,6 +129,15 @@ export const SaduDashboard = memo(
       useStoreSelector(env.state, (state) => state.menu !== null) || preferences.saduSound === null || (calling && tvSystem().cameras?.outside);
     // Turned on, and nothing to be seen yet: the card says what is missing and leads there.
     const unlinked = preferences.saduCameras && tvSystem().cameras !== undefined && !cameras.length;
+    // Unlinked or hidden from inside it: the large camera is closed, or it would fill the screen by itself once there is one again.
+    const anyCamera = cameras.length > 0;
+    const hadCamera = useRef(false);
+    useEffect(() => {
+      if (hadCamera.current && !anyCamera) {
+        setCamera(undefined);
+      }
+      hadCamera.current = anyCamera;
+    }, [anyCamera]);
     const matchKeys = useRef<(key: string) => boolean>(null);
     // The card whose details are on screen; it outlives `card` while the sheet shrinks back.
     const [shown, setShown] = useState<Card>();

@@ -193,7 +193,10 @@ final class GlassMenu {
 
     /** He went on to something else from there. */
     void forget() {
-        leading = false;
+        if (leading) {
+            leading = false;
+            skin.abandon();
+        }
         if (stashed) {
             stashed = false;
             clear();

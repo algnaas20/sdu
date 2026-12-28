@@ -188,6 +188,8 @@ export const createAbout = (ask: Ask) => {
                 all.push({ channel, kind: "motion", from: segment.from, to: segment.to });
               });
             end = start;
+            // Quiet again: longer at once, or the asking ends before the first day does.
+            span *= segments.length <= PAGE ? 4 : 1;
           } else {
             span /= 4;
           }

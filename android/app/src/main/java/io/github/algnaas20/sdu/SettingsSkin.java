@@ -47,6 +47,8 @@ final class SettingsSkin {
     private static final int LEAVING_MS = 2500;
     /** So long a page takes to go after a Back. */
     private static final int GOES_MS = 260;
+    /** A page nobody waits for any more may still come for so long: the TV's settings app starts from nothing. */
+    private static final int LATE_MS = 7000;
     /** So often it is looked again whether a page has gone, before Back is pressed once more for the same one. */
     private static final int SLOW_TIMES = 3;
     /** The page he is led through may still be there for so long. */
@@ -443,7 +445,8 @@ final class SettingsSkin {
     /** Another app came to the front, or another page of the same; page is the name of its class where it is known. */
     void front(String next, String page) {
         boolean ours = knows(next);
-        if (ours && SystemClock.uptimeMillis() - leaving < LEAVING_MS && menu != null && (menu.shown() || unwanted)) {
+        long left = SystemClock.uptimeMillis() - leaving;
+        if (ours && menu != null && (menu.shown() && left < LEAVING_MS || unwanted && left < LATE_MS)) {
             // Another page of its own lay under the one he left, or one came after he had left: that one goes as well.
             if (!goes) {
                 sendAway();
@@ -775,6 +778,9 @@ final class SettingsSkin {
             if (before != null && row.id.equals(before.id) && row.kind == before.kind) {
                 focus = row;
             }
+        }
+        if (app.equals(TCL) && menu != null && menu.settings() != null) {
+            menu.settings().seen(page.rows);
         }
         if (page.choice) {
             if (focus != null) {

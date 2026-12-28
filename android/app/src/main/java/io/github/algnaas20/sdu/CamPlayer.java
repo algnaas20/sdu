@@ -41,10 +41,10 @@ final class CamPlayer implements AutoCloseable {
     private static final int MOST_STUCK = 3;
 
     /**
-     * The video chips that were seen to draw two small pictures into textures (MediaTek and MStar: TCL G05). On another TV
+     * The video chips that were seen to draw two small pictures into textures (MStar: TCL G05). On another TV
      * whoever sets it up may try it: `settings put global sdu_camera_chip 1` (ANDROID.md, part M); 0 turns it off.
      */
-    private static final Pattern KNOWN = Pattern.compile("(?i)(OMX\\.(MS|MTK)|c2\\.mtk)\\..*");
+    private static final Pattern KNOWN = Pattern.compile("OMX\\.MS\\..*");
     private static volatile int chipTold = -1;
 
     static void chip(int told) {
@@ -217,6 +217,7 @@ final class CamPlayer implements AutoCloseable {
         private SurfaceTexture chip;
         private Surface into;
         private final Semaphore came = new Semaphore(0);
+        private boolean late;
         private final Object gate = new Object();
         private long clock;
         /** When the last picture came out, and how many went in since. */
@@ -250,7 +251,14 @@ final class CamPlayer implements AutoCloseable {
             codec.configure(format, byChip ? into : painted ? null : surface, null, 0);
             codec.start();
             shownAt = SystemClock.elapsedRealtime() + FIRST_MS - STUCK_MS;
-            shows = new Thread(this::show, "sdu-camera-show-" + channel);
+            shows = new Thread(() -> {
+                show();
+                synchronized (gate) {
+                    if (late) {
+                        free();
+                    }
+                }
+            }, "sdu-camera-show-" + channel);
             shows.start();
         }
 
@@ -377,8 +385,7 @@ final class CamPlayer implements AutoCloseable {
                         if (!seen) {
                             seen = !paint.plain();
                             if (!seen && ++plain > MOST_PLAIN) {
-                                withoutChip("one colour");
-                                throw new IllegalStateException("Nothing to be seen");
+                                throw new IllegalStateException("nothing to be seen");
                             }
                         }
                         paint.show();
@@ -400,8 +407,10 @@ final class CamPlayer implements AutoCloseable {
                 }
             } catch (InterruptedException closing) {
                 // The player closes.
-            } catch (IllegalStateException ended) {
-                if (painted && chip == null && told != State.LIVE && !closed && !over) {
+            } catch (RuntimeException ended) {
+                if (chip != null && !closed && !over) {
+                    withoutChip(String.valueOf(ended.getMessage()));
+                } else if (painted && told != State.LIVE && !closed && !over) {
                     Log.w("SDU", "Camera " + channel + ": " + ended);
                     paints = false;
                 }
@@ -410,6 +419,14 @@ final class CamPlayer implements AutoCloseable {
                 if (live != null && !closed) {
                     live.close();
                 }
+            }
+        }
+
+        /** Under the gate, once nobody draws any more. */
+        private void free() {
+            if (chip != null) {
+                into.release();
+                chip.release();
             }
         }
 
@@ -447,9 +464,13 @@ final class CamPlayer implements AutoCloseable {
                     codec.release();
                 }
             }
-            if (chip != null) {
-                into.release();
-                chip.release();
+            synchronized (gate) {
+                if (shows == null || !shows.isAlive()) {
+                    free();
+                } else {
+                    // It still draws from the texture: then it lets go of it itself.
+                    late = true;
+                }
             }
         }
     }

@@ -21,6 +21,8 @@ final class PictureOrder {
     /** As TCL calls them in its own words: an ordinary picture. HDR and Dolby have others, chosen from its list. */
     private static final String[] NAMES = {"pm_standard", "pm_bright", "pm_smartq", "pm_stadium_1_3", "pm_studio"};
     private static final int REST_MS = 260;
+    /** Right after the TV starts its window may not answer yet. */
+    private static final int MOST_ASKS = 3;
 
     private final Context context;
     private final SettingsSkin skin;
@@ -29,6 +31,8 @@ final class PictureOrder {
     private volatile String now = "";
     private String wanted = "";
     private boolean busy;
+    private volatile boolean asked;
+    private int asks;
     private final Runnable order = this::order;
 
     PictureOrder(Context context, SettingsSkin skin) {
@@ -67,9 +71,40 @@ final class PictureOrder {
         return names;
     }
 
-    /** Empty until it was chosen here once: the TV says it to nobody. */
+    /** Empty while it is not known: the TV says it to nobody, only its own list stands on it. */
     String now() {
         return now;
+    }
+
+    /** Looks where TCL's list stands, for the page that shows the modes. */
+    void ask() {
+        if (names.isEmpty() || !now.isEmpty() || asked) {
+            return;
+        }
+        asked = true;
+        main.post(() -> {
+            if (!busy) {
+                busy = true;
+                skin.order(list(), window("sdu"), stands -> {
+                    busy = false;
+                    if (!wanted.isEmpty()) {
+                        order();
+                    } else {
+                        now = stands;
+                        asked = !stands.isEmpty() || ++asks >= MOST_ASKS;
+                    }
+                });
+            } else {
+                asked = false;
+            }
+        });
+    }
+
+    /** TCL's own page was on the screen and said which one is on. */
+    void seen(String mode) {
+        if (!busy && names.contains(mode)) {
+            now = mode;
+        }
     }
 
     /** Of several quick presses only the last is ordered. */
