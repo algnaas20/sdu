@@ -79,7 +79,7 @@ After step C5 SDU gives itself, through the TV's own ADB service, `WRITE_SECURE_
 | What | Switch in SDU's Settings | How it works | Off again |
 |---|---|---|---|
 | Menu on the Settings key, sources on the source key | «الريموت والكيبورد», «قائمة زر الإعدادات» | `KeyService`, an accessibility service: the one way an app may hear the remote over other apps. It asks for the keys and the name of the app in front, and reads a page only while the TV's settings app is there. Where `sdu_home` is set it also asks Android whose window has the keys, without reading it | the switch; the keys are the TV's again at once |
-| The TV's own settings pages in SDU's glass | with the menu | The TV's page stays on the screen and gets the keys; what it says is drawn anew over it (`PageReader`, `SettingsSkin`). Google's sign-in page keeps its own look. From 1.3.1 (Android 11 and later) the menu takes one picture of the screen each time it opens, so that what was there stays behind it when it leads to such a page: kept in memory alone, gone when the menu closes, never saved or sent | with the menu |
+| The TV's own settings pages in SDU's glass | with the menu | The TV's page stays on the screen and gets the keys; what it says is drawn anew over it (`PageReader`, `SettingsSkin`). Google's sign-in page keeps its own look. From 1.4.0 (Android 11 and later) the menu takes one picture of the screen each time it opens, so that what was there stays behind it when it leads to such a page: kept in memory alone, gone when the menu closes, never saved or sent | with the menu |
 | Picture mode with one press (TCL) | in the menu | Android 14: TCL's own picture service. Android 11: TCL's own list, opened for a moment out of sight | - |
 | Volume bar and mute mark | «الريموت والكيبورد», «شريط الصوت» | TCL's TVs show their bar before any app hears the key (on their Android 14 no app hears it at all, so SDU's bar follows the volume itself); SDU takes that window's right away: `appops set com.android.systemui SYSTEM_ALERT_WINDOW ignore` (`default` when switched off) | the switch |
 | Keyboard | «الريموت والكيبورد», «كيبورد SDU» | `SduKeyboard`, an input method, made the TV's default once; the one before is kept and comes back. YouTube and a few others draw their own. Words are kept on the TV only, never from password, address, number or web page fields | the switch, which also erases the words |
@@ -107,8 +107,11 @@ set: `adb shell settings delete global sdu_home`, and the same with `sdu_setting
 ## M. Cameras, prayer notice and adhan (from 1.3.0)
 
 Offer them once SDU is the Home: «تبي كاميرات بيتك على الشاشة، أو تنبيه الصلاة والأذان؟» Then follow
-[CAMERAS.md](CAMERAS.md). Small pictures are decoded by Android itself and painted by SDU, because many TVs have one layer for films
-only: of two pictures from the hardware the second stays black. The large picture goes to the hardware.
+[CAMERAS.md](CAMERAS.md). The large picture goes to the TV's video chip. The small ones on Home are painted by SDU, because many TVs have one layer for films
+only. On chips where that was tried (MediaTek, MStar) the video chip decodes them too; on others Android itself does, which costs
+about a core of the processor while Home is on the screen. On such a TV try the chip: `adb shell settings put global sdu_camera_chip 1`,
+open Home again and look at both pictures for some minutes. Black, torn or wrongly coloured: `adb shell settings delete global
+sdu_camera_chip`.
 
 ## D. A lighter Android (list first, then the owner's choice)
 
@@ -174,7 +177,7 @@ with the owner what differs:
 8. **Part D** lists TCL's packages. On another maker's TV look at what runs (`adb shell dumpsys meminfo`),
    look each one up, and offer only what you are sure of.
 
-### Sony BRAVIA (from 1.3.1)
+### Sony BRAVIA (from 1.4.0)
 
 The Sony file of a release (`sdu-sony-<version>.apk`) is the Android file under another name: SDU sees by itself that it runs on a
 Sony. Updates afterwards come like on any Android TV. **SDU has not been tried on a Sony yet**: what follows is from Sony's pages

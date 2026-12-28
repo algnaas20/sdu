@@ -8,6 +8,7 @@ import android.graphics.PixelFormat;
 import android.os.FileObserver;
 import android.os.Handler;
 import android.os.Looper;
+import android.provider.Settings;
 import android.view.PixelCopy;
 import android.view.SurfaceHolder;
 import android.view.SurfaceView;
@@ -359,6 +360,7 @@ final class CamPage {
     }
 
     void resumed() {
+        CamPlayer.chip(Settings.Global.getInt(home.getContentResolver(), "sdu_camera_chip", -1));
         worker.execute(this::refresh);
     }
 

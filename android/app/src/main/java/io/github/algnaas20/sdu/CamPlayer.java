@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.TimeUnit;
+import java.util.regex.Pattern;
 
 /**
  * Shows one camera on a surface until it is closed: the TV's own decoder, each picture the moment it is ready, and a new
@@ -38,6 +39,26 @@ final class CamPlayer implements AutoCloseable {
     private static final int FIRST_MS = 5000;
     /** So often in one visit, and the small picture that runs is better than the sharp one that stops. */
     private static final int MOST_STUCK = 3;
+
+    /**
+     * The video chips that were seen to draw two small pictures into textures (MediaTek and MStar: TCL G05). On another TV
+     * whoever sets it up may try it: `settings put global sdu_camera_chip 1` (ANDROID.md, part M); 0 turns it off.
+     */
+    private static final Pattern KNOWN = Pattern.compile("(?i)(OMX\\.(MS|MTK)|c2\\.mtk)\\..*");
+    private static volatile int chipTold = -1;
+
+    static void chip(int told) {
+        chipTold = told;
+    }
+
+    private static boolean chipDraws(String kind) {
+        if (chipTold >= 0) {
+            return chipTold > 0;
+        }
+        String name = new MediaCodecList(MediaCodecList.REGULAR_CODECS)
+                .findDecoderForFormat(MediaFormat.createVideoFormat(kind, 1280, 720));
+        return name != null && KNOWN.matcher(name).matches();
+    }
 
     /** Small pictures come from the TV's video chip. Where it cannot do that they come from Android until this moment. */
     private static volatile long chipAgainAt;
@@ -215,7 +236,7 @@ final class CamPlayer implements AutoCloseable {
             // No KEY_LOW_LATENCY: with it Realtek's decoder (TCL, Android 14) gives a dozen pictures and then none. Without
             // it each picture still comes out as soon as it has gone in.
             format.setInteger(MediaFormat.KEY_PRIORITY, 0);
-            boolean byChip = !sharp && paints && SystemClock.elapsedRealtime() >= chipAgainAt;
+            boolean byChip = !sharp && paints && SystemClock.elapsedRealtime() >= chipAgainAt && chipDraws(kind);
             String plain = sharp || byChip ? null : plain(kind);
             painted = byChip || plain != null && paints;
             if (byChip) {
