@@ -4,7 +4,9 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
+import android.os.Build;
 import android.provider.Settings;
+import android.view.InputDevice;
 import android.view.KeyEvent;
 
 import java.io.File;
@@ -14,8 +16,8 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * The keys other makers' remotes send for "settings" and "source". Android's own and TCL's are known (KeyService); any
- * other is told once from a computer: `adb shell settings put global sdu_settings_key 226` (or sdu_source_key), several
+ * The keys other makers' remotes send for "settings" and "source". Android's own and TCL's are known (KeyService), and
+ * the gear of Sony's; any other is told once from a computer: `adb shell settings put global sdu_settings_key 226` (or sdu_source_key), several
  * with commas, and s before a number that is the key's scan code. ANDROID.md, part L.
  *
  * Also told that way (sdu_home 1): SDU is his Home on a TV whose maker's Home puts itself before every other, as Google's
@@ -81,9 +83,18 @@ final class RemoteKeys {
                 || told.contains("s" + event.getScanCode()));
     }
 
+    /** Sony's remotes send the second button of a gamepad for their gear; one with sticks is a real gamepad. */
+    private static boolean sonysGear(KeyEvent event) {
+        if (event.getKeyCode() != KeyEvent.KEYCODE_BUTTON_2 || !"Sony".equalsIgnoreCase(Build.MANUFACTURER)) {
+            return false;
+        }
+        InputDevice from = event.getDevice();
+        return from == null || !from.supportsSource(InputDevice.SOURCE_JOYSTICK);
+    }
+
     /** The key code as SDU knows it. */
     static int code(KeyEvent event) {
-        return is(settings, event) ? KeyEvent.KEYCODE_SETTINGS : is(source, event) ? KeyEvent.KEYCODE_TV_INPUT
+        return is(settings, event) || sonysGear(event) ? KeyEvent.KEYCODE_SETTINGS : is(source, event) ? KeyEvent.KEYCODE_TV_INPUT
                 : event.getKeyCode();
     }
 }

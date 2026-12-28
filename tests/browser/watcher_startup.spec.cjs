@@ -93,7 +93,7 @@ test.describe("compiled", () => {
       expect(requests).toContain("/");
       expect(requests.some((path) => path.startsWith("/diagnostics/native-home"))).toBe(false);
       await page.locator("#gear").click();
-      await page.locator('[data-key="section:about"]').click();
+      await page.locator('[data-key="section:system"]').click();
       await expect(page.getByText("Native Home tests", { exact: true })).toHaveCount(0);
       expect(errors).toEqual([]);
     });

@@ -21,11 +21,12 @@ of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/h
   with English available.
 - Home cards for prayer times (computed on the TV for any of the built-in cities), weather and
   football matches for one to four teams you pick (with line-ups, table, cup rounds and scorers). Each card grows into its details.
-- A settings panel that drops from the gear: three groups (Home's cards, what you open, the TV), each section with a line
-  that says what is in it. Each card opens its own settings from inside it as well.
-- Security cameras from a Hikvision recorder at home, live on Home and over the whole screen, with a notice for a person or a
-  car over any app and a log ([CAMERAS.md](CAMERAS.md)). Off until the owner links a recorder.
-- A prayer notice with the adhan in one of three voices and a dawn of its own, over any app or only on Home. Off until chosen.
+- A settings panel that drops from the gear: six sections, each with a line that says what is in it. Cards are switched on
+  there, and their own settings are inside each card.
+- Security cameras from a Hikvision recorder at home, live on Home and over the whole screen: a notice when something moves,
+  over any app, the recorder's clips and storage, zoom with a clearer still, and the way to see them on the phone
+  ([CAMERAS.md](CAMERAS.md)). Off until the owner links a recorder.
+- A prayer notice with the adhan in one of three voices, over any app or only on Home. Off until chosen.
 - A screen-saver app (`SaduIdle`) that drifts a calm card around the screen.
 - An optional native watcher that remembers picture settings per app, separately for SDR and
   HDR, and handles motion-based idle detection.
@@ -153,7 +154,7 @@ rest of SDU works normally.
   `/opt/usr/share/sadu-home/auto-power-off-before`). Status: `/tmp/sadu-away-status`.
 - Apps left in the background for 12 hours are closed to free memory (never Home, the screen saver
   or services); one that has been running for more than a day goes two hours after it was left and opens fresh. The hours
-  the TV spends in standby count. Choose never, 4, 8, 12 or 24 hours in Settings «السرعة والصورة», which opens with the
+  the TV spends in standby count. Choose never, 4, 8, 12 or 24 hours in Settings «النظام والتحديث», which opens with the
   system status (processor use, free memory, apps in the background, watcher; refreshed every 5 s
   while the page is open) and a button that closes background apps now.
 - From SDU 1.0.3: the launcher reaches the root shell on `127.0.0.1` first, so nothing needs the
@@ -197,7 +198,7 @@ On a TV with the root shell (see below), the update installs itself, with no cer
    `sdu-<version>.wgt.sha256` file). A failed download is tried again on later checks, three
    times per version; after that only a press tries again.
 2. The label says «التحديث X جاهز · اضغط موافق للتثبيت». OK on it, or «تحديث إلى X» in
-   «عن النظام» (About), installs it. In About, «تثبيت التحديثات» chooses «يدوي» (manual, the
+   «النظام والتحديث» (System), installs it. There, «تثبيت التحديثات» chooses «يدوي» (manual, the
    default: only a press installs) or «تلقائي» (automatic: it installs by itself once Home has
    been left alone for five minutes with nothing playing).
 3. The install unpacks the package next to the app, checks every file against the list
@@ -262,8 +263,8 @@ apps mentioned in the code are trademarks of their owners. See [NOTICE.md](NOTIC
 
 إذا نزلت نسخة أحدث في المستودع (إصدار GitHub مثل `v1.1.0` فيه الحزمة `sdu-1.1.0.wgt`)، يطلع جنب
 الترس تنبيه فيه رقم النسخة. وإذا التلفاز فيه صلاحية الروت، ينزّل التحديث بنفسه في الخلفية بدون أي
-شهادة. بعدها تضغط موافق على التنبيه أو «تحديث إلى X» في «عن النظام»، فيثبّته التلفاز ويرجع يفتح
-الرئيسية، وإعداداتك تبقى مثل ما هي. وفي «عن النظام» تختار «تثبيت التحديثات»: يدوي (بضغطة منك)،
+شهادة. بعدها تضغط موافق على التنبيه أو «تحديث إلى X» في «النظام والتحديث»، فيثبّته التلفاز ويرجع يفتح
+الرئيسية، وإعداداتك تبقى مثل ما هي. وفي «النظام والتحديث» تختار «تثبيت التحديثات»: يدوي (بضغطة منك)،
 أو تلقائي (يثبّت لحاله بعد خمس دقايق ما تلمس فيها الريموت وما فيه شي يشتغل). وإذا الرئيسية
 الجديدة ما اشتغلت خلال 90 ثانية، يرجع التلفاز النسخة القديمة لحاله. بس لو انطفى التلفاز أو انقطعت
 الكهربا في هالـ90 ثانية والنسخة الجديدة فيها خلل، ما يرجع لحاله: ثبّته من الكمبيوتر مثل أول مرة.

@@ -212,7 +212,7 @@ With the root shell and the watcher installed (SDU-SETUP.md, step 12: install it
 - stops Samsung's own Home helpers whenever SDU's Home is shown (they start again with Samsung's
   Home), and closes the old Vetro dashboard app (`vetrotvapp.app`, 30-60 MB) when it is not on
   screen (Vetro's service and root shell stay);
-- closes apps left in the background longer than the owner's limit, standby included (Settings «السرعة والصورة»,
+- closes apps left in the background longer than the owner's limit, standby included (Settings «النظام والتحديث»,
   12 hours by default; one that has been running for more than a day goes two hours after it was left, and opens fresh; never the app on screen, Home, the idle screen or services), and has a
   «حرّر الذاكرة الآن» button;
 - keeps picture and sound per app (SDR and HDR apart) from the owner's edits in Samsung's menus;

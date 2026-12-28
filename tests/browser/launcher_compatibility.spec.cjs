@@ -50,8 +50,8 @@ test("the packaged launcher starts, moves focus and checks for updates without s
   await expect(cards.nth(1)).toBeFocused();
 
   await page.locator("#gear").click();
-  await page.locator('[data-key="section:about"]').click();
-  const about = page.locator('[data-section-pane="about"]');
+  await page.locator('[data-key="section:system"]').click();
+  const about = page.locator('[data-section-pane="system"]');
   await about.getByRole("button", { name: "Check for updates" }).click();
   await expect(about.getByText("You have the latest version.")).toBeVisible();
   expect(errors).toEqual([]);

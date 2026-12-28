@@ -27,7 +27,7 @@ const openSettings = async (page, waitForApps = true) => {
     AeroTizen.settingsUi.open();
   });
   await expect(page.locator("#editor")).toBeVisible();
-  await expect(page.locator('[data-key="section:appearance"]')).toHaveAttribute("data-focused", "true");
+  await expect(page.locator('[data-key="section:home"]')).toHaveAttribute("data-focused", "true");
 };
 test("compiled Settings escape waits for /leave before launching native Samsung Home by remote", async ({ page }) => {
   await page.addInitScript(() => {

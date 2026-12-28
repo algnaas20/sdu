@@ -124,7 +124,7 @@ aerotizen --tv TV_IP launch DclHome001.Home
 The install signs SDU with the owner's certificate. Say: «ثبّتت نظام SDU وفتحته. شوف الشاشة.»
 
 The first start asks which sound goes with the remote: one of four, or none. Say: «بيسألك عن صوت الريموت: وقّف على كل
-واحد وتسمعه، واضغط موافق على اللي يعجبك، أو اختر بدون صوت.» It can be changed later in Settings «شكل الرئيسية».
+واحد وتسمعه، واضغط موافق على اللي يعجبك، أو اختر بدون صوت.» It can be changed later in Settings «الشكل والصوت».
 
 ## 7. Cleanup (heavy apps)
 

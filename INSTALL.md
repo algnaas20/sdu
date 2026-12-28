@@ -38,7 +38,7 @@ anyone else's computer or TV.
 
 - On a TV with a root shell (advanced; see README "rooted TVs only"): the TV downloads the new
   version from GitHub, checks it, and installs it on OK, or by itself if you choose «تلقائي»
-  (automatic) in Settings > «عن النظام». No certificate is needed for these updates.
+  (automatic) in Settings > «النظام والتحديث». No certificate is needed for these updates.
 - On any other TV: a label beside the gear tells you a new version is out. Ask your AI assistant:
   "Update SDU on my TV to the latest release of https://github.com/algnaas20/sdu", and it rebuilds
   and reinstalls it with your own certificate. Your settings stay.
@@ -53,7 +53,7 @@ anyone else's computer or TV.
 5. The `Release` workflow (`.github/workflows/release.yml`) builds the package and publishes the
    GitHub Release `v1.0.1` with `sdu-1.0.1.wgt` and `sdu-1.0.1.wgt.sha256`. It refuses a tag that
    is not `v` + `SDU_VERSION`, and it never replaces a release that already exists.
-6. TVs see the new release the next time Home is shown (at most once every 6 hours), or at once from «عن النظام».
+6. TVs see the new release the next time Home is shown (at most once every 6 hours), or at once from «النظام والتحديث».
 
 To publish an existing tag again after a failed run, open Actions > Release > Run workflow and
 enter the tag.
@@ -95,7 +95,7 @@ Code). هو يمشي على الدليل `SDU-SETUP.md` خطوة خطوة ويك
 التحديثات تجي من هذا المستودع مباشرة، وما لها علاقة بجهاز أحد ثاني:
 
 - إذا الشاشة فيها صلاحية روت (للمتقدمين): تنزّل التحديث لحالها وتثبّته لما تضغط موافق، أو لحالها
-  إذا اخترت «تلقائي» في الإعدادات ← «عن النظام». وما تحتاج شهادة.
+  إذا اخترت «تلقائي» في الإعدادات ← «النظام والتحديث». وما تحتاج شهادة.
 - غير كذا: يطلع لك تنبيه جنب الترس إن فيه نسخة جديدة. قل للذكاء الاصطناعي: «حدّث SDU على
   شاشتي لآخر إصدار من https://github.com/algnaas20/sdu»، ويثبّته لك من جديد، وإعداداتك تبقى.
 

@@ -43,7 +43,7 @@ Everything here can be undone, and each step says how.
    `adb shell appops set io.github.algnaas20.sdu GET_USAGE_STATS allow`
 4. Open it beside the current Home first, so the owner can try it:
    `adb shell am start -n io.github.algnaas20.sdu/.MainActivity`
-   The first start asks which sound goes with the remote: one of four, or none (later in Settings «شكل الرئيسية»).
+   The first start asks which sound goes with the remote: one of four, or none (later in Settings «الشكل والصوت»).
 5. SDU's menu on the remote's keys, its volume bar and its keyboard come with C5; until then those stay the TV's.
 
 ## C. Make SDU the Home screen
@@ -79,7 +79,8 @@ After step C5 SDU gives itself, through the TV's own ADB service, `WRITE_SECURE_
 | What | Switch in SDU's Settings | How it works | Off again |
 |---|---|---|---|
 | Menu on the Settings key, sources on the source key | «الريموت والكيبورد», «قائمة زر الإعدادات» | `KeyService`, an accessibility service: the one way an app may hear the remote over other apps. It asks for the keys and the name of the app in front, and reads a page only while the TV's settings app is there. Where `sdu_home` is set it also asks Android whose window has the keys, without reading it | the switch; the keys are the TV's again at once |
-| The TV's own settings pages in SDU's glass | with the menu | The TV's page stays on the screen and gets the keys; what it says is drawn anew over it (`PageReader`, `SettingsSkin`). Google's sign-in page keeps its own look | with the menu |
+| The TV's own settings pages in SDU's glass | with the menu | The TV's page stays on the screen and gets the keys; what it says is drawn anew over it (`PageReader`, `SettingsSkin`). Google's sign-in page keeps its own look. From 1.3.1 (Android 11 and later) the menu takes one picture of the screen when it leads to such a page, so that what was there stays behind it: kept in memory alone, gone when the menu closes, never saved or sent | with the menu |
+| Picture mode with one press (TCL) | in the menu | Android 14: TCL's own picture service. Android 11: TCL's own list, opened for a moment out of sight | - |
 | Volume bar and mute mark | «الريموت والكيبورد», «شريط الصوت» | TCL's TVs show their bar before any app hears the key (on their Android 14 no app hears it at all, so SDU's bar follows the volume itself); SDU takes that window's right away: `appops set com.android.systemui SYSTEM_ALERT_WINDOW ignore` (`default` when switched off) | the switch |
 | Keyboard | «الريموت والكيبورد», «كيبورد SDU» | `SduKeyboard`, an input method, made the TV's default once; the one before is kept and comes back. YouTube and a few others draw their own. Words are kept on the TV only, never from password, address, number or web page fields | the switch, which also erases the words |
 | Off after hours without the remote | «السكون والإطفاء», «إطفاء الشاشة إذا ما فيه أحد» (4 hours at first) | A notice counts down two minutes, any key ends it; two hours more on an HDMI input. Android's own `attentive_timeout` moves to eight hours while this is on, and back afterwards | choose «مطفأ» |
@@ -128,7 +129,7 @@ Keep: Google Play services, Bluetooth, the TV input services, the TV settings ap
 
 ## E. Casting switches inside SDU
 
-Settings → «المداخل» has «البث من الجوال» (Chromecast and screen sharing) and «البث من الآيفون»
+Settings → «البرامج والمداخل» → «خيارات المداخل» has «البث من الجوال» (Chromecast and screen sharing) and «البث من الآيفون»
 (AirPlay), off by default; «كل التطبيقات» has a tile for each that turns it on and opens the screen
 the phone connects to. SDU switches them through the TV's own ADB service on `127.0.0.1:5555`
 (library `com.tananaev:adblib`, BSD 3-Clause), so network debugging must stay on. The first time,
@@ -172,6 +173,28 @@ with the owner what differs:
 7. **Two volume bars**: turn off «شريط الصوت».
 8. **Part D** lists TCL's packages. On another maker's TV look at what runs (`adb shell dumpsys meminfo`),
    look each one up, and offer only what you are sure of.
+
+### Sony BRAVIA (from 1.3.1)
+
+The Sony file of a release (`sdu-sony-<version>.apk`) is the Android file under another name: SDU sees by itself that it runs on a
+Sony. Updates afterwards come like on any Android TV. **SDU has not been tried on a Sony yet**: what follows is from Sony's pages
+and other owners' reports, so go through points 1 to 8 with the owner and look at every step on the TV.
+
+1. **Is it Android?** Settings → About must name Android TV or Google TV. Some small models (KDL, W series) have Sony's own
+   system: SDU does not run there. The sets of 2015 stop at Android 8 at most.
+2. **Never turn off Sony's or Google's Home, nor the setup** (`com.google.android.apps.tv.launcherx`,
+   `com.google.android.tvlauncher`, `com.google.android.tungsten.setupwraith`), and leave out part D on a Sony: on a 2024 set
+   that ended in a loop only a factory reset could stop. SDU needs none of it: `sdu_home` (C1) answers the Home key. Keep too:
+   `com.sony.dtv.tvx` and every `com.sony.dtv.tvinput.*` (they show HDMI).
+3. **Debugging**: Android 9 to 12: «Network debugging», port 5555. Android 14 may have «Wireless debugging» only: pair, then
+   `adb tcpip 5555`; it is often gone after a restart, so give the grants by hand (end of part K).
+4. **Android 14 and 13** may refuse the menu's service to an app installed from a computer («Restricted setting»):
+   `adb shell appops set io.github.algnaas20.sdu ACCESS_RESTRICTED_SETTINGS allow`, then C5 again.
+5. **The gear** of Sony's remote is known to SDU. If it opens Sony's own menu, see point 3 of this part. Netflix, YouTube and the
+   other app keys stay Sony's.
+6. **The picture** is set on Sony's own page, in Sony's look. SDU changes no picture mode there.
+7. After the first night in standby look whether Home is still SDU: some sets come back to Google's Home. The Home key then opens SDU.
+8. **The way back** is at the end of part K and in C2.
 
 **Older than five years, or Android 7 and before**: the released file does not install below Android 8.
 You may build one for that TV from this repository: lower `minSdk` in `android/app/build.gradle`, run

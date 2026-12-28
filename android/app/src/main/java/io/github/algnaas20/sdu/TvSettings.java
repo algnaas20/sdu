@@ -370,8 +370,18 @@ final class TvSettings {
         return setting;
     }
 
+    /** The TV's own page for the picture. Android's settings app has none of its own: there it lies with the sound. */
     private Setting picture(String name) {
-        return one("picture-mode", name, "", Settings.ACTION_DISPLAY_SETTINGS);
+        Setting own = one("picture-mode", name, "", Settings.ACTION_DISPLAY_SETTINGS);
+        if (own != null) {
+            return own;
+        }
+        Intent both = there(new Intent(Settings.ACTION_SOUND_SETTINGS));
+        String page = both == null || both.getComponent() == null ? "" : both.getComponent().getClassName();
+        return page.substring(page.lastIndexOf('.') + 1).contains("Display")
+                ? one("picture-mode", name, "", Settings.ACTION_SOUND_SETTINGS)
+                : one("picture-mode", name, say("ادخل «الشاشة والصوت» ثم الصورة.", "Go to display and sound, then picture."),
+                        Settings.ACTION_SETTINGS);
     }
 
     private Setting captions() {
@@ -526,7 +536,7 @@ final class TvSettings {
         List<Setting> group = new ArrayList<>();
         page.add(group);
         Setting mode = picture(now == null && order.names().isEmpty()
-                ? say("وضع الصورة والسطوع والألوان", "Picture mode, brightness, colours")
+                ? say("وضع الصورة والسطوع والألوان", "Mode, brightness, colours")
                 : say("السطوع والألوان والتفاصيل", "Brightness, colours and more"));
         if (mode != null) {
             group.add(mode);
