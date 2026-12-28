@@ -46,6 +46,9 @@ final class CamPaint implements AutoCloseable {
     private final int[] highs = new int[3];
     private final ByteBuffer[] rows = new ByteBuffer[3];
     private final float round;
+    /** Kept as long as it is painted with: OpenGL only knows where it lies, and once Java throws it away nothing is drawn any
+     *  more, a black camera that says it is live. */
+    private final FloatBuffer corners = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
 
     /** round: the corner in pixels of a page 1920 wide. */
     CamPaint(Surface surface, float round) {
@@ -84,7 +87,6 @@ final class CamPaint implements AutoCloseable {
             throw new IllegalStateException("Cameras cannot be painted: " + why);
         }
         GLES20.glUseProgram(program);
-        FloatBuffer corners = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
         corners.put(new float[] {-1, -1, 1, -1, -1, 1, 1, 1}).position(0);
         int at = GLES20.glGetAttribLocation(program, "at");
         GLES20.glEnableVertexAttribArray(at);
