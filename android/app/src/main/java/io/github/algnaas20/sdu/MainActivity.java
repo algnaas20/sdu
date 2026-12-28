@@ -231,6 +231,7 @@ public final class MainActivity extends Activity {
 
     @Override
     public boolean dispatchKeyEvent(KeyEvent event) {
+        CamPlayer.moves();
         // Where KeyService does not hear it (SDU not allowed yet, or the menu turned off), the remote's settings key
         // reaches the Home app, which opens the TV's own settings.
         if (KeyService.isSettingsKey(RemoteKeys.code(event))) {

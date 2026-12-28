@@ -1,16 +1,21 @@
 package io.github.algnaas20.sdu;
 
+import android.graphics.SurfaceTexture;
 import android.media.Image;
 import android.media.MediaCodec;
 import android.media.MediaCodecInfo;
 import android.media.MediaCodecList;
 import android.media.MediaFormat;
+import android.os.Handler;
+import android.os.HandlerThread;
 import android.os.SystemClock;
 import android.util.Log;
 import android.view.Surface;
 
 import java.io.IOException;
 import java.nio.ByteBuffer;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Shows one camera on a surface until it is closed: the TV's own decoder, each picture the moment it is ready, and a new
@@ -33,6 +38,34 @@ final class CamPlayer implements AutoCloseable {
     private static final int FIRST_MS = 5000;
     /** So often in one visit, and the small picture that runs is better than the sharp one that stops. */
     private static final int MOST_STUCK = 3;
+
+    /** Small pictures come from the TV's video chip. Where it cannot do that they come from Android until this moment. */
+    private static volatile long chipAgainAt;
+    private static final int CHIP_AGAIN_MS = 30 * 60_000;
+    /** So many pictures of a single colour, and the chip draws nothing into a texture. */
+    private static final int MOST_PLAIN = 40;
+    private static final int CAME_MS = 200;
+    private static final Handler CAME = came();
+
+    /** While the remote moves over Home the light on it comes first: the small pictures are drawn less often. */
+    private static volatile long movedAt;
+    private static final int MOVES_MS = 350;
+    private static final int CALM_MS = 180;
+
+    static void moves() {
+        movedAt = SystemClock.elapsedRealtime();
+    }
+
+    private static void withoutChip(String why) {
+        Log.w("SDU", "Cameras without the video chip: " + why);
+        chipAgainAt = SystemClock.elapsedRealtime() + CHIP_AGAIN_MS;
+    }
+
+    private static Handler came() {
+        HandlerThread thread = new HandlerThread("sdu-camera-came");
+        thread.start();
+        return new Handler(thread.getLooper());
+    }
 
     private final CamStore.Recorder recorder;
     private final int channel;
@@ -159,6 +192,10 @@ final class CamPlayer implements AutoCloseable {
         private volatile boolean over;
         private boolean waitForKey;
         private boolean painted;
+        /** The chip decodes into this, and CamPaint draws from it. */
+        private SurfaceTexture chip;
+        private Surface into;
+        private final Semaphore came = new Semaphore(0);
         private final Object gate = new Object();
         private long clock;
         /** When the last picture came out, and how many went in since. */
@@ -178,13 +215,18 @@ final class CamPlayer implements AutoCloseable {
             // No KEY_LOW_LATENCY: with it Realtek's decoder (TCL, Android 14) gives a dozen pictures and then none. Without
             // it each picture still comes out as soon as it has gone in.
             format.setInteger(MediaFormat.KEY_PRIORITY, 0);
-            String plain = sharp ? null : plain(kind);
-            painted = plain != null && paints;
-            if (painted) {
+            boolean byChip = !sharp && paints && SystemClock.elapsedRealtime() >= chipAgainAt;
+            String plain = sharp || byChip ? null : plain(kind);
+            painted = byChip || plain != null && paints;
+            if (byChip) {
+                chip = new SurfaceTexture(false);
+                chip.setOnFrameAvailableListener(one -> came.release(), CAME);
+                into = new Surface(chip);
+            } else if (painted) {
                 format.setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatYUV420Flexible);
             }
             codec = plain == null ? MediaCodec.createDecoderByType(kind) : MediaCodec.createByCodecName(plain);
-            codec.configure(format, painted ? null : surface, null, 0);
+            codec.configure(format, byChip ? into : painted ? null : surface, null, 0);
             codec.start();
             shownAt = SystemClock.elapsedRealtime() + FIRST_MS - STUCK_MS;
             shows = new Thread(this::show, "sdu-camera-show-" + channel);
@@ -224,9 +266,15 @@ final class CamPlayer implements AutoCloseable {
                 room.clear();
                 room.put(data, 0, length);
                 codec.queueInputBuffer(at, 0, length, timeUs, key ? MediaCodec.BUFFER_FLAG_KEY_FRAME : 0);
-                since++;
+                if (since++ == 0) {
+                    // Nothing went in for a while (the network, or the wait for a whole picture): its time begins now.
+                    shownAt = Math.max(shownAt, SystemClock.elapsedRealtime());
+                }
             } catch (IOException | IllegalStateException | IllegalArgumentException broken) {
                 Log.w("SDU", "Camera " + channel + " decoder: " + broken);
+                if (chip != null) {
+                    withoutChip("not to be had");
+                }
                 over = true;
                 sharp = false;
                 CamStream live = stream;
@@ -242,6 +290,9 @@ final class CamPlayer implements AutoCloseable {
                 return over;
             }
             Log.w("SDU", "Camera " + channel + ": no picture for " + since + " that went in");
+            if (chip != null) {
+                withoutChip("no picture");
+            }
             if (++stuck >= MOST_STUCK) {
                 sharp = false;
             }
@@ -255,8 +306,13 @@ final class CamPlayer implements AutoCloseable {
 
         private void show() {
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
-            try (CamPaint paint = painted ? new CamPaint(surface, round) : null) {
+            boolean seen = false;
+            int plain = 0;
+            long drawnAt = 0;
+            try (CamPaint paint = painted ? new CamPaint(surface, round, chip) : null) {
                 while (!closed && !over) {
+                    long now = SystemClock.elapsedRealtime();
+                    boolean calm = now - movedAt < MOVES_MS && now - drawnAt < CALM_MS;
                     // What a picture lies in is the codec's own memory: it is never let go while one is painted from it.
                     int at;
                     synchronized (gate) {
@@ -267,10 +323,16 @@ final class CamPlayer implements AutoCloseable {
                         if (at == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED && paint != null) {
                             paint.colours(codec.getOutputFormat());
                         }
-                        if (at >= 0 && paint != null) {
+                        if (at >= 0 && chip != null) {
+                            codec.releaseOutputBuffer(at, true);
+                        } else if (at >= 0 && paint != null) {
                             Image image = codec.getOutputImage(at);
                             if (image != null) {
-                                paint.picture(image);
+                                if (!calm) {
+                                    paint.picture(image);
+                                    paint.show();
+                                    drawnAt = now;
+                                }
                                 image.close();
                             }
                             codec.releaseOutputBuffer(at, false);
@@ -278,6 +340,27 @@ final class CamPlayer implements AutoCloseable {
                     }
                     if (at < 0) {
                         continue;
+                    }
+                    if (chip != null) {
+                        if (!came.tryAcquire(CAME_MS, TimeUnit.MILLISECONDS)) {
+                            continue;
+                        }
+                        if (calm) {
+                            paint.leaveOut();
+                            shownAt = now;
+                            since = 0;
+                            continue;
+                        }
+                        paint.picture();
+                        drawnAt = now;
+                        if (!seen) {
+                            seen = !paint.plain();
+                            if (!seen && ++plain > MOST_PLAIN) {
+                                withoutChip("one colour");
+                                throw new IllegalStateException("Nothing to be seen");
+                            }
+                        }
+                        paint.show();
                     }
                     shownAt = SystemClock.elapsedRealtime();
                     since = 0;
@@ -294,8 +377,10 @@ final class CamPlayer implements AutoCloseable {
                     }
                     tell(State.LIVE);
                 }
+            } catch (InterruptedException closing) {
+                // The player closes.
             } catch (IllegalStateException ended) {
-                if (painted && told != State.LIVE && !closed && !over) {
+                if (painted && chip == null && told != State.LIVE && !closed && !over) {
                     Log.w("SDU", "Camera " + channel + ": " + ended);
                     paints = false;
                 }
@@ -340,6 +425,10 @@ final class CamPlayer implements AutoCloseable {
                     }
                     codec.release();
                 }
+            }
+            if (chip != null) {
+                into.release();
+                chip.release();
             }
         }
     }

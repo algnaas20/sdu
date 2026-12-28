@@ -1,6 +1,7 @@
 package io.github.algnaas20.sdu;
 
 import android.graphics.Rect;
+import android.graphics.SurfaceTexture;
 import android.media.Image;
 import android.media.MediaFormat;
 import android.opengl.EGL14;
@@ -16,9 +17,9 @@ import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 
 /**
- * Draws the small pictures of a camera itself: in the colours the camera sent (left to Android they came out pale, its
- * blacks lifted for another kind of screen), a little crisper than they come, and with round corners. One thread only: the
- * one that made it.
+ * Draws the small pictures of a camera itself: a little crisper than they come, and with round corners. They come from the
+ * TV's video chip through a texture, which costs the processor next to nothing and needs no layer for films; or from
+ * Android's own decoder, in the colours the camera sent. One thread only: the one that made it.
  */
 final class CamPaint implements AutoCloseable {
     private static final String PLACE = "attribute vec2 at;varying vec2 on;void main(){on=at*.5+.5;gl_Position=vec4(at,0.,1.);}";
@@ -37,6 +38,16 @@ final class CamPaint implements AutoCloseable {
             + "vec2 d=abs(on-.5)*size-(size*.5-round);float a=clamp(round+.5-length(max(d,0.)),0.,1.);"
             + "gl_FragColor=vec4(rgb*a,a);}";
 
+    private static final String CHIP = "#extension GL_OES_EGL_image_external : require\n"
+            + "precision highp float;varying vec2 on;uniform samplerExternalOES all;uniform mat4 turn;uniform vec2 one,size;"
+            + "uniform float round;"
+            + "vec3 c(vec2 p){return texture2D(all,(turn*vec4(clamp(p,one,1.-one),0.,1.)).xy).rgb;}"
+            + "void main(){vec3 m=c(on),l=c(on-vec2(one.x,0.)),r=c(on+vec2(one.x,0.)),t=c(on-vec2(0.,one.y)),b=c(on+vec2(0.,one.y));"
+            + "vec3 least=min(m,min(min(l,r),min(t,b))),most=max(m,max(max(l,r),max(t,b)));"
+            + "vec3 rgb=clamp(clamp(m+(m-(l+r+t+b)*.25)*1.1,least-.02,most+.02),0.,1.);"
+            + "vec2 d=abs(on-.5)*size-(size*.5-round);float a=clamp(round+.5-length(max(d,0.)),0.,1.);"
+            + "gl_FragColor=vec4(rgb*a,a);}";
+
     private final EGLDisplay display;
     private final EGLContext context;
     private final EGLSurface target;
@@ -50,9 +61,14 @@ final class CamPaint implements AutoCloseable {
      *  more, a black camera that says it is live. */
     private final FloatBuffer corners = ByteBuffer.allocateDirect(32).order(ByteOrder.nativeOrder()).asFloatBuffer();
 
+    /** What the chip draws into; null when the pictures come from Android's own decoder. */
+    private final SurfaceTexture chip;
+    private final float[] turn = new float[16];
+
     /** round: the corner in pixels of a page 1920 wide. */
-    CamPaint(Surface surface, float round) {
+    CamPaint(Surface surface, float round, SurfaceTexture chip) {
         this.round = round;
+        this.chip = chip;
         display = EGL14.eglGetDisplay(EGL14.EGL_DEFAULT_DISPLAY);
         int[] version = new int[2];
         must(EGL14.eglInitialize(display, version, 0, version, 1));
@@ -77,7 +93,7 @@ final class CamPaint implements AutoCloseable {
         }
         program = GLES20.glCreateProgram();
         part(GLES20.GL_VERTEX_SHADER, PLACE);
-        part(GLES20.GL_FRAGMENT_SHADER, COLOUR);
+        part(GLES20.GL_FRAGMENT_SHADER, chip == null ? COLOUR : CHIP);
         GLES20.glLinkProgram(program);
         int[] linked = new int[1];
         GLES20.glGetProgramiv(program, GLES20.GL_LINK_STATUS, linked, 0);
@@ -92,6 +108,11 @@ final class CamPaint implements AutoCloseable {
         GLES20.glEnableVertexAttribArray(at);
         GLES20.glVertexAttribPointer(at, 2, GLES20.GL_FLOAT, false, 0, corners);
         GLES20.glGenTextures(3, textures, 0);
+        if (chip != null) {
+            GLES20.glActiveTexture(GLES20.GL_TEXTURE0);
+            chip.attachToGLContext(textures[0]);
+            return;
+        }
         GLES20.glPixelStorei(GLES20.GL_UNPACK_ALIGNMENT, 1);
         String[] names = {"light", "blue", "red"};
         for (int plane = 0; plane < 3; plane++) {
@@ -125,6 +146,10 @@ final class CamPaint implements AutoCloseable {
 
     /** What the camera says of its colours: the range of the light and which red, green and blue. */
     void colours(MediaFormat format) {
+        if (chip != null) {
+            GLES20.glUniform2f(of("one"), 1f / format.getInteger(MediaFormat.KEY_WIDTH), 1f / format.getInteger(MediaFormat.KEY_HEIGHT));
+            return;
+        }
         boolean full = format.containsKey(MediaFormat.KEY_COLOR_RANGE)
                 && format.getInteger(MediaFormat.KEY_COLOR_RANGE) == MediaFormat.COLOR_RANGE_FULL;
         boolean old = format.containsKey(MediaFormat.KEY_COLOR_STANDARD)
@@ -144,21 +169,65 @@ final class CamPaint implements AutoCloseable {
         for (int plane = 0; plane < 3; plane++) {
             load(plane, image.getPlanes()[plane], plane == 0 ? image.getHeight() : (image.getHeight() + 1) / 2);
         }
-        int[] size = new int[2];
-        EGL14.eglQuerySurface(display, target, EGL14.EGL_WIDTH, size, 0);
-        EGL14.eglQuerySurface(display, target, EGL14.EGL_HEIGHT, size, 1);
-        GLES20.glViewport(0, 0, size[0], size[1]);
-        GLES20.glUniform2f(of("size"), size[0], size[1]);
-        GLES20.glUniform1f(of("round"), round);
         GLES20.glUniform2f(of("one"), 1f / wides[0], 1f / highs[0]);
         GLES20.glUniform2f(of("lit"), crop.right / (float) wides[0], crop.bottom / (float) highs[0]);
         GLES20.glUniform2f(of("tinted"), crop.right / 2f / wides[1], crop.bottom / 2f / highs[1]);
+        draw();
+    }
+
+    /** The picture the chip has put into the texture. */
+    void picture() {
+        chip.updateTexImage();
+        chip.getTransformMatrix(turn);
+        GLES20.glUniformMatrix4fv(of("turn"), 1, false, turn, 0);
+        draw();
+    }
+
+    /** This one is not drawn; the chip gets its room back. */
+    void leaveOut() {
+        chip.updateTexImage();
+    }
+
+    /** Nothing is to be seen in what was drawn last: one colour from side to side, which no camera sends. */
+    boolean plain() {
+        int[] size = size();
+        ByteBuffer line = ByteBuffer.allocateDirect(size[0] * 4);
+        for (int part = 1; part < 6; part++) {
+            GLES20.glReadPixels(0, size[1] * part / 6, size[0], 1, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, line);
+            int least = 255;
+            int most = 0;
+            for (int at = 1; at < size[0] * 4; at += 4) {
+                least = Math.min(least, line.get(at) & 255);
+                most = Math.max(most, line.get(at) & 255);
+            }
+            if (most - least > 8) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    void show() {
+        EGL14.eglSwapBuffers(display, target);
+    }
+
+    private int[] size() {
+        int[] size = new int[2];
+        EGL14.eglQuerySurface(display, target, EGL14.EGL_WIDTH, size, 0);
+        EGL14.eglQuerySurface(display, target, EGL14.EGL_HEIGHT, size, 1);
+        return size;
+    }
+
+    private void draw() {
+        int[] size = size();
+        GLES20.glViewport(0, 0, size[0], size[1]);
+        GLES20.glUniform2f(of("size"), size[0], size[1]);
+        GLES20.glUniform1f(of("round"), round);
         // Nothing of the picture before is needed; and it is handed over whole: some TVs (PowerVR, TCL G10) show a picture
         // while parts of it are still being painted, as black squares.
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT);
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4);
         GLES20.glFinish();
-        EGL14.eglSwapBuffers(display, target);
     }
 
     private void load(int plane, Image.Plane from, int high) {
