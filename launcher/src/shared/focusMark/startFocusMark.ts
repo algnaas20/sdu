@@ -25,6 +25,11 @@ export interface FocusMove {
 }
 
 const STROKE = 3;
+/**
+ * How long an edge is before it is stretched (FocusMark.module.css). Not one pixel: a screen of 1280 rounds that up by half,
+ * and every edge became half as long again.
+ */
+const EDGE = 48;
 /** Cards and buttons wear the mark a little outside; what lies in a list or in Settings wears it on its own edge. */
 const GAP = 5;
 /** Focus stands on nothing for a moment while a panel closes; the mark waits this long before it goes out. */
@@ -122,6 +127,7 @@ export const startFocusMark = (document: Document, onMove?: (move: FocusMove) =>
     mark.append(node);
     return node;
   };
+  mark.style.setProperty("--mark-edge", EDGE + "px");
   const [above, below, before, after] = ["top", "bottom", "left", "right"].map((side) => piece(styles.edge, side));
   const [first, second, third, last] = ["top left", "top right", "bottom left", "bottom right"].map((side) =>
     piece(styles.corner, side),
@@ -149,10 +155,10 @@ export const startFocusMark = (document: Document, onMove?: (move: FocusMove) =>
     // Each edge reaches a pixel into the corners, or a seam shows between them.
     const across = Math.max(0, width - 2 * bend + 2);
     const down = Math.max(0, height - 2 * bend + 2);
-    put(above, left + bend - 1, top, across, 1);
-    put(below, left + bend - 1, bottom - STROKE, across, 1);
-    put(before, left, top + bend - 1, 1, down);
-    put(after, right - STROKE, top + bend - 1, 1, down);
+    put(above, left + bend - 1, top, across / EDGE, 1);
+    put(below, left + bend - 1, bottom - STROKE, across / EDGE, 1);
+    put(before, left, top + bend - 1, 1, down / EDGE);
+    put(after, right - STROKE, top + bend - 1, 1, down / EDGE);
     put(first, left, top);
     put(second, right, top);
     put(third, left, bottom);

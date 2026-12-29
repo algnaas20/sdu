@@ -67,6 +67,14 @@ test("one mark goes from place to place, a little outside a card and around the 
   expect(mark().dataset.pace).toBe("far");
 });
 
+test("an edge ends where the other corner begins, and is no single pixel stretched", () => {
+  focus("card");
+  const [, x, long] = /translate3d\(([\d.]+)px,.*scale\(([\d.]+),1\)/.exec(corner("top")) ?? [];
+  const edge = parseFloat(mark().style.getPropertyValue("--mark-edge"));
+  expect(edge).toBeGreaterThan(20);
+  expect(Number(x) + Number(long) * edge).toBeCloseTo(505 - (Number(x) - 95), 3);
+});
+
 test("a text field is marked as its control, on its own edge, and Settings bring the mark in as they grow", () => {
   focus("card");
   focus("city");

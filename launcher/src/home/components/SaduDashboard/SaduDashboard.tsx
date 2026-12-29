@@ -15,6 +15,7 @@ import { setNativeScreensaver } from "../../../platform/tizen/setNativeScreensav
 import { shownCameras } from "../../../shared/cameras/cameras";
 import { useCameras } from "../../../shared/cameras/useCameras";
 import { type CardLeave, inCardSettings } from "../../../shared/cardSettings";
+import { usePageVisible } from "../../../shared/hooks/usePageVisible";
 import { useSoon } from "../../../shared/hooks/useSoon";
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
@@ -163,7 +164,7 @@ export const SaduDashboard = memo(
     const matchKeys = useRef<(key: string) => boolean>(null);
     // The card whose details are on screen; it outlives `card` while the sheet shrinks back.
     const [shown, setShown] = useState<Card>();
-    const [pageVisible, setPageVisible] = useState(!document.hidden);
+    const pageVisible = usePageVisible();
     useSaudiHijri(pageVisible);
     // Scrolling to the library does not leave Home: retain its data refresh lifecycle.
     const [asked, setAsked] = useState(false);
@@ -267,11 +268,6 @@ export const SaduDashboard = memo(
       preferences.saduCameraNames,
       preferences.saduCameras,
     ]);
-    useEffect(() => {
-      const update = () => setPageVisible(!document.hidden);
-      document.addEventListener("visibilitychange", update);
-      return () => document.removeEventListener("visibilitychange", update);
-    }, []);
     const close = useRef<HTMLButtonElement>(null);
     const way = useRef<HTMLButtonElement>(null);
     // The settings of the open card, inside it: not there, seen, or with the remote in them.

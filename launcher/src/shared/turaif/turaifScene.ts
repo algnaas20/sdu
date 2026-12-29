@@ -33,24 +33,42 @@ export interface GlassPane {
   measure(): PaneBox;
 }
 
+let aside: boolean | undefined;
+/**
+ * Whether the glass can be painted on a canvas aside. Chromium 79 (LG of 2021) has one that refuses to cut by a fill rule,
+ * and that error left the whole page without the remote.
+ */
+const drawsAside = () => {
+  if (aside === undefined) {
+    try {
+      const context = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(1, 1).getContext("2d") : null;
+      context?.clip("evenodd");
+      aside = context !== null;
+    } catch {
+      aside = false;
+    }
+  }
+  return aside;
+};
+
 /**
  * Paints aside and hands the canvas a finished bitmap. A canvas that keeps its drawing commands is sent along again with
  * every small change on the page (the countdown, once a second); a bitmap is not.
  */
 const present = (canvas: HTMLCanvasElement, paint: (target: HTMLCanvasElement) => void) => {
   // eslint-disable-next-line compat/compat -- engines without it draw on the canvas itself
-  const aside = typeof OffscreenCanvas === "function" ? new OffscreenCanvas(canvas.width, canvas.height) : undefined;
-  const screen = aside && canvas.getContext("bitmaprenderer");
-  if (!aside || !screen) {
+  const apart = drawsAside() ? new OffscreenCanvas(canvas.width, canvas.height) : undefined;
+  const screen = apart && canvas.getContext("bitmaprenderer");
+  if (!apart || !screen) {
     paint(canvas);
     return;
   }
-  paint(aside as unknown as HTMLCanvasElement);
-  if (canvas.width !== aside.width || canvas.height !== aside.height) {
-    canvas.width = aside.width;
-    canvas.height = aside.height;
+  paint(apart as unknown as HTMLCanvasElement);
+  if (canvas.width !== apart.width || canvas.height !== apart.height) {
+    canvas.width = apart.width;
+    canvas.height = apart.height;
   }
-  screen.transferFromImageBitmap(aside.transferToImageBitmap());
+  screen.transferFromImageBitmap(apart.transferToImageBitmap());
 };
 
 /**
