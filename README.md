@@ -67,7 +67,7 @@ The same home runs on both TVs; the way to the maker's own Home is in the gear, 
 | Samsung (Tizen) | `v<version>` | `sdu-<version>.wgt` | [INSTALL.md](INSTALL.md), [SDU-SETUP.md](SDU-SETUP.md) | [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md) |
 | Android TV | `v<version>` | `sdu-android-<version>.apk` | [ANDROID.md](ANDROID.md) | [ANDROID.md](ANDROID.md), part D |
 | Sony BRAVIA | `v<version>` | `sdu-sony-<version>.apk` (the Android file under another name) | [ANDROID.md](ANDROID.md), part L: a walk-through for Sony | by itself, as on Android |
-| LG (webOS TV 5 or later) | `v<version>` | `sdu-lg-<version>.ipk`, **never tried on a real LG** | [LG.md](LG.md) | LG allows no app that |
+| LG (webOS TV 6.0 or later) | `v<version>` | `sdu-lg-<version>.ipk`, **never tried on a real LG** | [LG.md](LG.md) | LG allows no app that |
 
 All TV types share one version number (`SDU_VERSION` in `launcher/src/shared/sduVersion.ts`) and
 one release per version. A release is published only once it carries every file, so every TV is
