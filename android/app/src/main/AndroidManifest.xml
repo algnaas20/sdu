@@ -16,12 +16,38 @@
 
     <!-- Android 11+ shows other apps only to apps that ask: SDU lists every app the TV can open. -->
     <queries>
-        <!-- Casting receivers have no icon to open: the switches must still see whether they are on. -->
+        <!-- What SDU can turn off (platform/android/androidParts.ts, the same names): without this Android hides that it is there. -->
+        <package android:name="tv.samba.ssm.ui" />
+        <package android:name="com.tcl.waterfall.overseas" />
+        <package android:name="com.tcl.tv.tclhome_passive" />
+        <package android:name="com.tcl.partnercustomizer" />
+        <package android:name="com.tcl.messagebox" />
+        <package android:name="com.tcl.esticker" />
+        <package android:name="com.tcl.interactive" />
+        <package android:name="com.tcl.logkit" />
+        <package android:name="com.google.android.feedback" />
+        <package android:name="android.autoinstalls.config.google.gtvpai" />
+        <package android:name="com.google.android.katniss" />
+        <package android:name="com.tcl.smartalexa" />
         <package android:name="com.google.android.apps.mediashell" />
         <package android:name="com.tcl.miracast" />
         <package android:name="com.realtek.airplay2" />
         <package android:name="com.mediatek.AirplayAPK" />
         <package android:name="com.tcl.airplay2" />
+        <package android:name="com.google.android.tv.remote.service" />
+        <package android:name="com.google.android.videos" />
+        <package android:name="com.google.android.play.games" />
+        <package android:name="com.google.android.youtube.tvmusic" />
+        <package android:name="com.tcl.channelplus" />
+        <package android:name="com.tcl.ocean.gamecenter" />
+        <package android:name="com.tcl.ocean.instructions" />
+        <package android:name="com.tcl.repairguide" />
+        <package android:name="com.tcl.usercenter" />
+        <package android:name="com.tcl.useragreement" />
+        <package android:name="com.tcl.t_solo" />
+        <package android:name="com.tcl.magiconnectfree" />
+        <package android:name="com.tcl.hotelmenu" />
+        <package android:name="com.tcl.exhibit" />
         <!-- The settings pages TCL offers to the TV's own settings app, and that app itself (KeyService). -->
         <provider android:authorities="com.tcl.settings.slice" />
         <package android:name="com.android.tv.settings" />

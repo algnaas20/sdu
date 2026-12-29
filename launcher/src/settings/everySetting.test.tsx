@@ -60,7 +60,15 @@ const SAMSUNG = [
   "background-close:12",
   "system:free-memory",
 ] as const;
-const ANDROID = ["cast-phone", "cast-iphone", "idle:allow"] as const;
+const ANDROID = [
+  "cast-phone",
+  "cast-iphone",
+  "idle:allow",
+  "lighten:now",
+  "part:ads",
+  "part:voice",
+  "part:extras",
+] as const;
 const CARDS: Readonly<Record<CardSection, readonly string[]>> = {
   prayer: [
     "prayer-alerts:except",
@@ -124,7 +132,11 @@ const recorder: TvSystem["cameras"] = {
 };
 const android: Partial<TvSystem> = {
   brand: "TCL",
-  casting: { open: () => undefined, read: () => ({ iphone: false, phone: false }), set: () => undefined },
+  parts: {
+    prepare: () => Promise.resolve(true),
+    read: () => Promise.resolve({ ads: false, extras: true, iphone: false, phone: false, voice: true }),
+    set: () => Promise.resolve(true),
+  },
   configureRemote: () => undefined,
   permission: { allowed: () => false, ask: () => undefined, refused: () => false },
   samsungFeatures: false,
@@ -208,6 +220,10 @@ test.each([
   );
   // The sections are built one by one while nothing else happens.
   await vi.waitFor(() => expect(keys()).toContain("gear-advanced:open"));
+  if ("parts" in system) {
+    // The TV is asked what it has before this row is there.
+    await vi.waitFor(() => expect(keys()).toContain("lighten-parts:open"));
+  }
   document.querySelectorAll<HTMLElement>('[data-key$=":open"]').forEach((more) => {
     if (more.dataset.key !== "maker-home:open") {
       void act(() => more.click());

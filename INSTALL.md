@@ -20,16 +20,9 @@ Talk to me in simple Arabic and ask me before every change to the TV.
 
 ## Lighter Samsung (optional)
 
-[SAMSUNG-TUNING.md](SAMSUNG-TUNING.md) holds every change Samhan's maintainer made to Samsung's own
-services on his TV (what was turned off and why, how to check it, how to undo it). Give your
-assistant this prompt after Samhan is installed:
-
-```text
-Read https://github.com/algnaas20/sdu/blob/main/SAMSUNG-TUNING.md and follow it with me step by
-step on my TV. Talk to me in simple Arabic and ask me before every change.
-```
-
-Without a root shell on the TV only its remote steps apply (for example turning AI mode off).
+From 2.1.0 Samhan does this itself on a TV with a root shell: it asks once at the first start, and every part has a switch in the gear, «النظام»,
+«تخفيف الشاشة». Nothing has to be done from the computer. [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md) says what each part is, how it was done by hand, and how to undo it;
+its part A (for example turning AI mode off) is for the remote.
 
 ## Updates
 
@@ -88,8 +81,8 @@ Code). هو يمشي على الدليل `SDU-SETUP.md` خطوة خطوة ويك
   سامسونج تمنع حذفه.
 - يضبط الشاشة: يطفي تشغيل آخر برنامج وSamsung TV Plus تلقائيًا، ويحفظ الواجهة الأصلية قبل أي
   تغيير، ويخلي زر Home يفتح نظامنا، ويشرح لك كيف ترجع لكل شي.
-- إذا الشاشة فيها صلاحية روت: يركّب القطعة اللي تخلي قائمة الإعدادات وشريط الصوت وعلامة الكتم بشكل نظامنا، وبعدها
-  يعرض عليك تخفيف خدمات سامسونج مجموعة مجموعة (`SAMSUNG-TUNING.md`).
+- وبس. الباقي يسويه سمحان بنفسه (من 2.1.0، إذا الشاشة فيها صلاحية روت): يسألك أول ما يشتغل «أجهّز لك الشاشة؟»، ويركّب قطعة القائمة وشريط
+  الصوت، ويقفل الإعلانات والتتبع واللي ما تستخدمه. وكل شي قفله له زر يرجّعه: الترس ← «النظام» ← «تخفيف الشاشة».
 
 وقبل أي تغيير في الشاشة يسألك أول.
 التحديثات تجي من هذا المستودع مباشرة، وما لها علاقة بجهاز أحد ثاني:

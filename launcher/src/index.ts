@@ -40,6 +40,7 @@ import { createWeatherPlatform } from "./platform/tizen/createWeatherPlatform";
 import { defaultTemperatureUnit } from "./platform/tizen/defaultTemperatureUnit";
 import { createTizenCopy } from "./platform/tizen/createTizenCopy";
 import { createTizenGoals } from "./platform/tizen/createTizenGoals";
+import { createTizenParts } from "./platform/tizen/createTizenParts";
 import { createTizenPrayers } from "./platform/tizen/createTizenPrayers";
 import { createSaduUpdateInstaller } from "./platform/tizen/saduUpdate";
 import { createCinemetaArtworkLookup } from "./services/continueWatching/createCinemetaArtworkLookup";
@@ -59,6 +60,7 @@ import { isMediaPlaying } from "./shared/mediaPlaying";
 import { createNavigationSound } from "./shared/navigationSound/createNavigationSound";
 import { withOwnTiles } from "./shared/ownTiles/ownTiles";
 import { SDU_VERSION } from "./shared/sduVersion";
+import { keepLight, lightenState, lookAtParts, prepareTv } from "./shared/lighten/lighten";
 import { setTvSystem, tvSystem } from "./shared/tvSystem";
 
 const createPlatform = <Platform>(create: () => Platform, override?: (platform: Platform) => Platform) => {
@@ -239,6 +241,12 @@ const soundQuestion = mountSoundQuestion(document, {
   fresh: newTv,
   keys: runtime.config.KEY,
   play: navigationSound.play,
+  ready: () =>
+    lightenState.getSnapshot().now && {
+      asks: tvSystem().permission?.allowed() === false,
+      prepare: () =>
+        void prepareTv(settings).then((done) => runtime.toast(runtime.translate(done ? "parts.done" : "parts.notDone"))),
+    },
   settings,
   toast: (message) => runtime.toast(message),
   translate: (key, values) => runtime.translate(key, values),
@@ -253,9 +261,11 @@ const ownButtons = mountOwnButtons(document, {
   translate: (key, values) => runtime.translate(key, values),
 });
 const disposeNightCalm = mountNightCalm(document, settings);
+const stopKeepingLight = keepLight(settings);
 const dispose = () => {
   soundQuestion.dispose();
   disposeNightCalm();
+  stopKeepingLight();
   ownButtons.dispose();
   stopFocusMark();
   navigationSound.dispose();
@@ -278,8 +288,13 @@ if (runtime.tizen && !tvSystem().cameras) {
     }),
     copy: createTizenCopy(filesystem),
     goals: createTizenGoals(filesystem),
+    parts: createTizenParts(),
     prayers: createTizenPrayers(),
   });
+}
+if (newTv) {
+  // Whether SDU can set this TV up is known before the first question.
+  void lookAtParts();
 }
 const updates = createLauncherUpdates(
   tvUpdates?.version ?? SDU_VERSION,

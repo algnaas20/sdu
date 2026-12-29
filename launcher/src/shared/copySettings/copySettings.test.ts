@@ -52,6 +52,7 @@ test("every setting is either copied or left on purpose", () => {
     "inputNames",
     "performanceMode",
     "saduAppProfilesEnabled",
+    "saduParts",
     "saduBackgroundCloseHours",
     "saduCameras",
     "saduIdleOverHdmi",

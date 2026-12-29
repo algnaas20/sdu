@@ -18,10 +18,10 @@ import { FinishUpdate } from "./sections/FinishUpdate";
 import { HomeSettings } from "./sections/HomeSettings";
 import { IdlePermission } from "./sections/IdlePermission";
 import { IdleSettings } from "./sections/IdleSettings";
-import { CastingSettings } from "./sections/inputs/CastingSettings";
 import { DockInputs } from "./sections/inputs/DockInputs";
 import { InputSettings } from "./sections/inputs/InputSettings";
 import { LanguageSettings } from "./sections/LanguageSettings";
+import { LightenSettings } from "./sections/LightenSettings";
 import { MakerHome } from "./sections/MakerHome";
 import { RemoteSettings } from "./sections/RemoteSettings";
 import { SystemSettings } from "./sections/SystemSettings";
@@ -90,8 +90,8 @@ export const SettingsContent = memo(({ active }: { active: boolean }) => {
               {tvSystem().configureRemote && !tvSystem().samsungFeatures && (
                 <IdlePermission titleKey="sadu.keysAllow" />
               )}
+              <LightenSettings settings={settings} active={live} />
               <CopySettings active={live} rowCount={slotsUsed} />
-              <CastingSettings active={live} />
               <MakerHome actions={actions} />
               <SettingsMore id="gear-advanced" title={t("gear.advanced")} description={t("gear.advancedHint")}>
                 <RemoteSettings settings={settings} />

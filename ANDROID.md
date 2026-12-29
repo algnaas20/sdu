@@ -3,14 +3,34 @@
 Until 1.4.0 its name was SDU; the files, the package (`io.github.algnaas20.sdu`) and this repository keep that name.
 **A Sony BRAVIA has a walk-through of its own in part L**: begin there, it sends you back here where the steps are the same.
 
-You are putting Samhan on an Android TV of any maker (Google TV, or Android TV 8 or later) and making the
-TV lighter, the way Samhan's maintainer did on his TCLs (Android 11 and 14, armeabi-v7a, December 2026).
-What another maker's TV or an older one needs besides is in part L: read it before you begin. Follow this file
-from top to bottom, talking to the owner in simple Arabic. After this one-time setup the TV updates
-itself from this repository's Android releases.
+You are putting Samhan on an Android TV of any maker (Google TV, or Android TV 8 or later), talking to the owner in simple
+Arabic. **From 2.1.0 on you only install it: Samhan sets the TV up by itself.** The five steps below are the whole job. Everything after them is
+for a step that did not come out, for a question of the owner, and for the way back. A TV of another maker or an older one: read part L first.
+
+## The whole job
+
+1. **Developer options, by the owner's hand**: Settings → System → About, «Android TV OS build» seven times; then System → Developer options:
+   «USB debugging» and, where there is one, «Network debugging».
+2. `adb connect <TV_IP>:5555` (the address: Settings → Network). The TV asks; the owner ticks the box and chooses «Allow».
+3. From the newest release: `sdu-android-<version>.apk` (on a Sony `sdu-sony-<version>.apk`) and its `.sha256`. Compare, then
+   `adb install -r <file>` and `adb shell am start -n io.github.algnaas20.sdu/.MainActivity`.
+4. Hand the remote to the owner. Samhan asks four things: city, team, sound, and «أجهّز لك الشاشة؟». After the last one the TV asks once more,
+   for Samhan itself: tick the box, «Allow».
+5. A line at the bottom says «شاشتك جاهزة، وخفّت». Press Home from inside another app: Samhan comes. **Stop here.** Turn nothing off yourself, grant nothing, set
+   nothing: Samhan has made itself the Home, taken its rights, and turned off what the owner chose, by names that were tried, and it does so again
+   when an update of the maker brings something back.
+
+If it says «ما كمل التجهيز»: network debugging is off, or the question was answered with no. Put that right, then gear → «النظام» → «تخفيف الشاشة» → the
+button beside it goes on from where it stopped. What the owner wants back is a switch under «اختر وش يبقى», on the same page.
+
+This was tried from beginning to end on Google's Android 14 TV emulator, and the switches on the maintainer's TCL.
 
 Android TVs need no rooting and no certificate: Samhan is an ordinary app that becomes the Home screen.
 Everything here can be undone, and each step says how.
+
+---
+
+**By hand, and only where the five steps did not do it:**
 
 ## 0. Rules (read first)
 
@@ -46,7 +66,7 @@ Everything here can be undone, and each step says how.
    `adb shell appops set io.github.algnaas20.sdu GET_USAGE_STATS allow`
 4. Open it beside the current Home first, so the owner can try it:
    `adb shell am start -n io.github.algnaas20.sdu/.MainActivity`
-   The first start asks three things: the city, the team, and the sound of the remote. Each can be changed later.
+   The first start asks four things: the city, the team, the sound of the remote, and whether to set the TV up. Each can be changed later.
 5. Samhan's menu on the remote's keys, its volume bar and its keyboard come with C5; until then those stay the TV's.
 
 ## C. Make Samhan the Home screen
@@ -132,10 +152,11 @@ about a core of the processor while Home is on the screen. On such a TV try the 
 open Home again and look at both pictures for some minutes. Black, torn or wrongly coloured: `adb shell settings delete global
 sdu_camera_chip`.
 
-## D. A lighter Android (list first, then the owner's choice)
+## D. A lighter Android
 
-These ran in the background on the maintainer's TCL. For each one say what it does and what the
-owner loses. Turn off only the ones the owner names:
+**Samhan does this itself** (from 2.1.0: the last question of the first start, and gear → «النظام» → «تخفيف الشاشة»). The names are in
+`launcher/src/platform/android/androidParts.ts`; what may never be turned off is in `Parts.java`. By hand only on a TV that does not let Samhan
+use its ADB service. For each one say what it does and what the owner loses, and turn off only the ones the owner names:
 
 | Package | What it does | What the owner loses |
 |---|---|---|
@@ -143,16 +164,17 @@ owner loses. Turn off only the ones the owner names:
 | `com.google.android.apps.mediashell` | Chromecast built-in | Casting from a phone (Samhan can turn it back on, see E) |
 | `com.tcl.miracast` (TCL) | Screen sharing | Mirroring a phone screen (Samhan can turn it back on) |
 | `com.realtek.airplay2` (Realtek TVs) | AirPlay | Casting from an iPhone (Samhan can turn it back on) |
-| `com.tcl.ttvs` (TCL) | Sends viewing data to TCL | Nothing visible |
 | `com.google.android.tv.remote.service` | Control from the Google TV phone app | That phone control |
 
 Turn off: `adb shell pm disable-user --user 0 <package>`. Undo: `adb shell pm enable <package>`.
-Keep: Google Play services, Bluetooth, the TV input services, the TV settings app, the system UI.
+Keep: Google Play services, Bluetooth, the TV input services, the TV settings app, the system UI, `com.tcl.guard`, and
+**`com.tcl.ttvs`: until 2.0.2 this guide said to turn it off, because it sends viewing data. It also fetches TCL's own system updates**, and
+without it the TV gets none. If you turned it off by that advice: `adb shell pm enable com.tcl.ttvs`.
 
 ## E. Casting switches inside Samhan
 
-The gear → «النظام» has «البث من الجوال» (Chromecast and screen sharing) and «البث من الآيفون»
-(AirPlay), off by default; «كل التطبيقات» has a tile for each that turns it on and opens the screen
+The gear → «النظام» → «تخفيف الشاشة» → «اختر وش يبقى» has «البث من الجوال» (Chromecast and screen sharing) and «البث من الآيفون»
+(AirPlay); «كل التطبيقات» has a tile for each that turns it on and opens the screen
 the phone connects to. Samhan switches them through the TV's own ADB service on `127.0.0.1:5555`
 (library `com.tananaev:adblib`, BSD 3-Clause), so network debugging must stay on. The first time,
 the TV asks to allow Samhan: the owner chooses «Always allow». Once allowed, Samhan also renews the
@@ -229,7 +251,7 @@ only a factory reset could stop.
 | `com.google.android.tungsten.setupwraith` | the setup; without it and Google's Home the TV starts over and over |
 | `com.sony.dtv.tvx`, every `com.sony.dtv.tvinput.*`, `com.mediatek.tv.*` | HDMI and the tuner |
 
-Leave part D (a lighter Android) out on a Sony.
+Samhan itself turns off none of these. Do not add to its list on a Sony.
 
 **4. Install.** The newest release of this repository, file `sdu-sony-<version>.apk` (the Android file under another name; its sha256 is
 beside it), then the grants of B3:
@@ -242,7 +264,7 @@ adb shell appops set io.github.algnaas20.sdu ACCESS_RESTRICTED_SETTINGS allow   
 adb shell am start -n io.github.algnaas20.sdu/.MainActivity
 ```
 
-The owner answers its three questions with the remote. Look: the wallpaper, the cards, the row of apps, the clock. If it is slow to
+The owner answers its four questions with the remote; from 2.1.0 the last one does steps 5 and 6 by itself: look whether they are done before you do them. Look: the wallpaper, the cards, the row of apps, the clock. If it is slow to
 draw, turn on «وضع الأداء» («النظام», «متقدم») and look again.
 
 **5. The Home key.** On a Sony Google's Home puts itself before every other, although the command says «Success», so do both:

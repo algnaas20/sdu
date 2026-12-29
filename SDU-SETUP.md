@@ -225,7 +225,8 @@ Share the exported report only with the owner's permission.
 ## 12. The watcher: Samhan's menu, volume bar and idle screen over every app (TV with a root shell)
 
 Only on a TV that already has a root shell on port 9000 (README, "rooted TVs only"); Samhan adds no rooting method. Without one,
-skip to step 13. The watcher is a small program that runs beside the TV's own. Without it Samhan's Home works, and these stay
+skip to step 13. **From 2.1.0 Samhan puts it there itself** when the owner says yes to «أجهّز لك الشاشة؟» at the first start: look with point 2, and do the
+rest by hand only if it is not there after two minutes. The watcher is a small program that runs beside the TV's own. Without it Samhan's Home works, and these stay
 Samsung's: the menu on the remote's Settings key, the volume bar, the mute mark, and the picture and sound per app; left apps
 are not closed, and the idle screen does not come over other apps.
 
@@ -244,7 +245,7 @@ are not closed, and the idle screen does not come over other apps.
    SAMSUNG-TUNING.md, section 0, says: in one call, base64-encoded.
 
    ```sh
-   V=2.0.2
+   V=2.1.0
    umask 022; H=/opt/usr/share/sadu-home; T=/tmp/sdu-watcher-install
    G="curl --proto =https --proto-redir =https -fsSLO --max-time 15"
    ls -d /usr/share/dotnet/shared/Microsoft.NETCore.App/6.0.* || { echo "no .NET 6 on this TV: skip the watcher"; exit 1; }
@@ -281,9 +282,9 @@ each step and tell the owner plainly if one fails.
 
 ## 13. Lighter Samsung (optional)
 
-When Samhan works, offer the owner [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md): «أقدر أخفف خدمات سامسونج
-اللي ما تستخدمها، وأسألك قبل كل وحدة.» Part A there needs only the remote. Parts B and C need a
-TV that already has a root shell on port 9000; without one, do part A and stop. After that the
+On a TV with a root shell **Samhan does this itself from 2.1.0**: the last question of the first start, and gear → «النظام» → «تخفيف الشاشة», where each thing
+has its switch and comes back as it was. Turn nothing off yourself. What is left for you is part A of [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md), with the remote;
+its parts B and C are how it was done by hand before. Without a root shell do part A and stop. After that the
 owner only installs Samhan's updates.
 
 ## 14. Cameras, prayer notice and adhan (from 1.3.0, optional)

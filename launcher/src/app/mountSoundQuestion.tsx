@@ -6,7 +6,7 @@ import type { Translate } from "../shared/i18n/createTranslations";
 import { greeting } from "../shared/mark/greeting";
 import { createStore } from "../shared/state/createStore";
 
-import { firstQuestions } from "./Question/firstQuestions";
+import { firstQuestions, type Ready } from "./Question/firstQuestions";
 import { Question } from "./Question/Question";
 
 /** Home first: it settles, and he sees where he is. */
@@ -24,6 +24,8 @@ interface Options {
   readonly fresh?: boolean;
   readonly keys: Pick<LauncherConfig["KEY"], "BACK" | "DOWN" | "ENTER" | "ESC" | "UP">;
   readonly play: () => void;
+  /** Undefined where SDU cannot set the TV up. */
+  readonly ready?: () => Ready | undefined;
   readonly settings: Pick<SettingsService, "getSnapshot" | "update">;
   readonly toast: (message: string) => void;
   readonly translate: Translate;
@@ -35,7 +37,7 @@ interface Options {
  * again at the next start.
  */
 export const mountSoundQuestion = (document: Document, options: Options) => {
-  const { focusHome, fresh = false, keys, play, settings, toast, translate } = options;
+  const { focusHome, fresh = false, keys, play, ready, settings, toast, translate } = options;
   const window = document.defaultView as Window;
   const open = createStore(false);
   let host: HTMLElement | undefined;
@@ -45,6 +47,7 @@ export const mountSoundQuestion = (document: Document, options: Options) => {
   let step = 0;
   /** By question: where he goes for what was not on its list. */
   const elsewhere: ((() => void) | undefined)[] = [];
+  const acts: ((() => void) | undefined)[] = [];
 
   const buttons = () => Array.from(host?.querySelectorAll<HTMLElement>("button") ?? []);
   const stand = () => buttons()[at]?.focus({ preventScroll: true });
@@ -83,11 +86,12 @@ export const mountSoundQuestion = (document: Document, options: Options) => {
     }
   };
   const choose = (index: number) => {
-    const { change, then } = asked[step].answers[index];
+    const { act, change, then } = asked[step].answers[index];
     if (Object.keys(change).length) {
       settings.update(change);
     }
     elsewhere[step] = then;
+    acts[step] = act;
     if (step < asked.length - 1) {
       step++;
       ask();
@@ -96,8 +100,11 @@ export const mountSoundQuestion = (document: Document, options: Options) => {
     close();
     const [first, ...rest] = elsewhere.filter((go) => go !== undefined);
     first?.();
-    // The city is on the screen then; the team is one step further, and he is told where.
-    toast(translate(rest.length ? "first.thenTeam" : "sadu.soundAskLater"));
+    acts.forEach((does) => does?.());
+    if (asked[step].id === "sound" || rest.length) {
+      // The city is on the screen then; the team is one step further, and he is told where.
+      toast(translate(rest.length ? "first.thenTeam" : "sadu.soundAskLater"));
+    }
   };
   const show = () => {
     host = document.createElement("div");
@@ -111,18 +118,19 @@ export const mountSoundQuestion = (document: Document, options: Options) => {
     asked = firstQuestions(settings.getSnapshot(), {
       fresh,
       language: document.documentElement.lang,
+      ready: ready?.(),
       translate,
       zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
     if (!asked.length) {
       return;
     }
-    const ready =
+    const quiet =
       !document.hidden &&
       !greeting.getSnapshot() &&
       document.querySelector("[data-home-content]") &&
       !document.querySelector(BUSY);
-    if (ready) {
+    if (quiet) {
       show();
     } else {
       timer = window.setTimeout(look, LOOK_MS);

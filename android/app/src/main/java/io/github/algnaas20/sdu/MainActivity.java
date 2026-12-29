@@ -663,11 +663,7 @@ public final class MainActivity extends Activity {
         }
         adbWorker.execute(() -> {
             try {
-                // The last two are TCL's own: without them it may keep the idle screen from starting. Other TVs refuse them.
-                adb.run("pm grant " + me + " android.permission.DUMP; appops set " + me + " GET_USAGE_STATS allow; "
-                        + "appops set " + me + " AUTO_START allow; appops set " + me + " APP_AUTO_START allow; "
-                        + KeyAccess.grants(me)
-                        + (restoreHome ? "; cmd package set-home-activity " + me + "/.MainActivity" : ""), 20000);
+                adb.run(ownRights(me) + (restoreHome ? "; cmd package set-home-activity " + me + "/.MainActivity" : ""), 20000);
                 prefs.edit().putLong("version", version).apply();
             } catch (Exception ignored) {
                 // Next start tries again.
@@ -874,33 +870,14 @@ public final class MainActivity extends Activity {
         return "iphone".equals(kind) ? IPHONE_CAST : PHONE_CAST;
     }
 
-    private boolean installed(String packageName) {
-        try {
-            getPackageManager().getApplicationInfo(packageName, PackageManager.MATCH_DISABLED_COMPONENTS);
-            return true;
-        } catch (PackageManager.NameNotFoundException error) {
-            return false;
-        }
-    }
-
-    private boolean enabled(String packageName) {
-        try {
-            int state = getPackageManager().getApplicationEnabledSetting(packageName);
-            return state == PackageManager.COMPONENT_ENABLED_STATE_DEFAULT
-                    || state == PackageManager.COMPONENT_ENABLED_STATE_ENABLED;
-        } catch (IllegalArgumentException missing) {
-            return false;
-        }
-    }
-
     /** JSON for one kind: installed (any of its packages) and on (all installed ones enabled). */
     private JSONObject castState(String kind) throws JSONException {
         boolean any = false;
         boolean on = true;
         for (String packageName : castPackages(kind)) {
-            if (installed(packageName)) {
+            if (Parts.installed(this, packageName)) {
                 any = true;
-                on &= enabled(packageName);
+                on &= Parts.enabled(this, packageName);
             }
         }
         return new JSONObject().put("installed", any).put("on", any && on);
@@ -929,7 +906,7 @@ public final class MainActivity extends Activity {
             try {
                 StringBuilder command = new StringBuilder();
                 for (String packageName : castPackages(kind)) {
-                    if (installed(packageName)) {
+                    if (Parts.installed(this, packageName)) {
                         command.append(on ? "pm enable " : "pm disable-user --user 0 ").append(packageName).append("; ");
                     }
                 }
@@ -943,6 +920,53 @@ public final class MainActivity extends Activity {
             } finally {
                 castBusy = "";
             }
+        });
+    }
+
+    /**
+     * A new TV, with the owner's yes: SDU gets its rights and becomes the Home app. Where the maker's Home puts itself before
+     * every other, SDU answers the Home key itself (RemoteKeys).
+     */
+    private void becomeHome() throws Exception {
+        String me = getPackageName();
+        // Shows the TV's own question the first time.
+        adb.run("true", 60000);
+        getSharedPreferences("sdu-setup", MODE_PRIVATE).edit().putBoolean("home", true).commit();
+        adb.run(ownRights(me) + "; cmd package set-home-activity " + me + "/.MainActivity", 20000);
+        if (!me.equals(currentHome())) {
+            adb.run("settings put global sdu_home 1", 15000);
+        }
+        applyWantedIdle();
+        applyKeys();
+    }
+
+    /** The last two are TCL's own: without them it may keep the idle screen from starting. Other TVs refuse them. */
+    private static String ownRights(String me) {
+        return "pm grant " + me + " android.permission.DUMP; appops set " + me + " GET_USAGE_STATS allow; "
+                + "appops set " + me + " AUTO_START allow; appops set " + me + " APP_AUTO_START allow; " + KeyAccess.grants(me);
+    }
+
+    private interface Work {
+        void run() throws Exception;
+    }
+
+    /** Off the page's thread, and then told to it as the event "sdu-parts". */
+    private void partsWork(int id, Work work) {
+        adbWorker.execute(() -> {
+            boolean ok = true;
+            try {
+                work.run();
+            } catch (Exception error) {
+                ok = false;
+                allowRefused = error instanceof LocalAdb.NotAllowed;
+                Log.w("SDU", "Parts: " + error);
+            }
+            String detail = "{id:" + id + ",ok:" + ok + "}";
+            runOnUiThread(() -> {
+                if (web != null) {
+                    web.evaluateJavascript("window.dispatchEvent(new CustomEvent('sdu-parts',{detail:" + detail + "}))", null);
+                }
+            });
         });
     }
 
@@ -1048,6 +1072,31 @@ public final class MainActivity extends Activity {
         @JavascriptInterface
         public void setCasting(String kind, boolean on) {
             setCastingNow(kind, on, false);
+        }
+
+        /** Which of these packages the TV has, and whether each is on (Parts). */
+        @JavascriptInterface
+        public String packages(String names) {
+            try {
+                return Parts.read(MainActivity.this, names);
+            } catch (JSONException error) {
+                return "{}";
+            }
+        }
+
+        @JavascriptInterface
+        public void setPackages(String change, int id) {
+            partsWork(id, () -> {
+                String command = Parts.command(MainActivity.this, change);
+                if (!command.isEmpty()) {
+                    adb.run(command, 60000);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void prepare(int id) {
+            partsWork(id, MainActivity.this::becomeHome);
         }
 
         /** Opens the screen a phone connects to, turning the receiver on first when it is off. */

@@ -1,16 +1,18 @@
 import type { InputSource } from "../../contracts/launcher";
 import type { PlatformOverrides } from "../../contracts/platformOverrides";
 import type { Translate } from "../../shared/i18n/createTranslations";
+import { partWanted } from "../../shared/lighten/lighten";
 import type { RadioWord } from "../../shared/ownTiles/radioPlayer";
 import { brandArabicName, type CastingState, type CastKind, type TvHealth, type TvSystem } from "../../shared/tvSystem";
 
 import { ANDROID_ICON_ORIGIN } from "./androidIconOrigin";
+import { type AndroidPartsBridge, createAndroidParts } from "./androidParts";
 import { type AndroidCameraBridge, createAndroidCameras } from "./createAndroidCameras";
 import { type AndroidUpdateBridge, createAndroidUpdates } from "./createAndroidUpdates";
 
 // The Android TV shell (`android/`, MainActivity) puts this object on the page. Every method is synchronous on the
 // Java side and returns at once; lists come back as JSON text.
-export interface SduAndroidBridge extends AndroidCameraBridge, AndroidUpdateBridge {
+export interface SduAndroidBridge extends AndroidCameraBridge, AndroidPartsBridge, AndroidUpdateBridge {
   /** Shows the TV's own question whether SDU may use its ADB service, then sets up what waited for it. */
   allow(): void;
   /** True once the owner has said yes to it. */
@@ -248,8 +250,12 @@ export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
       everywhere: () => bridge.prayersEverywhere(),
       sample: () => bridge.prayerSample(),
     },
+    parts: createAndroidParts(bridge),
     casting: {
-      open: (kind) => bridge.openCasting(kind),
+      open(kind) {
+        partWanted(kind);
+        bridge.openCasting(kind);
+      },
       read: () => readAndroidCasting(bridge),
       set: (kind, on) => bridge.setCasting(kind, on),
     },
@@ -271,6 +277,7 @@ export const createAndroidPlatforms = (
     launch(app, refresh) {
       const cast = castKindOf(app.id);
       if (cast) {
+        partWanted(cast);
         bridge.openCasting(cast);
       } else if (!bridge.launch(app.id)) {
         // Removed since the list was read: say so and read it again.

@@ -3,6 +3,7 @@ import type { SduReleaseSource, SduUpdateInstaller } from "../contracts/updates"
 import type { TvCameras } from "./cameras/cameras";
 import type { TvCopy } from "./copySettings/copySettings";
 import type { TvGoals } from "./goals/goals";
+import type { TvParts } from "./lighten/parts";
 import type { TvRadio } from "./ownTiles/radioPlayer";
 import type { TvPrayers } from "./prayer/prayerCall";
 
@@ -68,6 +69,8 @@ export interface TvSystem {
   freeMemory?(apps: readonly string[]): Promise<number>;
   /** The way to tell of a goal over other apps, where the TV has one. */
   readonly goals?: TvGoals;
+  /** What the maker put on the TV beside, and the way to turn it off, where SDU has one. */
+  readonly parts?: TvParts;
   /** Whether the owner has allowed SDU what needs it once (Android's ADB service), and the way to ask him. */
   readonly permission?: { allowed(): boolean; ask(): void; refused(): boolean };
   /** The way to call to prayer over other apps, where the TV has one. */

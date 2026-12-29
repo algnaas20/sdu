@@ -94,6 +94,8 @@ export interface SettingsValues {
   saduKeyboard: boolean;
   /** Dimmer and warmer pages from ten in the evening until the dawn prayer. */
   saduNightCalm: boolean;
+  /** What the maker put on the TV beside: false keeps it off, true is wanted; null until he was asked (shared/lighten). */
+  saduParts: Readonly<Record<string, boolean>> | null;
   /** Where the notice shows itself when a prayer begins, and with it the adhan. */
   saduPrayerAlerts: Alerts;
   /** The apps over which he wants none. */

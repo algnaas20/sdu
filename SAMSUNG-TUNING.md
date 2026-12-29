@@ -5,6 +5,9 @@ did on his own S90C (Tizen, 2023 model) in October to December 2026. Follow this
 bottom, talking to the owner in simple Arabic. After this one-time setup the owner only follows
 Samhan's releases: everything Samhan does by itself (listed in part D) arrives with updates.
 
+**From 2.1.0 Samhan does parts B and C itself** where there is a root shell: gear → «النظام» → «تخفيف الشاشة». Use them by hand only for a group Samhan does not have
+(5, the markers of 7), or where Samhan could not.
+
 Every change here is optional. Part A needs only the remote. Parts B and C need a TV that already
 has a root shell on port 9000 (see README, "rooted TVs only"); Samhan adds no rooting method. Without
 that shell, do part A only and stop.
@@ -209,6 +212,9 @@ Present them in this order. The words in brackets say why the maintainer turned 
 With the root shell and the watcher installed (SDU-SETUP.md, step 12: install it first if
 `/opt/usr/share/sadu-home/motion/SaduMotionIdle.dll` is not there), Samhan itself:
 
+- turns off, on the owner's yes, ads and tracking, voice, casting, antenna channels, SmartThings, Gaming Hub and the work-computer apps, each with a switch of its own
+  (`launcher/src/platform/tizen/tizenParts.ts`). How each app was is kept in `/opt/usr/share/sadu-home/lighten/before` and goes back exactly so. A TV that was
+  tuned before is not touched until the owner presses there;
 - stops Samsung's own Home helpers whenever Samhan's Home is shown (they start again with Samsung's
   Home), and closes the old Vetro dashboard app (`vetrotvapp.app`, 30-60 MB) when it is not on
   screen (Vetro's service and root shell stay);

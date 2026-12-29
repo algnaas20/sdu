@@ -46,6 +46,7 @@ export const DEFAULT_SETTINGS: SettingsDefaults = {
   saduGoalExcept: {},
   saduGuestWifi: null,
   saduNightCalm: false,
+  saduParts: null,
   saduQuranRadio: false,
   saduPrayerAlerts: "off",
   saduPrayerExcept: {},

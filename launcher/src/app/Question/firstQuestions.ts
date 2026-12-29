@@ -5,6 +5,7 @@ import { TEAM_KEYS } from "../../home/components/SaduDashboard/teamKeys";
 import { DEFAULT_SETTINGS } from "../../services/preferences/defaults";
 import { saduCities } from "../../settings/sections/home/saduCities";
 import type { Translate } from "../../shared/i18n/createTranslations";
+import { ALWAYS_OFF, LIGHT, partsOff } from "../../shared/lighten/parts";
 import { SOUND_KEY } from "../../shared/navigationSound/createNavigationSound";
 import { SOUND_CHOICES } from "../../shared/navigationSound/tones";
 import { openCard, openSettingsAt } from "../../shared/settingsAt";
@@ -14,6 +15,8 @@ import type { Answer } from "./Question";
 type Change = Parameters<SettingsService["update"]>[0];
 
 export interface FirstAnswer extends Answer {
+  /** Done as soon as everything is asked. */
+  readonly act?: () => void;
   readonly change: Change;
   /** What he wants is not on the list: where it is chosen, once everything is asked. */
   readonly then?: () => void;
@@ -22,7 +25,7 @@ export interface FirstQuestion {
   readonly about: string;
   readonly answers: readonly FirstAnswer[];
   readonly foot: string;
-  readonly id: "city" | "sound" | "team";
+  readonly id: "city" | "ready" | "sound" | "team";
   readonly title: string;
 }
 
@@ -135,6 +138,41 @@ export const isNewTv = (storage: Pick<Storage, "getItem" | "setItem">, settingsK
   }
 };
 
+/** SDU sets the TV up itself, so that whoever installed it need not (shared/lighten). */
+export interface Ready {
+  /** The TV shows a question of its own first. */
+  readonly asks: boolean;
+  prepare(): void;
+}
+const readyQuestion = (t: Translate, { asks, prepare }: Ready): FirstQuestion => ({
+  about: t("first.readyHint") + (asks ? " " + t("first.readyAllow") : ""),
+  answers: [
+    {
+      act: prepare,
+      change: { saduParts: partsOff(LIGHT) },
+      hint: t("first.readyAllHint"),
+      key: "first-ready:all",
+      name: t("first.readyAll"),
+    },
+    {
+      act: prepare,
+      change: { saduParts: partsOff(ALWAYS_OFF) },
+      hint: t("first.readySomeHint"),
+      key: "first-ready:some",
+      name: t("first.readySome"),
+    },
+    {
+      change: { saduParts: {} },
+      hint: t("first.readyLaterHint"),
+      key: "first-ready:later",
+      name: t("first.readyLater"),
+    },
+  ],
+  foot: t("first.readyFoot"),
+  id: "ready",
+  title: t("first.ready"),
+});
+
 /** Nobody has chosen a team on this TV, nor taken teams from another one: the two it begins with stand there. */
 const teamsAsGiven = ({ saduTeams }: SettingsSnapshot) =>
   saduTeams.map(({ id }) => id).join() === DEFAULT_SETTINGS.saduTeams.map(({ id }) => id).join();
@@ -146,10 +184,18 @@ const teamsAsGiven = ({ saduTeams }: SettingsSnapshot) =>
  */
 export const firstQuestions = (
   settings: SettingsSnapshot,
-  { fresh, language, translate: t, zone }: { fresh: boolean; language: string; translate: Translate; zone: string },
+  {
+    fresh,
+    language,
+    ready,
+    translate: t,
+    zone,
+  }: { fresh: boolean; language: string; ready?: Ready; translate: Translate; zone: string },
 ): FirstQuestion[] => {
+  // Also for one who answered the others before SDU could do this.
+  const last = fresh && ready && settings.saduParts === null ? [readyQuestion(t, ready)] : [];
   if (settings.saduSound !== null) {
-    return [];
+    return last;
   }
   const city = fresh && settings.saduCity === null;
   const team = fresh && teamsAsGiven(settings);
@@ -158,11 +204,14 @@ export const firstQuestions = (
       ...(city ? [cityQuestion(t, language, zone, t("first.later"))] : []),
       ...(team ? [teamQuestion(t, language, t("first.later"))] : []),
       soundQuestion(t),
+      ...last,
     ];
   }
+  const all = 3 + last.length;
   return [
-    cityQuestion(t, language, zone, t("first.step1")),
-    teamQuestion(t, language, t("first.step2")),
-    { ...soundQuestion(t), foot: t("first.step3") },
+    cityQuestion(t, language, zone, t("first.step1", { all })),
+    teamQuestion(t, language, t("first.step2", { all })),
+    { ...soundQuestion(t), foot: t("first.step3", { all, step: 3 }) },
+    ...last,
   ];
 };

@@ -213,6 +213,7 @@ export const normalizeSettings = (
     saduGuestWifi: guestWifi(data.saduGuestWifi),
     saduQuranRadio: boolean(data.saduQuranRadio, defaults.saduQuranRadio),
     saduNightCalm: boolean(data.saduNightCalm, defaults.saduNightCalm),
+    saduParts: data.saduParts ? dictionary<boolean>(data.saduParts, "boolean") : null,
     saduShowMatches: boolean(data.saduShowMatches, defaults.saduShowMatches),
     saduShowPrayer: boolean(data.saduShowPrayer, defaults.saduShowPrayer),
     saduUpdateMode: choice(data.saduUpdateMode, ["manual", "auto"], defaults.saduUpdateMode),
