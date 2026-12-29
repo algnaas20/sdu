@@ -147,8 +147,10 @@ final class CamAbout {
     /** The recorder open to Hikvision's app; a word it already has stays. */
     static String withPhone(String xml, String word) {
         String open = xml.replaceFirst("(<enabled>\\s*)false(\\s*</enabled>)", "$1true$2");
-        if (!CamRecorder.tag(open, "verificationCode").isEmpty()) {
-            return open;
+        String own = CamRecorder.tag(open, "verificationCode");
+        if (!own.isEmpty()) {
+            // Some show stars instead of it; written back they would be its new word.
+            return own.matches("[A-Za-z0-9]+") ? open : open.replaceFirst("<verificationCode>[^<]*</verificationCode>", "");
         }
         String line = "<verificationCode>" + word + "</verificationCode>";
         return NO_WORD.matcher(open).find() ? NO_WORD.matcher(open).replaceFirst(line) : open.replace("</EZVIZ>", line + "</EZVIZ>");

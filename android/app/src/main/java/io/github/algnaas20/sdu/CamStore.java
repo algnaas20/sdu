@@ -118,6 +118,7 @@ final class CamStore {
         for (String name : new String[] {LINK, FACTS, EVENTS}) {
             write(context, name, "");
         }
+        CamKeep.forget(context);
         try {
             KeyStore store = KeyStore.getInstance("AndroidKeyStore");
             store.load(null);

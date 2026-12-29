@@ -82,6 +82,8 @@ export const createRecorder = (at: Recorder) => {
         port: at.web,
         method,
         path,
+        // A line for each question: newer Nodes keep one open, and a recorder that hung up on it meanwhile looked silent.
+        agent: false,
         headers: {
           Accept: "*/*",
           ...(digest ? { Authorization: digest.answer(method, path, at.user, at.password) } : {}),

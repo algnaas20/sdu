@@ -119,7 +119,12 @@ final class CamPage {
                         below ? 0 : ROUND * root.getWidth() / 1920f, state -> main.post(() -> {
                     if (state == CamPlayer.State.REFUSED) {
                         barred = true;
-                        worker.execute(() -> CamLink.sentAway(home, "refused"));
+                        worker.execute(() -> {
+                            // A lock says more, and whoever met it has written it down.
+                            if (!CamLink.barred(home)) {
+                                CamLink.sentAway(home, "refused");
+                            }
+                        });
                     }
                     if (state == CamPlayer.State.LIVE) {
                         worker.execute(() -> {

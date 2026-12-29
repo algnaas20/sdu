@@ -57,8 +57,24 @@ final class CamRecorder {
     private final CamStore.Recorder at;
     private CamDigest digest;
 
+    private volatile Socket line;
+    private volatile boolean left;
+
     CamRecorder(CamStore.Recorder at) {
         this.at = at;
+    }
+
+    /** Nobody waits for its answer any more; from any thread. */
+    void leave() {
+        left = true;
+        Socket open = line;
+        if (open != null) {
+            try {
+                open.close();
+            } catch (IOException gone) {
+                // It is.
+            }
+        }
     }
 
     // ---- Talking to it ----------------------------------------------------------------------------------------------------
@@ -93,6 +109,10 @@ final class CamRecorder {
     }
 
     private Answer open(Socket socket, String method, String path, String send, int silentMs) throws IOException {
+        line = socket;
+        if (left) {
+            throw new IOException("Nobody waits any more");
+        }
         socket.connect(new InetSocketAddress(at.host, at.web), CONNECT_MS);
         socket.setSoTimeout(silentMs);
         InputStream in = new BufferedInputStream(socket.getInputStream(), 16 * 1024);

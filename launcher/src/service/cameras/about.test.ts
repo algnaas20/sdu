@@ -39,6 +39,10 @@ describe("his phone and the recorder", () => {
     );
     expect(withPhone(off + "<verificationCode/></EZVIZ>", "A2B3")).toContain("<verificationCode>A2B3<");
     expect(withPhone(off + "<verificationCode>Mine22</verificationCode></EZVIZ>", "A2B3")).toContain(">Mine22<");
+    // Stars are what it shows, not its word: written back they would become it.
+    expect(withPhone(off + "<verificationCode>******</verificationCode></EZVIZ>", "A2B3")).toBe(
+      "<EZVIZ><enabled>true</enabled><registerStatus>false</registerStatus></EZVIZ>",
+    );
   });
   it("says what the phone needs, and no stars for a word", async () => {
     const answers = (word: string) => (path: string) =>

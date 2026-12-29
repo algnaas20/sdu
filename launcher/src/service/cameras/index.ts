@@ -60,6 +60,7 @@ interface Notice extends Seen {
 type Store = Parameters<Parameters<typeof openHomeStore>[1]>[0];
 
 const EMPTY: CameraState = { status: "none", cameras: [] };
+const PORT = (port: number) => port % 1 === 0 && port > 0 && port < 65536;
 const USER = /^[^"\\]{1,64}$/;
 const HOST = /^[A-Za-z0-9.-]{1,253}$/;
 
@@ -110,6 +111,8 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
   });
   const told: Record<string, number> = {};
   const keeper = createKeeper();
+  /** This one refused SDU's own clips: every alert would be another wrong password, and those lock the user. */
+  let noClips: { readonly at: Recorder; readonly until: number } | undefined;
   let homeAsked = 0;
   /** When somebody last wanted to know what the cameras see. */
   let asked = Date.now();
@@ -144,7 +147,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     // A recorder with other ports is written address:web:pictures.
     const [name, web = "80", port = "554"] = wanted.split(":");
     const next = { host: name, web: Number(web), port: Number(port), user, password, realm: "" };
-    if (!HOST.test(name) || !next.web || !next.port) {
+    if (!HOST.test(name) || !PORT(next.web) || !PORT(next.port)) {
       say({ status: "unreachable" });
       return "unreachable";
     }
@@ -212,8 +215,14 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     }
     refreshed = Date.now();
     const was = barred();
+    const mine = recorder;
     try {
-      say({ ...(await createRecorder(recorder).facts()), address: recorder.host, status: "ready" });
+      const facts = await createRecorder(mine).facts();
+      if (recorder !== mine) {
+        // Unlinked or linked anew meanwhile: this is about another one.
+        return;
+      }
+      say({ ...facts, address: mine.host, status: "ready" });
       if (was) {
         watch();
       }
@@ -224,6 +233,9 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
         if (await follow()) {
           return look(false);
         }
+      }
+      if (recorder !== mine) {
+        return;
       }
       say({ status: status === "unreachable" && was ? state.status : status });
     }
@@ -269,8 +281,14 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     keep();
     changed();
     const cares = caresFor(choice.cares[String(seen.channel)], seen.kind);
-    if (cares && recorder && now - asked < LISTENS_MS) {
-      keeper.keep(recorder, seen.channel, at);
+    const from = recorder;
+    const rests = noClips !== undefined && noClips.at === from && now < noClips.until;
+    if (cares && from && !barred() && !rests && now - asked < LISTENS_MS) {
+      keeper.keep(from, seen.channel, at, (error) => {
+        if (error instanceof RecorderError && error.fault !== "unreachable") {
+          noClips = { at: from, until: Date.now() + REFUSED_MS };
+        }
+      });
     }
     // Something that only moved is told of once for all that goes on at that camera; a person or a car by themselves.
     const name = seen.channel + seen.kind;
@@ -381,7 +399,10 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     head.writeDoubleBE(timeUs, 5);
     return Buffer.concat([head, data]);
   };
-  /** Of a recording only the beginning counts; the page leaves when it has seen enough. Undefined: not to be seen yet. */
+  /**
+   * Of a recording only the beginning counts; the page leaves when it has seen enough. Undefined: not to be seen yet. Throws
+   * when the recorder does not want this user: the stream would only be the next wrong password.
+   */
   const wayOf = async (
     at: Recorder,
     channel: number,
@@ -395,7 +416,12 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     const kept = await asks
       .check()
       .then(() => createAbout(asks.ask).kept(channel, from))
-      .catch(() => undefined);
+      .catch((error: unknown) => {
+        if (error instanceof RecorderError && error.fault !== "unreachable") {
+          throw error;
+        }
+        return undefined;
+      });
     return kept === "later" ? keeper.find(channel, from + BEFORE_MS) : keptPath(channel, kept ?? from);
   };
   const live = async (query: Record<string, unknown>, request: IncomingMessage, reply: ServerResponse) => {
@@ -417,7 +443,16 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     };
     request.on("close", leave);
     reply.on("close", leave);
-    const way = await wayOf(at, channel, query);
+    let way: OwnClip | string | undefined;
+    try {
+      way = await wayOf(at, channel, query);
+    } catch (error) {
+      if (recorder === at) {
+        say({ status: (error as RecorderError).fault });
+      }
+      no(409);
+      return;
+    }
     if (gone) {
       return;
     }
@@ -570,6 +605,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
       case "unlink":
         recorder = undefined;
         log = [];
+        keeper.stop();
         write(LINK_FILE, "");
         watch();
         state = EMPTY;

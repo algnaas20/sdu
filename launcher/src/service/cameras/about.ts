@@ -195,8 +195,10 @@ export const serialOf = (xml: string): string | undefined =>
 /** The recorder open to Hikvision's app; a word it already has stays. */
 export const withPhone = (xml: string, code: string) => {
   const open = xml.replace(/(<enabled>\s*)false(\s*<\/enabled>)/, "$1true$2");
-  if (tagOf(open, "verificationCode")) {
-    return open;
+  const own = tagOf(open, "verificationCode");
+  if (own) {
+    // Some show stars instead of it; written back they would be its new word.
+    return /^[A-Za-z0-9]+$/.test(own) ? open : open.replace(/<verificationCode>[^<]*<\/verificationCode>/, "");
   }
   const line = `<verificationCode>${code}</verificationCode>`;
   const empty = /<verificationCode\s*\/>|<verificationCode>\s*<\/verificationCode>/;

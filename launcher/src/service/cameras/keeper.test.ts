@@ -68,3 +68,39 @@ it("leaves no clip of a stream that never came", () => {
   streams[0].taker.ended(new Error("gone"));
   expect(kept.find(3, 5000)).toBeUndefined();
 });
+
+it("ends a stream that talks and never shows a picture", () => {
+  const kept = keeper();
+  kept.keep(AT, 3, 5000);
+  vi.advanceTimersByTime(30_000);
+  expect(streams[0].ended).toBe(false);
+  vi.advanceTimersByTime(6000);
+  expect(streams[0].ended).toBe(true);
+  expect(kept.find(3, 5000)).toBeUndefined();
+  // The next alert is filmed again.
+  kept.keep(AT, 3, 90_000);
+  expect(streams).toHaveLength(2);
+});
+
+it("ends a clip that grows too large", () => {
+  const kept = keeper();
+  kept.keep(AT, 3, 5000);
+  for (let at = 0; at < 9; at++) {
+    streams[0].taker.picture({ data: Buffer.alloc(1024 * 1024), key: true, timeUs: at * 1000 });
+  }
+  expect(streams[0].ended).toBe(true);
+  expect(kept.find(3, 5000)?.pictures).toHaveLength(9);
+});
+
+it("says why a clip ended, and stops all that run", () => {
+  const kept = keeper();
+  const why = vi.fn();
+  kept.keep(AT, 3, 5000, why);
+  streams[0].taker.ended(new Error("refused"));
+  expect(why).toHaveBeenCalledWith(expect.objectContaining({ message: "refused" }));
+  kept.keep(AT, 3, 5000);
+  kept.keep(AT, 4, 5000);
+  kept.stop();
+  expect(streams.map((stream) => stream.ended)).toEqual([false, true, true]);
+  expect(vi.getTimerCount()).toBe(0);
+});

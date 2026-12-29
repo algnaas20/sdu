@@ -32,6 +32,8 @@ const STEPS = [
   { name: "outside", title: "cameras.pairOutside", text: "cameras.pairOutsideText", next: "cameras.pairDone" },
 ] as const;
 
+const ANNOUNCES_MS = 5000;
+
 type Turning = "busy" | "idle" | "refused";
 
 /**
@@ -76,6 +78,26 @@ export const PhoneApp = ({
       setPair(undefined);
     };
   }, [linking, asked]);
+  // Opened a moment ago it still has to announce itself outside; until then it is asked again.
+  useEffect(() => {
+    if (!linking || !pair?.on || pair.online) {
+      return;
+    }
+    let here = true;
+    const timer = setTimeout(() => {
+      void tvSystem()
+        .cameras?.pair()
+        .then((answer) => {
+          if (here && answer) {
+            setPair(answer);
+          }
+        });
+    }, ANNOUNCES_MS);
+    return () => {
+      here = false;
+      clearTimeout(timer);
+    };
+  }, [linking, pair]);
   // Nothing in it can be stood on, so no arrow would ever bring all of it up.
   useLayoutEffect(() => way.current?.scrollIntoView({ block: "nearest" }), [at, pair, phone]);
 

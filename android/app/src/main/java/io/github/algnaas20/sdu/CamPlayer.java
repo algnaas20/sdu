@@ -115,6 +115,8 @@ final class CamPlayer implements AutoCloseable {
     private final Thread thread;
     private volatile boolean closed;
     private volatile CamStream stream;
+    /** Asked before a recording plays; closing must not wait for its answer. */
+    private volatile CamRecorder asks;
     private volatile State told;
     private int stuck;
 
@@ -145,9 +147,12 @@ final class CamPlayer implements AutoCloseable {
         long begins = from;
         try {
             CamRecorder asks = new CamRecorder(recorder);
-            asks.check();
-            begins = new CamAbout(asks).kept(channel, from);
-        } catch (CamStream.Refused | CamAbout.Later told) {
+            this.asks = asks;
+            if (!closed) {
+                asks.check();
+                begins = new CamAbout(asks).kept(channel, from);
+            }
+        } catch (CamStream.Refused | CamRecorder.Locked | CamAbout.Later told) {
             throw told;
         } catch (IOException silent) {
             Log.i("SDU", "Recordings of " + channel + ": " + silent);
@@ -207,6 +212,10 @@ final class CamPlayer implements AutoCloseable {
                         }
                     }
                 }
+            } catch (CamRecorder.Locked locked) {
+                CamLink.sentAway(context, "locked");
+                tell(State.REFUSED);
+                return;
             } catch (CamStream.Refused no) {
                 tell(State.REFUSED);
                 return;
@@ -273,6 +282,10 @@ final class CamPlayer implements AutoCloseable {
         CamStream live = stream;
         if (live != null) {
             live.close();
+        }
+        CamRecorder asked = asks;
+        if (asked != null) {
+            asked.leave();
         }
         thread.interrupt();
         try {

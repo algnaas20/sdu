@@ -273,7 +273,7 @@ final class CamWatch {
         // A clock an hour away is wrong, and the TV's own is taken.
         long at = Math.abs(seen.at - now) < 3_600_000 ? seen.at : now;
         boolean fresh = events.add(seen, at);
-        CamStore.Recorder recorder = fresh && cares(seen) ? CamStore.recorder(context) : null;
+        CamStore.Recorder recorder = fresh && cares(seen) && !CamLink.barred(context) ? CamStore.recorder(context) : null;
         if (recorder != null && context.getSystemService(PowerManager.class).isInteractive()) {
             keeps.keep(recorder, seen.channel, at);
         }

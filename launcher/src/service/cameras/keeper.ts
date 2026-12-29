@@ -10,7 +10,10 @@ import { livePath, openStream } from "./stream";
 const LASTS_MS = 12_000;
 /** With something new at the same camera meanwhile it goes on, but not without end. */
 const LONGEST_MS = 30_000;
+/** A stream may talk without ever sending a picture, and nothing else would end it. */
+const SILENT_MS = LONGEST_MS + 5000;
 const MOST = 12;
+const MOST_BYTES = 8 * 1024 * 1024;
 /** A clip and a moment belong together when they are no further apart. */
 const NEAR_MS = 15_000;
 
@@ -29,7 +32,7 @@ export const createKeeper = (open: typeof openStream = openStream) => {
   const ends = new Set<() => void>();
   return {
     /** Somebody was seen at this camera at this moment of the recorder's clock. */
-    keep(at: Recorder, channel: number, from: number) {
+    keep(at: Recorder, channel: number, from: number, over: (error: Error) => void = () => undefined) {
       const now = Date.now();
       const same = running[channel];
       if (same) {
@@ -39,6 +42,7 @@ export const createKeeper = (open: typeof openStream = openStream) => {
       const clip: OwnClip = { channel, done: false, from, hevc: false, pictures: [] };
       const run = { began: now, until: now + LASTS_MS };
       running[channel] = run;
+      let bytes = 0;
       const end = open(at, livePath(channel, false), {
         opened(hevc) {
           clip.hevc = hevc;
@@ -46,17 +50,21 @@ export const createKeeper = (open: typeof openStream = openStream) => {
         },
         picture(picture) {
           clip.pictures.push(picture);
-          if (Date.now() > run.until) {
+          bytes += picture.data.length;
+          if (Date.now() > run.until || bytes > MOST_BYTES) {
             end();
           }
         },
-        ended() {
+        ended(error) {
+          clearTimeout(late);
           ends.delete(end);
           delete running[channel];
           clip.done = true;
           clips = clips.filter((one) => one !== clip || clip.pictures.length > 0);
+          over(error);
         },
       });
+      const late = setTimeout(end, SILENT_MS);
       ends.add(end);
     },
     /** What was kept of this moment; undefined for one before the TV was on, or long ago. */
@@ -73,7 +81,8 @@ export const createKeeper = (open: typeof openStream = openStream) => {
         })
         .sort((one, other) => Math.abs(one.from - moment) - Math.abs(other.from - moment))[0],
     stop() {
-      [...ends].forEach((end) => end());
+      // Not spread: built for the TV's old Node that makes an empty list of a Set.
+      Array.from(ends).forEach((end) => end());
       clips = [];
     },
   };
