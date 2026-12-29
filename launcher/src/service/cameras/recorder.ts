@@ -38,6 +38,12 @@ const LOOK_TOGETHER = 24;
 export const tagOf = (xml: string, name: string) =>
   new RegExp("<" + name + "(?:\\s[^>]*)?>\\s*([^<]*?)\\s*</" + name + ">", "i").exec(xml)?.[1] || "";
 
+/** The recorder writes the time on its own clock, which is the TV's or nearly so, and calls it Z all the same. */
+export const momentOf = (text: string) => {
+  const [year, month, day, hour, minute, second] = (text.match(/\d+/g) || []).map(Number);
+  return year ? new Date(year, month - 1, day, hour, minute, second).getTime() : 0;
+};
+
 export const blocks = (xml: string, name: string) => {
   const found: string[] = [];
   const pattern = new RegExp("<" + name + "(?:\\s[^>]*)?>([\\s\\S]*?)</" + name + ">", "g");
@@ -259,10 +265,14 @@ export const createRecorder = (at: Recorder) => {
     realm: () => digest?.realm || at.realm,
     /** A still of a camera now, as JPEG; undefined when it gives none. */
     async still(channel: number) {
-      for (const path of [
+      return this.picture(
         `/ISAPI/Streaming/channels/${channel}02/picture`,
         `/ISAPI/ContentMgmt/StreamingProxy/channels/${channel}01/picture`,
-      ]) {
+      );
+    },
+    /** The first of these pages that is an image. */
+    async picture(...paths: readonly string[]) {
+      for (const path of paths) {
         const { status, body } = await ask(path);
         if (status === 200 && body.length > 1000 && body[0] === 0xff) {
           return body;

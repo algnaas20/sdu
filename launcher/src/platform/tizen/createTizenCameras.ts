@@ -3,6 +3,7 @@ import {
   CAMERAS_SPEAK,
   type CameraState,
   type CameraTune,
+  type PhonePair,
   type RecorderAbout,
   type TvCameras,
 } from "../../shared/cameras/cameras";
@@ -171,6 +172,8 @@ export const createTizenCameras = ({
           : undefined,
       ),
     live: () => clearing?.abort(),
+    pair: () => send("pair", {}).then((answer) => (answer as { pair?: PhonePair } | undefined)?.pair),
+    pairOn: () => send("pairOn", {}).then((answer) => (answer as { taken?: unknown } | undefined)?.taken === true),
     phone: (on) => void send("phone", { on }),
     read: () => said,
     sample: () => void send("sample", {}),
@@ -190,6 +193,9 @@ export const createTizenCameras = ({
         answer && Object.keys(answer).length ? (answer as CameraTune) : undefined,
       ),
     unlink: () => void send("unlink", {}),
+    moment: (channel, from) => Promise.resolve(address("still", { channel, from })),
+    zone: (channel, zone) =>
+      send("zone", { channel, zone }).then((answer) => (answer as { taken?: unknown } | undefined)?.taken === true),
     watch: (channel) =>
       send("watch", { channel }).then((answer) => (answer as { taken?: unknown } | undefined)?.taken === true),
     wanted() {

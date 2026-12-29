@@ -15,6 +15,15 @@ final class CamLink {
     private CamLink() {}
 
     /** The recorder does not want this user now: nothing is asked of it until he links again, or it locks him. */
+    /** It did not answer the last time it was asked. */
+    static boolean silent(Context context) {
+        return CamStore.object(CamStore.read(context, CamStore.FACTS)).optString("status").equals("unreachable");
+    }
+
+    /** When it was last looked for all over the house. */
+    private static volatile long searchedAt;
+    private static final long SEARCH_MS = 5 * 60_000;
+
     static boolean barred(Context context) {
         String status = CamStore.object(CamStore.read(context, CamStore.FACTS)).optString("status");
         return status.equals("refused") || status.equals("locked");
@@ -129,7 +138,10 @@ final class CamLink {
                 return;
             } catch (IOException | JSONException gone) {
                 Log.i("SDU", "Cameras: " + gone);
-                CamStore.Recorder there = times == 0 ? moved(context, recorder) : recorder;
+                long now = android.os.SystemClock.elapsedRealtime();
+                boolean search = times == 0 && (searchedAt == 0 || now - searchedAt > SEARCH_MS);
+                searchedAt = search ? now : searchedAt;
+                CamStore.Recorder there = search ? moved(context, recorder) : recorder;
                 if (there == recorder) {
                     if (!barred(context)) {
                         say(context, "unreachable", null);

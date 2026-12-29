@@ -44,6 +44,7 @@ final class CamWatch {
     private static final String END = "</EventNotificationAlert>";
 
     private final Context context;
+    private final CamKeep keeps;
     private final Seer seer;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Long> told = new HashMap<>();
@@ -57,6 +58,7 @@ final class CamWatch {
 
     CamWatch(Context context, Seer seer) {
         this.context = context;
+        keeps = new CamKeep(context);
         this.seer = seer;
     }
 
@@ -212,7 +214,7 @@ final class CamWatch {
                         for (CamAbout.Line line : lines) {
                             since = Math.max(since, line.at);
                             if (events != null && mine == turn) {
-                                heard(new CamEvents.Seen(line.channel, line.kind), asks, events);
+                                heard(new CamEvents.Seen(line.channel, line.kind, line.at), asks, events);
                             }
                         }
                     }
@@ -234,9 +236,7 @@ final class CamWatch {
 
     /** Whether he wants to be told of it: this kind at this camera, and over the app that is in front now. */
     private boolean wanted(CamEvents.Seen seen) {
-        JSONObject cares = choice.optJSONObject("cares");
-        String care = cares == null ? "any" : cares.optString(String.valueOf(seen.channel), "any");
-        if (!care.equals("any") && !care.equals(seen.kind) && (!care.equals("people") || seen.kind.equals(CamEvents.MOTION))) {
+        if (!cares(seen)) {
             return false;
         }
         String front = seer.front();
@@ -258,13 +258,25 @@ final class CamWatch {
         }
     }
 
+    private boolean cares(CamEvents.Seen seen) {
+        JSONObject cares = choice.optJSONObject("cares");
+        String care = cares == null ? "any" : cares.optString(String.valueOf(seen.channel), "any");
+        return care.equals("any") || care.equals(seen.kind) || care.equals("people") && !seen.kind.equals(CamEvents.MOTION);
+    }
+
     private synchronized void heard(CamEvents.Seen seen, CamRecorder asks, CamEvents events) {
         long now = System.currentTimeMillis();
         JSONObject hidden = choice.optJSONObject("hidden");
         if (seen == null || hidden != null && hidden.optBoolean(String.valueOf(seen.channel))) {
             return;
         }
-        boolean fresh = events.add(seen, now);
+        // A clock an hour away is wrong, and the TV's own is taken.
+        long at = Math.abs(seen.at - now) < 3_600_000 ? seen.at : now;
+        boolean fresh = events.add(seen, at);
+        CamStore.Recorder recorder = fresh && cares(seen) ? CamStore.recorder(context) : null;
+        if (recorder != null && context.getSystemService(PowerManager.class).isInteractive()) {
+            keeps.keep(recorder, seen.channel, at);
+        }
         String key = seen.channel + seen.kind;
         // Something that only moved is told of once for all that goes on at that camera; a person or a car by themselves.
         Long last = told.get(seen.kind.equals(CamEvents.MOTION) ? String.valueOf(seen.channel) : key);
@@ -287,7 +299,7 @@ final class CamWatch {
             if (camera != null && camera.optBoolean("online")) {
                 JSONObject names = choice.optJSONObject("names");
                 String name = names == null ? "" : names.optString(String.valueOf(camera.optInt("channel"))).trim();
-                CamEvents.Seen seen = new CamEvents.Seen(camera.optInt("channel"), CamEvents.PERSON);
+                CamEvents.Seen seen = new CamEvents.Seen(camera.optInt("channel"), CamEvents.PERSON, 0);
                 seer.seen(seen, name.isEmpty() ? "D" + seen.channel : name, () -> {
                     CamStore.Recorder recorder = CamStore.recorder(context);
                     return recorder == null ? null : new CamRecorder(recorder).still(seen.channel);

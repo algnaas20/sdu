@@ -1,6 +1,14 @@
-import type { CameraEvent, CameraEventKind, RecorderAbout, RecorderFilm } from "../../shared/cameras/cameras";
+import type {
+  CameraEvent,
+  CameraEventKind,
+  MotionZone,
+  PhonePair,
+  RecorderAbout,
+  RecorderFilm,
+} from "../../shared/cameras/cameras";
 
-import { blocks, tagOf } from "./recorder";
+import { blocks, momentOf, tagOf } from "./recorder";
+import { withZone, zoneOf } from "./zone";
 
 // What the recorder keeps and what it watches for (ISAPI); android/.../CamAbout.java is the same.
 
@@ -29,11 +37,6 @@ export const readDisks = (xml: string): NonNullable<RecorderAbout["disks"]> =>
     good: /^(ok|idle|sleeping|)$/.test(tagOf(disk, "status").toLowerCase()),
   }));
 
-/** The recorder writes the time on its own clock, which is the TV's, and calls it Z all the same. */
-const momentOf = (text: string) => {
-  const [year, month, day, hour, minute, second] = (text.match(/\d+/g) || []).map(Number);
-  return year ? new Date(year, month - 1, day, hour, minute, second).getTime() : 0;
-};
 const two = (value: number) => (value < 10 ? "0" : "") + value;
 const written = (moment: number) => {
   const at = new Date(moment);
@@ -60,6 +63,15 @@ export const readSegments = (xml: string): Segment[] =>
       moved: !USUAL.test((tagOf(item, "metadataDescriptor").toLowerCase().split("/").pop() || "").trim()),
     }))
     .filter((segment) => segment.from > 0);
+
+/** A file with less than this left ends before anything was seen: the next one is played. */
+const REST_MS = 5000;
+/** The last file that grew within this time is the one the recorder writes now. */
+const WRITING_MS = 5 * 60_000;
+/** What happened so lately and is in no file will be in one. */
+const LATELY_MS = 10 * 60_000;
+/** The recorder takes a still of what it sees; so long after the moment it still belongs to it. */
+const STILL_MS = 30_000;
 
 /** One line of the recorder's own log: something began or stopped to move at a camera. */
 export interface LogLine {
@@ -121,10 +133,11 @@ const logFor = (what: string, from: number, to: number, position: number) =>
   `<endTime>${written(to)}</endTime></timeSpan></timeSpanList><maxResults>${LOG_PAGE}</maxResults>` +
   `<searchResultPostion>${position}</searchResultPostion></CMSearchDescription>`;
 
-const searchFor = (channel: number, from: number, to: number, position: number, most: number) =>
+/** 01 is what a camera filmed, 03 the stills of what it saw. */
+const searchFor = (channel: number, from: number, to: number, position: number, most: number, what = "01") =>
   '<?xml version="1.0" encoding="utf-8"?><CMSearchDescription><searchID>' +
   `C5D2A7E0-${channel.toString().padStart(4, "0")}-0000-0000-${(from % 1e12).toString().padStart(12, "0")}</searchID>` +
-  `<trackIDList><trackID>${channel}01</trackID></trackIDList><timeSpanList><timeSpan>` +
+  `<trackIDList><trackID>${channel}${what}</trackID></trackIDList><timeSpanList><timeSpan>` +
   `<startTime>${written(from)}</startTime><endTime>${written(to)}</endTime></timeSpan></timeSpanList>` +
   `<maxResults>${most}</maxResults><searchResultPostion>${position}</searchResultPostion>` +
   "<metadataList><metadataDescriptor>//recordType.meta.std-cgi.com</metadataDescriptor></metadataList>" +
@@ -169,6 +182,25 @@ export const withCentre = (xml: string) => {
         "</EventTrigger>",
         `<EventTriggerNotificationList>${CENTRE}</EventTriggerNotificationList></EventTrigger>`,
       );
+};
+
+const PHONE_PATH = "/ISAPI/System/Network/EZVIZ";
+const FACTS_PATH = "/ISAPI/System/deviceInfo";
+
+/** The short number out of the long one: a letter and eight digits, or two letters and seven, before the last letters. */
+export const serialOf = (xml: string): string | undefined =>
+  /^[A-Z0-9]{9}$/.exec(tagOf(xml, "subSerialNumber"))?.[0] ??
+  /(?:[A-Z]\d{8}|[A-Z]{2}\d{7})(?=[A-Z]*$)/.exec(tagOf(xml, "serialNumber"))?.[0];
+
+/** The recorder open to Hikvision's app; a word it already has stays. */
+export const withPhone = (xml: string, code: string) => {
+  const open = xml.replace(/(<enabled>\s*)false(\s*<\/enabled>)/, "$1true$2");
+  if (tagOf(open, "verificationCode")) {
+    return open;
+  }
+  const line = `<verificationCode>${code}</verificationCode>`;
+  const empty = /<verificationCode\s*\/>|<verificationCode>\s*<\/verificationCode>/;
+  return empty.test(open) ? open.replace(empty, line) : open.replace(/<\/EZVIZ>/, line + "</EZVIZ>");
 };
 
 const motionPath = (channel: number) => `/ISAPI/ContentMgmt/InputProxy/channels/${channel}/video/motionDetection`;
@@ -233,11 +265,16 @@ export const createAbout = (ask: Ask, filmOf: AskFilm = () => Promise.resolve(un
     }
     return all;
   };
-  const motionOf = async (channel: number) => ({
-    channel,
-    detects: tagOf(await text(motionPath(channel)), "enabled").toLowerCase() === "true",
-    tells: tells(await text(triggerPath(channel))),
-  });
+  const motionOf = async (channel: number) => {
+    const motion = await text(motionPath(channel));
+    const zone = zoneOf(motion);
+    return {
+      channel,
+      detects: tagOf(motion, "enabled").toLowerCase() === "true",
+      tells: tells(await text(triggerPath(channel))),
+      ...(zone ? { zone } : {}),
+    };
+  };
 
   return {
     async about(channels: readonly number[]): Promise<RecorderAbout> {
@@ -253,8 +290,7 @@ export const createAbout = (ask: Ask, filmOf: AskFilm = () => Promise.resolve(un
         const [first] = readSegments(await search(channel, new Date(2015, 0, 1).getTime(), Date.now(), 0, 1));
         oldest = first && (!oldest || first.from < oldest) ? first.from : oldest;
       }
-      const cloud = await text("/ISAPI/System/Network/EZVIZ");
-      const serial = /[A-Z]\d{8}(?=[A-Z]*$)/.exec(tagOf(await text("/ISAPI/System/deviceInfo"), "serialNumber"))?.[0];
+      const cloud = await text(PHONE_PATH);
       const storage = await text("/ISAPI/ContentMgmt/Storage");
       return {
         ...(storage ? { disks: readDisks(storage) } : {}),
@@ -269,13 +305,67 @@ export const createAbout = (ask: Ask, filmOf: AskFilm = () => Promise.resolve(un
               },
             }
           : {}),
+      };
+    },
+    /** What his phone has to be told; never written down anywhere, the word in it opens the cameras. */
+    async pair(): Promise<PhonePair | undefined> {
+      const phone = await text(PHONE_PATH);
+      const facts = await text(FACTS_PATH);
+      if (!phone || !facts) {
+        return undefined;
+      }
+      const code = tagOf(phone, "verificationCode");
+      const serial = serialOf(facts);
+      return {
+        model: tagOf(facts, "model"),
+        on: tagOf(phone, "enabled").toLowerCase() === "true",
+        online: tagOf(phone, "registerStatus").toLowerCase() === "true",
+        // Some show stars instead of it.
+        ...(/^[A-Za-z0-9]+$/.test(code) ? { code } : {}),
         ...(serial ? { serial } : {}),
       };
+    },
+    /** Only when he presses for it. */
+    async pairOn(code: string) {
+      const phone = await text(PHONE_PATH);
+      return phone !== "" && (await ask(PHONE_PATH, "PUT", withPhone(phone, code))).status === 200;
     },
     /** How far the recorder's clock is ahead of the TV's. */
     async ahead() {
       const there = momentOf(tagOf(await text("/ISAPI/System/time"), "localTime"));
       return there ? there - Date.now() : 0;
+    },
+    /**
+     * From when on a moment of the past can be played, or "later": the file the recorder is still writing plays for nobody,
+     * whatever it is asked with (docs of 2026-12-29: by time, by name, by range; only a download of all of it works).
+     * Undefined when the recorder does not say.
+     */
+    async kept(channel: number, from: number): Promise<number | "later" | undefined> {
+      const answer = await ask(
+        "/ISAPI/ContentMgmt/search",
+        "POST",
+        searchFor(channel, from, Date.now() + DAY_MS, 0, PAGE),
+      );
+      if (answer.status !== 200) {
+        return undefined;
+      }
+      const files = readSegments(answer.text);
+      const at = files.findIndex((file) => file.to - from > REST_MS);
+      if (at < 0) {
+        return Date.now() - from < LATELY_MS ? "later" : undefined;
+      }
+      const last = at === files.length - 1 && tagOf(answer.text, "responseStatusStrg").toUpperCase() !== "MORE";
+      return last && Date.now() - files[at].to < WRITING_MS ? "later" : Math.max(from, files[at].from);
+    },
+    /** Where the recorder's own still of what it saw then lies, a path on it. */
+    async still(channel: number, from: number) {
+      const answer = await ask(
+        "/ISAPI/ContentMgmt/search",
+        "POST",
+        searchFor(channel, from, from + STILL_MS, 0, 1, "03"),
+      );
+      const address = answer.status === 200 ? tagOf(answer.text, "playbackURI").replace(/&amp;/g, "&") : "";
+      return /^\w+:\/\/[^/]+(\/picture\/.+)$/.exec(address)?.[1];
     },
     /** What began to move after this moment of the recorder's clock; undefined where it keeps no log for this user. */
     async movedSince(since: number) {
@@ -324,6 +414,15 @@ export const createAbout = (ask: Ask, filmOf: AskFilm = () => Promise.resolve(un
         }
       }
       return all.sort((one, other) => other.from - one.from);
+    },
+    /** Another part of the picture to look at; true when the recorder says afterwards that it is so. */
+    async zone(channel: number, zone: MotionZone) {
+      const motion = await text(motionPath(channel));
+      const next = withZone(motion, zone);
+      if (!zoneOf(motion) || (next !== motion && (await ask(motionPath(channel), "PUT", next)).status !== 200)) {
+        return false;
+      }
+      return zoneOf(await text(motionPath(channel))) === zone;
     },
     /** Switches detection on for one camera and has the recorder tell of it; false when it does not let this user. */
     async watch(channel: number) {

@@ -8,6 +8,8 @@ import type { CameraClip, CameraZoom, PictureState } from "../cameras";
 
 import styles from "./CameraPicture.module.css";
 
+const NOTES = { lost: "cameras.lost", soon: "cameras.soon", waiting: "cameras.waiting" } as const;
+
 /**
  * One camera, live. On Android the app draws it over this box, so nothing of the page may lie on it: whatever covers the
  * box takes `active` away first.
@@ -48,10 +50,31 @@ export const CameraPicture = ({
       onState: setState,
     });
   }, [active, behind, channel, from, sharp, to]);
+  // While the recording cannot be played yet: the still the recorder took when it saw something.
+  const [still, setStill] = useState<string>();
+  const waits = active && state === "soon" && from !== undefined;
+  useEffect(() => {
+    if (!waits) {
+      return;
+    }
+    let here = true;
+    void tvSystem()
+      .cameras?.moment(channel, from)
+      .then((address) => {
+        if (here) {
+          setStill(address);
+        }
+      });
+    return () => {
+      here = false;
+      setStill(undefined);
+    };
+  }, [channel, from, waits]);
   return (
     <span class={styles.picture} data-camera={channel} data-state={state} data-behind={behind ? "" : undefined}>
+      {still && <img class={styles.still} src={still} alt="" onError={() => setStill(undefined)} />}
       <span class={styles.note} role="status">
-        {active && state !== "live" && t(state === "lost" ? "cameras.lost" : "cameras.waiting")}
+        {active && state !== "live" && t(NOTES[state])}
       </span>
       <span
         ref={box}

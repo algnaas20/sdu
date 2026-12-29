@@ -1,56 +1,64 @@
 .way {
   display: flex;
   flex-wrap: wrap;
-  padding: 10px 28px 24px;
+  align-items: flex-start;
+  padding: 14px 28px 20px;
 }
 
-.codes {
-  display: flex;
+.code {
   flex: none;
-
-  figure {
-    width: 176px;
-    margin: 0;
-    -webkit-margin-end: 24px;
-    text-align: center;
-  }
+  width: 264px;
+  margin-bottom: 14px;
+  -webkit-margin-end: 30px;
 
   svg {
     display: block;
-    width: 176px;
-    height: 176px;
-  }
-
-  figcaption {
-    margin-top: 8px;
-    font-size: 24px;
+    width: 264px;
+    height: 264px;
   }
 }
 
-.steps {
+.words {
   flex: 1 1 380px;
-  margin: 0;
-  padding: 0 26px 0 0;
-  font-size: 24px;
+  font-size: 26px;
   line-height: 1.5;
 
-  [dir="ltr"] & {
-    padding: 0 0 0 26px;
-  }
-
-  li {
-    margin-bottom: 8px;
-  }
-
-  b {
-    color: var(--sadu-gold);
+  strong {
+    font-size: 30px;
     font-weight: 500;
+  }
+
+  p {
+    margin: 6px 0 0;
   }
 }
 
-.note {
-  flex: 1 0 100%;
-  margin: 12px 0 0;
+.numbers {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 14px 0 6px;
+
+  div {
+    margin-bottom: 8px;
+    -webkit-margin-end: 36px;
+  }
+
+  dt {
+    color: var(--settings-muted);
+    font-size: 24px;
+  }
+
+  dd {
+    margin: 0;
+    color: var(--sadu-gold);
+    font-size: 40px;
+    font-weight: 500;
+    letter-spacing: 3px;
+    text-align: start;
+  }
+}
+
+.words .note {
   color: var(--settings-muted);
   font-size: 24px;
 }

@@ -27,6 +27,7 @@ import { OrderRow } from "./OrderRow";
 import { RecorderAboutRows } from "./RecorderAboutRows";
 import { RecorderField } from "./RecorderField";
 import { useRecorderAbout } from "./useRecorderAbout";
+import { ZoneRow } from "./ZoneRow";
 
 const PLACE_NAMES = {
   sky: "cameras.placeSky",
@@ -133,6 +134,7 @@ export const CameraSettings = ({
             onHide={(hidden) => store.update({ saduCameraHidden: change(settings.saduCameraHidden, camera, hidden) })}
             onName={(name) => store.update({ saduCameraNames: change(settings.saduCameraNames, camera, name) })}
           />
+          <ZoneRow channel={camera.channel} recorder={asked} />
         </SettingsGroup>
       ))}
       {whole && recorder.status === "ready" && !recorder.old && (

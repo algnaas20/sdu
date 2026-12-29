@@ -4,6 +4,7 @@ import type {
   CameraLook,
   CameraState,
   CameraTune,
+  PhonePair,
   PictureState,
   RecorderAbout,
   TvCameras,
@@ -13,7 +14,7 @@ import type {
 export interface AndroidCameraBridge {
   /**
    * Something the recorder has to be asked for; the answer comes as the event `sdu-camera-answer` with this number.
-   * JSON `{ what: "tunes" | "tune" | "about" | "clips" | "watch" | "film" | "clear", channel?, change?, from?, to?, quality?,
+   * JSON `{ what: "tunes" | "tune" | "about" | "clips" | "watch" | "film" | "clear" | "pair" | "pairOn" | "zone" | "moment", channel?, change?, zone?, from?, to?, quality?,
    * rate?, x?, y?, times? }`. `{ what: "live" }` gets none: the clearer picture is no longer wanted.
    */
   cameraAsk(id: number, question: string): void;
@@ -83,10 +84,13 @@ export const readTune = (answer: unknown): CameraTune | undefined => {
   }
   const light = (["auto", "day", "night"] as const).find((name) => name === row.light);
   const tune: CameraTune = {
-    ...(["brightness", "contrast", "saturation", "sharpness"] as const).reduce<Record<string, number>>((found, part) => {
-      const value = share(row[part]);
-      return value === undefined ? found : { ...found, [part]: value };
-    }, {}),
+    ...(["brightness", "contrast", "saturation", "sharpness"] as const).reduce<Record<string, number>>(
+      (found, part) => {
+        const value = share(row[part]);
+        return value === undefined ? found : { ...found, [part]: value };
+      },
+      {},
+    ),
     ...(light ? { light } : {}),
     ...(typeof row.turned === "boolean" ? { turned: row.turned } : {}),
   };
@@ -158,7 +162,13 @@ export const createAndroidCameras = (bridge: AndroidCameraBridge): TvCameras => 
     });
   window.addEventListener("sdu-camera-picture", (event) => {
     const { id, state } = (event as CustomEvent<{ id: string; state: string }>).detail;
-    const known: Partial<Record<string, PictureState>> = { live: "live", lost: "lost", refused: "lost", waiting: "waiting" };
+    const known: Partial<Record<string, PictureState>> = {
+      live: "live",
+      lost: "lost",
+      refused: "lost",
+      soon: "soon",
+      waiting: "waiting",
+    };
     views.get(id)?.look.onState(known[state] ?? "waiting");
   });
   return {
@@ -202,6 +212,11 @@ export const createAndroidCameras = (bridge: AndroidCameraBridge): TvCameras => 
         }
       };
     },
+    pair: () =>
+      ask("pair", {}).then((answer) =>
+        typeof (answer as PhonePair | null | undefined)?.model === "string" ? (answer as PhonePair) : undefined,
+      ),
+    pairOn: () => ask("pairOn", {}).then((answer) => (answer as { taken?: unknown } | undefined)?.taken === true),
     phone: (on) => bridge.cameraPhone(on),
     read: () => readAndroidCameras(bridge),
     subscribe(changed) {
@@ -213,6 +228,12 @@ export const createAndroidCameras = (bridge: AndroidCameraBridge): TvCameras => 
     tunes: (channel) => ask("tunes", { channel }).then(readTune),
     unlink: () => bridge.cameraUnlink(),
     wanted: () => bridge.cameraWanted(),
+    moment: (channel, from) =>
+      ask("moment", { channel, from }).then((answer) => (typeof answer === "string" ? answer : undefined)),
+    zone: (channel, zone) =>
+      ask("zone", { channel, zone }, LONG_MS).then(
+        (answer) => (answer as { taken?: unknown } | undefined)?.taken === true,
+      ),
     watch: (channel) =>
       ask("watch", { channel }, LONG_MS).then((answer) => (answer as { taken?: unknown } | undefined)?.taken === true),
   };

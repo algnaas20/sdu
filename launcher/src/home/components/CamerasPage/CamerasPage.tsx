@@ -4,8 +4,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { CameraPicture } from "../../../shared/cameras/CameraPicture/CameraPicture";
 import { type Camera, type CameraEvent, cameraName } from "../../../shared/cameras/cameras";
 import { mergeEvents } from "../../../shared/cameras/recorderText";
+import { zoneShown } from "../../../shared/cameras/zoneShown";
 import { inCardSettings } from "../../../shared/cardSettings";
 import { useSoon } from "../../../shared/hooks/useSoon";
+import { useStore } from "../../../shared/hooks/useStore";
 import type { MessageKey } from "../../../shared/i18n/catalogues";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { tvSystem } from "../../../shared/tvSystem";
@@ -114,6 +116,15 @@ export const CamerasPage = ({
     read();
     return tvSystem().cameras?.subscribe(read);
   }, [channels]);
+  // While he chooses what a camera watches, that one is the large picture.
+  const zone = useStore(zoneShown);
+  const zoned = zone?.channel;
+  useLayoutEffect(() => {
+    const at = channels.split(",").indexOf(String(zoned));
+    if (at >= 0) {
+      setView((before) => (at === before.at ? before : { ...before, at, zoom: undefined }));
+    }
+  }, [channels, zoned]);
   const log = view.side === "log";
   useEffect(() => {
     if (!log) {
@@ -198,6 +209,9 @@ export const CamerasPage = ({
               }
               active
             />
+            {setting && !view.zoom && zone?.street && zoned === camera.channel && (
+              <span class={styles.far}>{t("cameras.zoneFar")}</span>
+            )}
             {(saying || view.all) && (
               <span class={styles.name}>
                 <i class={styles.live} data-recorded={played ? "" : undefined} aria-hidden="true" />

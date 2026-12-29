@@ -8,6 +8,15 @@ const said = (type: string, target = "", channel = 3, state = "active") =>
   "</EventNotificationAlert>";
 
 describe("what the recorder says it saw", () => {
+  it("keeps the moment on the recorder's own clock", () => {
+    const xml =
+      "<E><channelID>3</channelID><dateTime>2026-12-29T11:01:27+03:00</dateTime><eventType>VMD</eventType>" +
+      "<eventState>active</eventState><targetType>vehicle</targetType></E>";
+    expect(readEvent(xml)).toEqual({ at: new Date(2026, 11, 29, 11, 1, 27).getTime(), channel: 3, kind: "car" });
+    expect(addEvent([], { at: 5, channel: 3, kind: "car" }, 5).log).toEqual([
+      { channel: 3, from: 5, kind: "car", to: 5 },
+    ]);
+  });
   it("knows a person from a car, and both from something that only moved", () => {
     expect(readEvent(said("fielddetection", "human"))).toEqual({ channel: 3, kind: "person" });
     expect(readEvent(said("linedetection", "vehicle", 4))).toEqual({ channel: 4, kind: "car" });

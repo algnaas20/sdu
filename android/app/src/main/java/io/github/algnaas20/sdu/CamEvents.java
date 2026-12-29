@@ -25,9 +25,13 @@ final class CamEvents {
         final int channel;
         final String kind;
 
-        Seen(int channel, String kind) {
+        /** When, on the recorder's clock, because what it kept is asked for by that one; 0 when it does not say. */
+        final long at;
+
+        Seen(int channel, String kind, long at) {
             this.channel = channel;
             this.kind = kind;
+            this.at = at;
         }
     }
 
@@ -57,14 +61,15 @@ final class CamEvents {
         if (channel <= 0) {
             return null;
         }
+        long at = CamAbout.moment(CamRecorder.tag(xml, "dateTime"));
         if (target.contains("human") || target.contains("person") || type.contains("face") || type.equals("humanattribute")) {
-            return new Seen(channel, PERSON);
+            return new Seen(channel, PERSON, at);
         }
         if (target.contains("vehicle") || type.contains("vehicle") || type.equals("anpr")) {
-            return new Seen(channel, CAR);
+            return new Seen(channel, CAR, at);
         }
         return type.equals("vmd") || type.contains("linedetection") || type.contains("fielddetection")
-                || type.contains("region") || type.equals("loitering") ? new Seen(channel, MOTION) : null;
+                || type.contains("region") || type.equals("loitering") ? new Seen(channel, MOTION, at) : null;
     }
 
     /** True when this is a new one and not the same still going on. */

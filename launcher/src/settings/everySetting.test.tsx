@@ -107,6 +107,7 @@ const CARDS: Readonly<Record<CardSection, readonly string[]>> = {
     "camera-shown-3",
     "camera-name-3",
     "camera-cares-3:person",
+    "camera-zone-3:street",
     "camera-shown-4",
     "recorder:look",
     "recorder-film:2",
@@ -129,7 +130,7 @@ const recorder: TvSystem["cameras"] = {
     Promise.resolve({
       disks: [{ capacity: 1_907_729, free: 1_000_000, good: true }],
       films: [{ channel: 3, mostRate: 16_384, qualities: [60, 75, 90], quality: 60, rate: 6144 }],
-      motions: [{ channel: 3, detects: true, tells: false }],
+      motions: [{ channel: 3, detects: true, tells: false, zone: "whole" }],
     }),
   clear: () => Promise.resolve(undefined),
   clips: () => Promise.resolve([]),
@@ -137,8 +138,11 @@ const recorder: TvSystem["cameras"] = {
   events: () => [],
   film: () => Promise.resolve(true),
   link: () => undefined,
+  moment: () => Promise.resolve(undefined),
   mount: () => () => undefined,
   outside: false,
+  pair: () => Promise.resolve(undefined),
+  pairOn: () => Promise.resolve(true),
   phone: () => undefined,
   read: () => ({ status: "ready", address: "", cameras: [camera(3), camera(4)] }),
   subscribe: () => () => undefined,
@@ -146,6 +150,7 @@ const recorder: TvSystem["cameras"] = {
   tunes: () => Promise.resolve(undefined),
   unlink: () => undefined,
   watch: () => Promise.resolve(true),
+  zone: () => Promise.resolve(true),
 };
 const android: Partial<TvSystem> = {
   brand: "TCL",
@@ -263,7 +268,10 @@ test("an LG calls to prayer while SDU is open, or not at all", async () => {
   renderWithEnglish(<CardSettings environment={card.environment} listen={card.listen} />);
   void act(() => placeCardSettings({ entered: true, host, leave: () => undefined, section: "prayer" }));
   await vi.waitFor(() => expect(keys(host)).toContain("prayer-alerts:home"));
-  expect(keys(host).filter((key) => key.startsWith("prayer-alerts"))).toEqual(["prayer-alerts:home", "prayer-alerts:off"]);
+  expect(keys(host).filter((key) => key.startsWith("prayer-alerts"))).toEqual([
+    "prayer-alerts:home",
+    "prayer-alerts:off",
+  ]);
 });
 
 test.each(Object.keys(CARDS) as CardSection[])("the %s card holds its own settings", async (section) => {

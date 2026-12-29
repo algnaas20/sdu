@@ -5,6 +5,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 
 import java.io.IOException;
+import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.Calendar;
 import java.util.GregorianCalendar;
@@ -17,7 +18,8 @@ import java.util.regex.Pattern;
 
 /**
  * What the recorder keeps and what it watches for (ISAPI); service/cameras/about.ts is the same on the Samsung. Changes
- * nothing but the detection of movement, and that only when the owner presses for it.
+ * nothing but the detection of movement, the way to
+ * his phone, and those only when the owner presses for them.
  */
 final class CamAbout {
     private static final int PAGE = 40;
@@ -53,7 +55,7 @@ final class CamAbout {
     }
 
     /** The recorder writes the time on its own clock, which is the TV's, and calls it Z all the same. */
-    private static long moment(String text) {
+    static long moment(String text) {
         Matcher part = Pattern.compile("(\\d+)-(\\d+)-(\\d+)T(\\d+):(\\d+):(\\d+)").matcher(text);
         return part.find() ? new GregorianCalendar(number(part, 1), number(part, 2) - 1, number(part, 3), number(part, 4),
                 number(part, 5), number(part, 6)).getTimeInMillis() : 0;
@@ -70,18 +72,19 @@ final class CamAbout {
                 at.get(Calendar.DAY_OF_MONTH), at.get(Calendar.HOUR_OF_DAY), at.get(Calendar.MINUTE), at.get(Calendar.SECOND));
     }
 
-    private String search(int channel, long from, long to, int position, int most) throws IOException {
+    /** Track 301 is what camera 3 filmed, 303 the stills of what it saw. */
+    private String search(String track, long from, long to, int position, int most) throws IOException {
         CamRecorder.Answer answer = asks.ask("POST", "/ISAPI/ContentMgmt/search",
                 "<?xml version=\"1.0\" encoding=\"utf-8\"?><CMSearchDescription><searchID>C5D2A7E0-"
-                + String.format(Locale.ROOT, "%04d-0000-0000-%012d", channel, from % 1_000_000_000_000L) + "</searchID><trackIDList><trackID>" + channel
-                + "01</trackID></trackIDList><timeSpanList><timeSpan><startTime>" + written(from) + "</startTime><endTime>"
+                + String.format(Locale.ROOT, "%04d-0000-0000-%012d", Integer.parseInt(track), from % 1_000_000_000_000L) + "</searchID><trackIDList><trackID>" + track
+                + "</trackID></trackIDList><timeSpanList><timeSpan><startTime>" + written(from) + "</startTime><endTime>"
                 + written(to) + "</endTime></timeSpan></timeSpanList><maxResults>" + most + "</maxResults><searchResultPostion>"
                 + position + "</searchResultPostion><metadataList><metadataDescriptor>//recordType.meta.std-cgi.com"
                 + "</metadataDescriptor></metadataList></CMSearchDescription>");
         return answer.status == 200 ? answer.text() : "";
     }
 
-    /** JSON { disks?, motions, films, oldest?, app?, serial? }, as RecorderAbout in shared/cameras/cameras.ts. */
+    /** JSON { disks?, motions, films, oldest?, app? }, as RecorderAbout in shared/cameras/cameras.ts. */
     JSONObject about(List<Integer> channels) throws IOException, JSONException {
         JSONArray disks = new JSONArray();
         String storage = text("/ISAPI/ContentMgmt/Storage");
@@ -94,14 +97,17 @@ final class CamAbout {
         JSONArray films = new JSONArray();
         long oldest = 0;
         for (int channel : channels) {
-            motions.put(new JSONObject().put("channel", channel)
-                    .put("detects", "true".equalsIgnoreCase(CamRecorder.tag(text(motion(channel)), "enabled")))
-                    .put("tells", TELLS.matcher(text(trigger(channel))).find()));
+            String detects = text(motion(channel));
+            JSONObject motion = new JSONObject().put("channel", channel)
+                    .put("detects", "true".equalsIgnoreCase(CamRecorder.tag(detects, "enabled")))
+                    .put("tells", TELLS.matcher(text(trigger(channel))).find());
+            String zone = zoneOf(detects);
+            motions.put(zone == null ? motion : motion.put("zone", zone));
             JSONObject film = asks.film(channel);
             if (film.length() > 0) {
                 films.put(film.put("channel", channel));
             }
-            for (String first : blocks(search(channel, new GregorianCalendar(2015, 0, 1).getTimeInMillis(),
+            for (String first : blocks(search(channel + "01", new GregorianCalendar(2015, 0, 1).getTimeInMillis(),
                     System.currentTimeMillis(), 0, 1), "searchMatchItem")) {
                 long began = moment(CamRecorder.tag(first, "startTime"));
                 oldest = began > 0 && (oldest == 0 || began < oldest) ? began : oldest;
@@ -115,17 +121,68 @@ final class CamAbout {
         if (oldest > 0) {
             about.put("oldest", oldest);
         }
-        String cloud = text("/ISAPI/System/Network/EZVIZ");
+        String cloud = text(PHONE);
         if (!cloud.isEmpty()) {
             about.put("app", new JSONObject().put("on", "true".equalsIgnoreCase(CamRecorder.tag(cloud, "enabled")))
                     .put("online", "true".equalsIgnoreCase(CamRecorder.tag(cloud, "registerStatus"))));
         }
-        Matcher serial = Pattern.compile("[A-Z]\\d{8}(?=[A-Z]*$)")
-                .matcher(CamRecorder.tag(text("/ISAPI/System/deviceInfo"), "serialNumber"));
-        if (serial.find()) {
-            about.put("serial", serial.group());
-        }
         return about;
+    }
+
+    // ---- His phone, from outside --------------------------------------------------------------------------------------------
+
+    private static final String PHONE = "/ISAPI/System/Network/EZVIZ";
+    private static final Pattern NO_WORD = Pattern.compile("<verificationCode\\s*/>|<verificationCode>\\s*</verificationCode>");
+
+    /** The short number out of the long one: a letter and eight digits, or two letters and seven, before the last letters. */
+    static String serial(String xml) {
+        String whole = CamRecorder.tag(xml, "subSerialNumber");
+        if (whole.matches("[A-Z0-9]{9}")) {
+            return whole;
+        }
+        Matcher found = Pattern.compile("(?:[A-Z]\\d{8}|[A-Z]{2}\\d{7})(?=[A-Z]*$)").matcher(CamRecorder.tag(xml, "serialNumber"));
+        return found.find() ? found.group() : "";
+    }
+
+    /** The recorder open to Hikvision's app; a word it already has stays. */
+    static String withPhone(String xml, String word) {
+        String open = xml.replaceFirst("(<enabled>\\s*)false(\\s*</enabled>)", "$1true$2");
+        if (!CamRecorder.tag(open, "verificationCode").isEmpty()) {
+            return open;
+        }
+        String line = "<verificationCode>" + word + "</verificationCode>";
+        return NO_WORD.matcher(open).find() ? NO_WORD.matcher(open).replaceFirst(line) : open.replace("</EZVIZ>", line + "</EZVIZ>");
+    }
+
+    /** JSON of PhonePair in shared/cameras/cameras.ts, {} when it does not say. Never logged: the word in it opens the cameras. */
+    JSONObject pair() throws IOException, JSONException {
+        String phone = text(PHONE);
+        String facts = text("/ISAPI/System/deviceInfo");
+        JSONObject pair = new JSONObject();
+        if (phone.isEmpty() || facts.isEmpty()) {
+            return pair;
+        }
+        pair.put("model", CamRecorder.tag(facts, "model"))
+                .put("on", "true".equalsIgnoreCase(CamRecorder.tag(phone, "enabled")))
+                .put("online", "true".equalsIgnoreCase(CamRecorder.tag(phone, "registerStatus")));
+        String word = CamRecorder.tag(phone, "verificationCode");
+        // Some show stars instead of it.
+        if (word.matches("[A-Za-z0-9]+")) {
+            pair.put("code", word);
+        }
+        String serial = serial(facts);
+        return serial.isEmpty() ? pair : pair.put("serial", serial);
+    }
+
+    /** Only when he presses for it; with a word that can be typed on a phone where it had none. */
+    boolean pairOn() throws IOException {
+        String phone = text(PHONE);
+        SecureRandom random = new SecureRandom();
+        StringBuilder word = new StringBuilder();
+        for (int part = 0; part < 4; part++) {
+            word.append("ABCDEFGHJKLMNPQRSTUVWXYZ".charAt(random.nextInt(24))).append("23456789".charAt(random.nextInt(8)));
+        }
+        return !phone.isEmpty() && asks.ask("PUT", PHONE, withPhone(phone, word.toString())).status == 200;
     }
 
     private static long size(String megabytes) {
@@ -139,7 +196,7 @@ final class CamAbout {
     /** All there is in this time, as far as so many pages carry it; false when there is more. */
     private boolean between(int channel, long from, long to, List<String> items) throws IOException {
         for (int page = 0; page < MOST_PAGES; page++) {
-            String found = search(channel, from, to, items.size(), PAGE);
+            String found = search(channel + "01", from, to, items.size(), PAGE);
             List<String> more = blocks(found, "searchMatchItem");
             items.addAll(more);
             if (more.isEmpty() || !"MORE".equalsIgnoreCase(CamRecorder.tag(found, "responseStatusStrg"))) {
@@ -314,6 +371,117 @@ final class CamAbout {
         }
         all.sort((one, other) -> Long.compare(other.optLong("from"), one.optLong("from")));
         return new JSONArray(all.subList(0, Math.min(MOST, all.size())));
+    }
+
+    // ---- A moment of the past --------------------------------------------------------------------------------------------
+
+    /** What he wants to see lies in the file the recorder is still writing, and that one it plays for nobody. */
+    static final class Later extends IOException {
+        Later() {
+            super("The recorder is still writing it");
+        }
+    }
+
+    /** A file with less than this left ends before anything was seen: the next one is played. */
+    private static final long REST_MS = 5000;
+    /** The last file that grew within this time is the one the recorder writes now. */
+    private static final long WRITING_MS = 5 * 60_000;
+    /** What happened so lately and is in no file will be in one. */
+    private static final long LATELY_MS = 10 * 60_000;
+    /** The recorder takes a still of what it sees; so long after the moment it still belongs to it. */
+    private static final long STILL_MS = 30_000;
+
+    /** From when on a moment can be played; the moment itself when the recorder does not say. */
+    long kept(int channel, long from) throws IOException {
+        long now = System.currentTimeMillis();
+        String found = search(channel + "01", from, now + 86_400_000, 0, PAGE);
+        List<String> files = blocks(found, "searchMatchItem");
+        for (int at = 0; at < files.size(); at++) {
+            long begins = moment(CamRecorder.tag(files.get(at), "startTime"));
+            long ends = moment(CamRecorder.tag(files.get(at), "endTime"));
+            if (begins > 0 && ends - from > REST_MS) {
+                boolean last = at == files.size() - 1 && !"MORE".equalsIgnoreCase(CamRecorder.tag(found, "responseStatusStrg"));
+                if (last && now - ends < WRITING_MS) {
+                    throw new Later();
+                }
+                return Math.max(from, begins);
+            }
+        }
+        if (!found.isEmpty() && now - from < LATELY_MS) {
+            throw new Later();
+        }
+        return from;
+    }
+
+    /** The recorder's own still of what it saw then, or null. */
+    byte[] still(int channel, long from) throws IOException {
+        Matcher path = Pattern.compile("^\\w+://[^/]+(/picture/.+)$").matcher(CamRecorder.tag(
+                search(channel + "03", from, from + STILL_MS, 0, 1), "playbackURI").replace("&amp;", "&"));
+        if (!path.find()) {
+            return null;
+        }
+        CamRecorder.Answer answer = asks.ask("GET", path.group(1), "");
+        return answer.status == 200 && answer.bytes.length > 1000 && (answer.bytes[0] & 0xFF) == 0xFF ? answer.bytes : null;
+    }
+
+    // ---- The part of the picture a camera watches (service/cameras/zone.ts) -----------------------------------------------
+
+    private static final Pattern MAP = Pattern.compile("(<gridMap>\\s*)([0-9a-fA-F]+)(\\s*</gridMap>)");
+    /** The uppermost ninth, two rows of the usual eighteen: there lies the far end of a street seen from a wall. */
+    private static final int FAR = 9;
+
+    private static int number(String text, int usual) {
+        int found = CamRecorder.number(text);
+        return found == 0 ? usual : found;
+    }
+
+    /** The grid with this part lit: rows of hex signs, a bit for every cell; null where the recorder has no such grid. */
+    private static String mapFor(String xml, String zone) {
+        Matcher map = MAP.matcher(xml);
+        int rows = number(CamRecorder.tag(xml, "rowGranularity"), 18);
+        int columns = number(CamRecorder.tag(xml, "columnGranularity"), 22);
+        if (!map.find() || map.group(2).length() % rows != 0) {
+            return null;
+        }
+        int far = zone.equals("street") ? Math.round(rows / (float) FAR) : 0;
+        StringBuilder whole = new StringBuilder();
+        for (int row = 0; row < rows; row++) {
+            for (int digit = 0; digit < map.group(2).length() / rows; digit++) {
+                whole.append(row < far ? "0" : Integer.toHexString(0xF << 4 - Math.max(0, Math.min(4, columns - digit * 4)) & 0xF));
+            }
+        }
+        return whole.toString();
+    }
+
+    /** "street" without the far end at the top, "whole", "own" for a part drawn in another program; null without a grid. */
+    static String zoneOf(String xml) {
+        for (String zone : new String[]{"street", "whole"}) {
+            String map = mapFor(xml, zone);
+            if (map == null) {
+                return null;
+            }
+            if (map.equalsIgnoreCase(CamRecorder.tag(xml, "gridMap"))) {
+                return zone;
+            }
+        }
+        return "own";
+    }
+
+    static String withZone(String xml, String zone) {
+        String lit = mapFor(xml, zone);
+        Matcher map = MAP.matcher(xml);
+        return lit == null || !map.find() ? xml : xml.substring(0, map.start(2)) + lit + xml.substring(map.end(2));
+    }
+
+    /** Only when he chooses it; true when the recorder says afterwards that it is so. */
+    boolean zone(int channel, String wanted) throws IOException {
+        String zone = wanted.equals("street") ? "street" : "whole";
+        String detects = text(motion(channel));
+        String next = withZone(detects, zone);
+        if (zoneOf(detects) == null || !next.equals(detects) && asks.ask("PUT", motion(channel), next).status != 200) {
+            return false;
+        }
+        return zone.equals(zoneOf(text(motion(channel))));
     }
 
     // ---- Movement ---------------------------------------------------------------------------------------------------------

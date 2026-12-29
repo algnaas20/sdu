@@ -8,6 +8,11 @@ const AGAIN_MS = [500, 1000, 2000, 4000, 8000, 15_000];
 const LONG_MS = 20_000;
 const SILENT_MS = 12_000;
 const STILL_MS = 2500;
+/** The service's answer while the recorder does not play a moment yet, and when it is asked again. */
+const TOO_EARLY = 425;
+const SOON_MS = 20_000;
+/** What happened so lately is still being filmed by SDU itself (service/cameras/keeper.ts). */
+const FILMING_MS = 45_000;
 
 /** Best first; a TV that cannot do one gets the next. */
 const WAYS = ["film", "drawn", "drawnByTv", "stills"] as const;
@@ -135,6 +140,13 @@ export const playCamera = (
     });
     try {
       const reply = await fetch(from, { signal: own.signal });
+      if (reply.status === TOO_EARLY) {
+        window.clearTimeout(silent);
+        const filming = look.clip !== undefined && Date.now() - look.clip.from < FILMING_MS;
+        look.onState(filming ? "waiting" : "soon");
+        timer = window.setTimeout(() => void run(), filming ? 1500 : SOON_MS);
+        return;
+      }
       const reader = reply.body?.getReader();
       if (!reply.ok || !reader) {
         throw new Error("Camera " + reply.status);

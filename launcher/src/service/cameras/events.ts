@@ -1,6 +1,6 @@
 import type { CameraEvent, CameraEventKind } from "../../shared/cameras/cameras";
 
-import { tagOf } from "./recorder";
+import { momentOf, tagOf } from "./recorder";
 
 const MOST = 200;
 /** Quiet for so long and the next is another one. */
@@ -10,6 +10,8 @@ const RECENT = 12;
 const MOVES = /^(vmd|loitering)$|linedetection|fielddetection|region/;
 
 export interface Seen {
+  /** When, on the recorder's clock: what it kept is asked for by that one. */
+  readonly at?: number;
   readonly channel: number;
   readonly kind: CameraEventKind;
 }
@@ -29,13 +31,15 @@ export const readEvent = (xml: string): Seen | undefined => {
   if (channel <= 0) {
     return undefined;
   }
+  const at = momentOf(tagOf(xml, "dateTime"));
+  const seen = (kind: CameraEventKind) => ({ channel, kind, ...(at ? { at } : {}) });
   if (/human|person/.test(target) || /face/.test(type)) {
-    return { channel, kind: "person" };
+    return seen("person");
   }
   if (/vehicle/.test(target) || /vehicle|^anpr$/.test(type)) {
-    return { channel, kind: "car" };
+    return seen("car");
   }
-  return MOVES.test(type) ? { channel, kind: "motion" } : undefined;
+  return MOVES.test(type) ? seen("motion") : undefined;
 };
 
 /** Whether he wants to be told of this kind at a camera; of everything, when he has not chosen. */
@@ -51,11 +55,11 @@ export const addEvent = (
   const at = log
     .slice(0, RECENT)
     .findIndex(
-      (event) =>
-        event.channel === seen.channel && event.kind === seen.kind && now - (event.to ?? event.from) < ONE_MS,
+      (event) => event.channel === seen.channel && event.kind === seen.kind && now - (event.to ?? event.from) < ONE_MS,
     );
   if (at >= 0) {
     return { fresh: false, log: log.map((event, index) => (index === at ? { ...event, to: now } : event)) };
   }
-  return { fresh: true, log: [{ ...seen, from: now, to: now }, ...log].slice(0, MOST) };
+  const { channel, kind } = seen;
+  return { fresh: true, log: [{ channel, kind, from: now, to: now }, ...log].slice(0, MOST) };
 };

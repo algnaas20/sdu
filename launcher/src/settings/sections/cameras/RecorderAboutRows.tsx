@@ -1,6 +1,7 @@
 import { Database, Smartphone } from "lucide-preact";
 import { useState } from "preact/hooks";
 
+import type { RecorderAbout } from "../../../shared/cameras/cameras";
 import { daysSince, sizeOf } from "../../../shared/cameras/recorderText";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { ChoiceOption } from "../../components/ChoiceOption/ChoiceOption";
@@ -11,6 +12,16 @@ import { SettingsGroup } from "../../components/SettingsGroup/SettingsGroup";
 import { FilmRow } from "./FilmRow";
 import { PhoneApp } from "./PhoneApp";
 import type { AskedRecorder } from "./useRecorderAbout";
+
+const phoneState = (app: RecorderAbout["app"]) => {
+  if (!app) {
+    return "cameras.appUnknown";
+  }
+  if (!app.on) {
+    return "cameras.appOff";
+  }
+  return app.online ? "cameras.appOnline" : "cameras.appWaiting";
+};
 
 /** What the recorder says of itself: its room, how well it keeps the pictures, and the way to his phone outside. */
 export const RecorderAboutRows = ({ recorder, seen }: { recorder: AskedRecorder; seen: number }) => {
@@ -48,14 +59,19 @@ export const RecorderAboutRows = ({ recorder, seen }: { recorder: AskedRecorder;
         </ControlGroup>
       </SettingsField>
       <FilmRow recorder={recorder} />
-      <SettingsField title={t("cameras.app")} description={t("cameras.appHint")} icon={Smartphone}>
+      <SettingsField
+        title={t("cameras.app")}
+        description={t("cameras.appHint")}
+        icon={Smartphone}
+        status={about ? t(phoneState(about.app)) : undefined}
+      >
         <ControlGroup id="recorder-app">
           <ChoiceOption id="recorder:app" inline expanded={phone} onSelect={() => setPhone(!phone)}>
             {t(phone ? "gear.less" : "cameras.appShow")}
           </ChoiceOption>
         </ControlGroup>
       </SettingsField>
-      {phone && <PhoneApp about={about ?? undefined} seen={seen} />}
+      {phone && <PhoneApp seen={seen} onDone={() => setPhone(false)} onTurned={() => void recorder.ask()} />}
     </SettingsGroup>
   );
 };

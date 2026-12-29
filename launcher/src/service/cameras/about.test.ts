@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest";
 
-import { createAbout, readDisks, readLog, readSegments, visitsOf, withCentre, withMotion } from "./about";
+import {
+  createAbout,
+  readDisks,
+  readLog,
+  readSegments,
+  serialOf,
+  visitsOf,
+  withCentre,
+  withMotion,
+  withPhone,
+} from "./about";
 
 const MOTION =
   "<MotionDetection><enabled>false</enabled><enableHighlight>false</enableHighlight><Grid><rowGranularity>18</rowGranularity>" +
@@ -11,6 +21,81 @@ const TRIGGER =
 const item = (from: string, to: string, meta: string) =>
   `<searchMatchItem><trackID>301</trackID><timeSpan><startTime>${from}</startTime><endTime>${to}</endTime></timeSpan>` +
   `<metadataMatches><metadataDescriptor>recordType.meta.hikvision.com/${meta}</metadataDescriptor></metadataMatches></searchMatchItem>`;
+
+describe("his phone and the recorder", () => {
+  const facts = (whole: string, short = "") =>
+    `<DeviceInfo><model>DS-1</model><serialNumber>${whole}</serialNumber>${short}</DeviceInfo>`;
+  it("finds the short number in both of the ways it is written", () => {
+    expect(serialOf(facts("DS-7608NXI-I2/8P/S0820200101CCWRA12345678WCVU"))).toBe("A12345678");
+    expect(serialOf(facts("DS-7608NXI-I2/8P/S0820200101CCWRFP1234567WCVU"))).toBe("FP1234567");
+    expect(serialOf(facts("DS-KH6350-WTE10120200101WRA12345678"))).toBe("A12345678");
+    expect(serialOf(facts("whatever", "<subSerialNumber>FP7654321</subSerialNumber>"))).toBe("FP7654321");
+    expect(serialOf(facts("0820200101"))).toBeUndefined();
+  });
+  it("opens the recorder to the app, and leaves a word that is there alone", () => {
+    const off = "<EZVIZ><enabled>false</enabled><registerStatus>false</registerStatus>";
+    expect(withPhone(off + "</EZVIZ>", "A2B3")).toBe(
+      "<EZVIZ><enabled>true</enabled><registerStatus>false</registerStatus><verificationCode>A2B3</verificationCode></EZVIZ>",
+    );
+    expect(withPhone(off + "<verificationCode/></EZVIZ>", "A2B3")).toContain("<verificationCode>A2B3<");
+    expect(withPhone(off + "<verificationCode>Mine22</verificationCode></EZVIZ>", "A2B3")).toContain(">Mine22<");
+  });
+  it("says what the phone needs, and no stars for a word", async () => {
+    const answers = (word: string) => (path: string) =>
+      Promise.resolve({
+        status: 200,
+        text: path.endsWith("EZVIZ")
+          ? `<EZVIZ><enabled>true</enabled><registerStatus>true</registerStatus><verificationCode>${word}</verificationCode></EZVIZ>`
+          : facts("DS-10120200101WRA12345678"),
+      });
+    const known = { model: "DS-1", on: true, online: true, serial: "A12345678" };
+    expect(await createAbout(answers("Word22")).pair()).toEqual({ ...known, code: "Word22" });
+    expect(await createAbout(answers("******")).pair()).toEqual(known);
+    expect(await createAbout(() => Promise.resolve({ status: 403, text: "" })).pair()).toBeUndefined();
+  });
+});
+
+describe("a moment out of what it keeps", () => {
+  const MINUTE = 60_000;
+  const now = Math.floor(Date.now() / 1000) * 1000;
+  const two = (value: number) => String(value).padStart(2, "0");
+  const at = (moment: number) => {
+    const day = new Date(moment);
+    return (
+      `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}T` +
+      `${two(day.getHours())}:${two(day.getMinutes())}:${two(day.getSeconds())}Z`
+    );
+  };
+  const file = (from: number, to: number) =>
+    `<searchMatchItem><timeSpan><startTime>${at(from)}</startTime><endTime>${at(to)}</endTime></timeSpan></searchMatchItem>`;
+  const kept = (from: number, ...files: string[]) =>
+    createAbout(() => Promise.resolve({ status: 200, text: `<r>${files.join("")}</r>` })).kept(3, from);
+  const closed = file(now - 60 * MINUTE, now - 30 * MINUTE);
+  const writing = file(now - 30 * MINUTE, now - 2000);
+
+  it("plays out of a file that is closed, and later out of the one being written", async () => {
+    const early = now - 40 * MINUTE;
+    expect(await kept(early, closed, writing)).toBe(early);
+    expect(await kept(now - 10 * MINUTE, writing)).toBe("later");
+    expect(await kept(now - 3000)).toBe("later");
+  });
+  it("goes on to the next file where one ends at once, and does not know what never was", async () => {
+    const old = file(now - 90 * MINUTE, now - 60 * MINUTE);
+    expect(await kept(now - 60 * MINUTE - 2000, old, closed, writing)).toBe(now - 60 * MINUTE);
+    expect(await kept(now - 60 * MINUTE)).toBeUndefined();
+  });
+  it("finds the still the recorder took", async () => {
+    const asked: string[] = [];
+    const about = createAbout((_path, _method, body = "") => {
+      asked.push(body);
+      const address = "http://10.0.0.9/picture/Streaming/tracks/303/?starttime=1&amp;name=ch3&amp;size=9";
+      return Promise.resolve({ status: 200, text: `<r><playbackURI>${address}</playbackURI></r>` });
+    });
+    expect(await about.still(3, now)).toBe("/picture/Streaming/tracks/303/?starttime=1&name=ch3&size=9");
+    expect(asked[0]).toContain("<trackID>303</trackID>");
+    expect(await createAbout(() => Promise.resolve({ status: 200, text: "<r/>" })).still(3, now)).toBeUndefined();
+  });
+});
 
 describe("what the recorder keeps and watches for", () => {
   it("reads its disks in megabytes", () => {

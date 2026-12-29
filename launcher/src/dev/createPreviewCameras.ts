@@ -1,4 +1,4 @@
-import type { Camera, CameraTune, TvCameras } from "../shared/cameras/cameras";
+import type { Camera, CameraTune, MotionZone, PhonePair, TvCameras } from "../shared/cameras/cameras";
 import { clearPicture } from "../shared/cameras/clearPicture";
 
 const CAMERAS: readonly Camera[] = [
@@ -22,6 +22,8 @@ export const createPreviewCameras = (): TvCameras => {
     turned: false,
   };
   let watched = [3];
+  let zones: Readonly<Record<number, MotionZone>> = {};
+  let phone: PhonePair = { model: "DS-0000NXI", on: false, online: false, serial: "A00000000" };
   let film = { quality: 60, rate: 6144 };
   return {
     about: () =>
@@ -34,9 +36,13 @@ export const createPreviewCameras = (): TvCameras => {
           qualities: [20, 30, 45, 60, 75, 90],
           ...film,
         })),
-        motions: CAMERAS.map(({ channel }) => ({ channel, detects: watched.includes(channel), tells: true })),
+        motions: CAMERAS.map(({ channel }) => ({
+          channel,
+          detects: watched.includes(channel),
+          tells: true,
+          zone: zones[channel] ?? "whole",
+        })),
         oldest: Date.now() - 19 * 24 * 60 * MINUTE_MS,
-        serial: "A00000000",
       }),
     clear: (channel, zoom) =>
       clearPicture(async (take) => {
@@ -82,6 +88,12 @@ export const createPreviewCameras = (): TvCameras => {
         picture.remove();
       };
     },
+    pair: () => Promise.resolve(phone),
+    pairOn() {
+      phone = { ...phone, code: "A2B3C4D5", on: true, online: true };
+      return Promise.resolve(true);
+    },
+    moment: (channel) => Promise.resolve(stills[channel]),
     phone: () => undefined,
     tune(_, change) {
       tune = { ...tune, ...change };
@@ -93,6 +105,10 @@ export const createPreviewCameras = (): TvCameras => {
     unlink: () => undefined,
     watch(channel) {
       watched = [...watched, channel];
+      return Promise.resolve(true);
+    },
+    zone(channel, zone) {
+      zones = { ...zones, [channel]: zone };
       return Promise.resolve(true);
     },
   };

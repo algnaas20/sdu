@@ -7,7 +7,9 @@ import openHomeStore from "../openHomeStore";
 
 import { createAbout } from "./about";
 import { addEvent, caresFor, readEvent, type Seen } from "./events";
+import type { Picture } from "./frames";
 import { createGoals } from "./goals";
+import { createKeeper, type OwnClip } from "./keeper";
 import { openPhone, type Typed, typedOf } from "./phone";
 import { createRecorder, findRecorders, isRecorder, type Recorder, RecorderError } from "./recorder";
 import { openShare, takeShare } from "./share";
@@ -20,6 +22,14 @@ const KEY_FILE = "sdu-cameras-key.txt";
 const GOALS_FILE = "sdu-goals-plan.json";
 const LONGEST = 16 * 1024;
 const FRESH_MS = 5 * 60_000;
+/** One that did not answer is asked again soon: a TV that wakes is up before its network. */
+const SILENT_AGAIN_MS = 15_000;
+/** A clock further away than this is wrong, and the TV's own is taken. */
+const CLOCK_MS = 60 * 60_000;
+/** The recorder does not play what he wants to see yet (the page shows its still and asks again, playCamera.ts). */
+const TOO_EARLY = 425;
+/** The page begins a recording so long before the alert (CamerasPage.tsx). */
+const BEFORE_MS = 5000;
 /** A recorder locks a user after a few wrong passwords: one that was refused is hardly ever tried by itself again. */
 const REFUSED_MS = 6 * 60 * 60_000;
 const LOCKED_MS = 40 * 60_000;
@@ -53,6 +63,13 @@ const EMPTY: CameraState = { status: "none", cameras: [] };
 const USER = /^[^"\\]{1,64}$/;
 const HOST = /^[A-Za-z0-9.-]{1,253}$/;
 
+/** A word for Hikvision's app that can be typed on a phone: nothing in it looks like something else. */
+const newWord = () => {
+  const bytes = randomBytes(8);
+  const pick = (from: string, at: number) => from[bytes[at] % from.length];
+  return [0, 1, 2, 3].map((at) => pick("ABCDEFGHJKLMNPQRSTUVWXYZ", at) + pick("23456789", at + 4)).join("");
+};
+
 const parse = (text: string | undefined): Record<string, unknown> | undefined => {
   try {
     const value: unknown = JSON.parse(text || "");
@@ -79,6 +96,8 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
   let revision = 1;
   let waiting: (() => void)[] = [];
   let refreshed = 0;
+  /** When it was last looked for all over the house. */
+  let followed = 0;
   let turn = 0;
   let stopEvents: (() => void) | undefined;
   let notice: Notice | undefined;
@@ -90,6 +109,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     all.forEach((answer) => answer());
   });
   const told: Record<string, number> = {};
+  const keeper = createKeeper();
   let homeAsked = 0;
   /** When somebody last wanted to know what the cameras see. */
   let asked = Date.now();
@@ -199,15 +219,20 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
       }
     } catch (error) {
       const status = error instanceof RecorderError ? error.fault : "unreachable";
-      if (status === "unreachable" && again && (await follow())) {
-        return look(false);
+      if (status === "unreachable" && again && Date.now() - followed > FRESH_MS) {
+        followed = Date.now();
+        if (await follow()) {
+          return look(false);
+        }
       }
       say({ status: status === "unreachable" && was ? state.status : status });
     }
   };
   /** One question for all who want to know, and seldom where the last answer was no. */
   const refresh = (): Promise<void> => {
-    const rest = { refused: REFUSED_MS, locked: LOCKED_MS } as Partial<Record<CameraState["status"], number>>;
+    const rest = { refused: REFUSED_MS, locked: LOCKED_MS, unreachable: SILENT_AGAIN_MS } as Partial<
+      Record<CameraState["status"], number>
+    >;
     if (!refreshing && recorder && choice?.on && Date.now() - refreshed >= (rest[state.status] ?? FRESH_MS)) {
       refreshing = look().then(() => {
         refreshing = undefined;
@@ -235,17 +260,22 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
       return;
     }
     const now = Date.now();
-    const next = addEvent(log, seen, now);
+    const at = seen.at && Math.abs(seen.at - now) < CLOCK_MS ? seen.at : now;
+    const next = addEvent(log, seen, at);
     log = next.log;
     if (!next.fresh) {
       return;
     }
     keep();
     changed();
+    const cares = caresFor(choice.cares[String(seen.channel)], seen.kind);
+    if (cares && recorder && now - asked < LISTENS_MS) {
+      keeper.keep(recorder, seen.channel, at);
+    }
     // Something that only moved is told of once for all that goes on at that camera; a person or a car by themselves.
     const name = seen.channel + seen.kind;
     const last = seen.kind === "motion" ? told[String(seen.channel)] : told[name];
-    if (!caresFor(choice.cares[String(seen.channel)], seen.kind) || now - (last || 0) < QUIET_MS) {
+    if (!cares || now - (last || 0) < QUIET_MS) {
       return;
     }
     told[name] = now;
@@ -316,7 +346,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
           lines.forEach(({ at, channel, kind }) => {
             since = Math.max(since, at);
             if (mine === turn) {
-              hear({ channel, kind });
+              hear({ at, channel, kind });
             }
           });
         }
@@ -343,55 +373,95 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
 
   // ---- For the page and the watcher --------------------------------------------------------------------------------------
 
-  const live = (query: Record<string, unknown>, request: IncomingMessage, reply: ServerResponse) => {
+  /** A picture for the page: how long, whether it stands on its own (1) and is H.265 (2), when (µs), and the picture. */
+  const packed = (hevc: boolean, { data, key: whole, timeUs }: Picture) => {
+    const head = Buffer.alloc(13);
+    head.writeUInt32BE(data.length + 9, 0);
+    head[4] = (hevc ? 2 : 0) | (whole ? 1 : 0);
+    head.writeDoubleBE(timeUs, 5);
+    return Buffer.concat([head, data]);
+  };
+  /** Of a recording only the beginning counts; the page leaves when it has seen enough. Undefined: not to be seen yet. */
+  const wayOf = async (
+    at: Recorder,
+    channel: number,
+    query: Record<string, unknown>,
+  ): Promise<OwnClip | string | undefined> => {
+    const from = Number(query.from);
+    if (!(from > 0)) {
+      return livePath(channel, query.sharp === "1");
+    }
+    const asks = createRecorder(at);
+    const kept = await asks
+      .check()
+      .then(() => createAbout(asks.ask).kept(channel, from))
+      .catch(() => undefined);
+    return kept === "later" ? keeper.find(channel, from + BEFORE_MS) : keptPath(channel, kept ?? from);
+  };
+  const live = async (query: Record<string, unknown>, request: IncomingMessage, reply: ServerResponse) => {
     const channel = Number(query.channel);
-    if (!recorder || !(channel > 0) || barred()) {
-      reply.writeHead(409, { "Access-Control-Allow-Origin": "*" });
+    const no = (status: number) => {
+      reply.writeHead(status, { "Access-Control-Allow-Origin": "*" });
       reply.end();
+    };
+    const at = recorder;
+    if (!at || !(channel > 0) || barred()) {
+      no(409);
       return;
     }
-    // Of a recording only the beginning counts; the page leaves when it has seen enough (playCamera.ts).
-    const from = Number(query.from);
-    let ready = true;
+    let gone = false;
+    let close = (): void => undefined;
+    const leave = () => {
+      gone = true;
+      close();
+    };
+    request.on("close", leave);
+    reply.on("close", leave);
+    const way = await wayOf(at, channel, query);
+    if (gone) {
+      return;
+    }
+    if (way === undefined) {
+      no(TOO_EARLY);
+      return;
+    }
     reply.writeHead(200, {
       "Access-Control-Allow-Origin": "*",
       "Cache-Control": "no-store",
       "Content-Type": "application/octet-stream",
     });
-    // Each picture: how long, whether it stands on its own (1) and is H.265 (2), when (µs), and the picture.
-    let codec = 0;
-    const close = openStream(
-      recorder,
-      from > 0 ? keptPath(channel, from) : livePath(channel, query.sharp === "1"),
-      {
-        opened(hevc) {
-          codec = hevc ? 2 : 0;
-        },
-        picture({ data, key: whole, timeUs }) {
-          if (!ready && !whole) {
-            return;
-          }
-          ready = reply.writableLength < MOST_WAITING;
-          if (!ready) {
-            return;
-          }
-          const head = Buffer.alloc(13);
-          head.writeUInt32BE(data.length + 9, 0);
-          head[4] = codec | (whole ? 1 : 0);
-          head.writeDoubleBE(timeUs, 5);
-          reply.write(head);
-          reply.write(data);
-        },
-        ended(error) {
-          if (error instanceof RecorderError && error.fault !== "unreachable") {
-            say({ status: error.fault });
-          }
-          reply.end();
-        },
+    if (typeof way !== "string") {
+      way.pictures.forEach((picture) => reply.write(packed(way.hevc, picture)));
+      reply.end();
+      return;
+    }
+    let ready = true;
+    let coded = false;
+    close = openStream(at, way, {
+      opened(hevc) {
+        coded = hevc;
+        if (state.status === "unreachable") {
+          // It plays: what was said of it before is no longer true.
+          refreshed = 0;
+          void refresh();
+        }
       },
-    );
-    request.on("close", close);
-    reply.on("close", close);
+      picture(picture) {
+        if (!ready && !picture.key) {
+          return;
+        }
+        ready = reply.writableLength < MOST_WAITING;
+        if (ready) {
+          reply.write(packed(coded, picture));
+        }
+      },
+      ended(error) {
+        if (error instanceof RecorderError && error.fault !== "unreachable") {
+          say({ status: error.fault });
+        }
+        reply.end();
+      },
+    });
   };
   const json = (reply: ServerResponse, value: unknown, status = 200) => {
     reply.writeHead(status, {
@@ -513,8 +583,16 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
         return about ? about.about(shown()) : undefined;
       case "clips":
         return { clips: about ? await about.clips(shown(), Number(body.from), Number(body.to)) : [] };
+      case "pair":
+        return { pair: await about?.pair() };
+      case "pairOn":
+        return { taken: about ? await about.pairOn(newWord()) : false };
       case "watch":
         return { taken: about ? await about.watch(Number(body.channel)) : false };
+      case "zone":
+        return {
+          taken: about ? await about.zone(Number(body.channel), body.zone === "street" ? "street" : "whole") : false,
+        };
       case "film":
         return {
           taken: asks ? await asks.setFilm(Number(body.channel), Number(body.quality), Number(body.rate)) : false,
@@ -581,6 +659,9 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
         void refresh().then(() => live(query, request, reply));
       } else if (name === "state") {
         asked = Date.now();
+        if (state.status === "unreachable") {
+          void refresh();
+        }
         if (Number(query.since) === revision) {
           later(waiting, reply, () => json(reply, { ...read(), events: log }));
         } else {
@@ -616,7 +697,14 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
       } else if (name === "still" && recorder && !barred()) {
         const asks = createRecorder(recorder);
         const channel = Number(query.channel);
-        asks.still(channel).then(
+        const from = Number(query.from);
+        // Now, or the one the recorder took of what it saw then.
+        const then = async () => {
+          await asks.check();
+          const path = await createAbout(asks.ask).still(channel, from);
+          return path ? asks.picture(path) : undefined;
+        };
+        (from > 0 ? then() : asks.still(channel)).then(
           (still) => {
             reply.writeHead(still ? 200 : 404, { "Content-Type": "image/jpeg", "Cache-Control": "no-store" });
             reply.end(still);
@@ -646,6 +734,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     stop() {
       stopped = true;
       goals.stop();
+      keeper.stop();
       watch();
       phone?.close();
       share?.close();

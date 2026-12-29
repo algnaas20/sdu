@@ -69,8 +69,16 @@ recorder looks for movement and tells of it:
 - **People and cars only**: in the recorder, for each camera, Smart Event or AcuSense, *Line Crossing* or *Intrusion Detection*
   with target **Human** and **Vehicle**, with the same Linkage. Then choose «شخص», «سيارة» or both for each camera under «الكاميرات».
 
+- **Not from far away**: under each camera «وين ننتبه؟» has two choices. «الشارع قدام البيت» leaves out the uppermost ninth of the
+  picture, where a street that crosses far away would call all day; «كل الصورة» is as recorders come. It is written into the
+  recorder's own movement grid when the owner chooses it, and chosen back the same way. A recorder that records only while
+  something moves then records nothing of that part either.
+
 One notice a minute for each camera at most; the log has them all, and also the recorder's own motion clips of the last three
-days, played from there. «تخزين المسجّل» shows how large its disk is, how much is free and how old the oldest recording is.
+days, played from there. What has just happened lies in the file the recorder is still writing, often for the better part of an
+hour, and a Hikvision plays that file for nobody. So Samhan keeps about twelve seconds of the newest alerts itself (the last
+twelve, out of the small stream, never over the internet) and shows those; of what happened while the TV was off it shows the
+recorder's own still until the file is closed. «تخزين المسجّل» shows how large its disk is, how much is free and how old the oldest recording is.
 
 «تنبيه الكاميرات» has four choices:
 
@@ -105,9 +113,19 @@ prayers:
 
 ## 5. The cameras on the phone, away from home
 
-Samhan stays inside the house. For the phone the owner uses Hikvision's own app, Hik-Connect: the cameras' settings → «على جوالك وأنت برا البيت»
-shows codes for both shops and the steps, and says whether the recorder's service is on and connected. The owner turns
-*Platform Access* on in the recorder and makes up its verification code: treat that code like a password. No port is opened.
+Samhan stays inside the house. For the phone the owner uses Hikvision's own app, Hik-Connect. Everything is done from the TV: the
+cameras' settings → «على جوالك وأنت برا البيت» → «اربط جوالك», four steps, one at a time:
+
+1. the app, with the code of the shop for an iPhone or an Android phone;
+2. an account in the app;
+3. the recorder: a code to scan inside the app (+, *Scan QR Code*), and beside it the verification code and the recorder's number, to
+   type if the app asks. Where the recorder's phone service (*Platform Access*) is off, a button turns it on, with a verification code of
+   its own if it had none; only the owner presses it;
+4. a try with the phone's mobile data.
+
+The verification code is like a password: it is read from the recorder while that step is on the screen, and kept nowhere. An assistant
+does not ask for it and does not take pictures of that step. «added by another account» means that somebody else's phone, often
+the installer's, has the recorder: it has to be deleted there first. No port is opened.
 
 ## 6. When something is wrong
 
@@ -121,6 +139,7 @@ shows codes for both shops and the steps, and says whether the recorder's servic
 | «المسجّل ما سمح» at the motion button | The user has no *Remote: Parameters Settings*. The owner gives it, or turns detection on in the recorder. |
 | «وضّح» says «المسجّل ما عطى صورة كاملة الحين» | The recorder is busy, or the TV cannot decode the full stream beside the others: once more after a moment. |
 | A camera's picture buttons change nothing | They say why: the user has no *Remote: Parameters Settings*, or the camera has no such setting. |
+| «المقطع يفتح لما يقفل المسجّل ملفه» | It happened while the TV was off, and the recorder is still writing that file (section 3). The still shows it meanwhile. |
 | The recorder is not found | Type its address. Its RTSP port has to be 554 and the web port 80, or write `address:web:rtsp`. |
 | Samsung: «كمّل التحديث» or «تحتاج إعادة تشغيل» | Once after the update, see section 2. |
 

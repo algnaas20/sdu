@@ -40,7 +40,7 @@ export type CameraStatus =
  * What the page and SDU's service on the Samsung can say to each other; one more whenever a question is added or answered
  * differently. The TV keeps the service of before an update until it has restarted once, and the old one knows less.
  */
-export const CAMERAS_SPEAK = 2;
+export const CAMERAS_SPEAK = 3;
 
 export interface CameraState {
   /** The recorder's address at home. */
@@ -82,14 +82,35 @@ export interface RecorderAbout {
   readonly disks?: readonly { readonly capacity: number; readonly free: number; readonly good: boolean }[];
   readonly films?: readonly RecorderFilm[];
   /** Whether each camera looks for movement, and whether the recorder tells of it. */
-  readonly motions: readonly { readonly channel: number; readonly detects: boolean; readonly tells: boolean }[];
+  readonly motions: readonly {
+    readonly channel: number;
+    readonly detects: boolean;
+    readonly tells: boolean;
+    /** The part of the picture it looks at; "own" was drawn in another program. */
+    readonly zone?: MotionZone | "own";
+  }[];
   /** When the oldest recording it still has began (epoch ms). */
   readonly oldest?: number;
-  /** The number that app adds it by. */
+}
+
+/** What Hikvision's own app needs to take the recorder in. Asked for while he links his phone, and kept by nobody. */
+export interface PhonePair {
+  /** The word the app asks for, like a password; missing where the recorder keeps it to itself. */
+  readonly code?: string;
+  readonly model: string;
+  /** The recorder is open to that app. */
+  readonly on: boolean;
+  /** And it got through to it. */
+  readonly online: boolean;
+  /** The short number on its sticker. */
   readonly serial?: string;
 }
 
-export type PictureState = "live" | "lost" | "waiting";
+/** Where a camera looks for movement: in all of its picture, or without the far end of the street at the top. */
+export type MotionZone = "street" | "whole";
+
+/** "soon": the recorder does not play what he wants to see yet. */
+export type PictureState = "live" | "lost" | "soon" | "waiting";
 
 /** A part of what the recorder keeps, played instead of what is there now (epoch ms). */
 export interface CameraClip {
@@ -159,10 +180,16 @@ export interface TvCameras {
   link(recorder: { readonly address: string; readonly password: string; readonly user: string }): void;
   /** He looks at the live picture again: a clearer one that is still being made is no longer wanted. */
   live?(): void;
+  /** The recorder's own still of what it saw at this moment (epoch ms): the address of an image, or undefined. */
+  moment(channel: number, from: number): Promise<string | undefined>;
   /** Shows a camera inside this box of the page until the returned call. */
   mount(box: HTMLElement, look: CameraLook): () => void;
   /** The pictures are not in the page but behind it, so that nothing of the page may lie there. */
   readonly outside: boolean;
+  /** What his phone has to be told to find the recorder from outside; undefined when it does not say. */
+  pair(): Promise<PhonePair | undefined>;
+  /** Opens the recorder to Hikvision's app, with a word of its own where it had none; false when it is not let. */
+  pairOn(): Promise<boolean>;
   /** Opens or closes the way for his phone. */
   phone(on: boolean): void;
   read(): CameraState;
@@ -180,6 +207,8 @@ export interface TvCameras {
   wanted?(): number;
   /** Has the recorder look for movement at a camera and tell of it; false when it does not let this user. */
   watch(channel: number): Promise<boolean>;
+  /** Has a camera watch another part of its picture; false when it is not so afterwards. */
+  zone(channel: number, zone: MotionZone): Promise<boolean>;
 }
 
 /** D3 until he gives it a name. */

@@ -1,5 +1,6 @@
 package io.github.algnaas20.sdu;
 
+import android.content.Context;
 import android.graphics.SurfaceTexture;
 import android.media.Image;
 import android.media.MediaCodec;
@@ -12,6 +13,7 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.Surface;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.util.concurrent.Semaphore;
@@ -23,7 +25,11 @@ import java.util.regex.Pattern;
  * start after every break. When the TV cannot keep up it leaves pictures out instead of falling behind.
  */
 final class CamPlayer implements AutoCloseable {
-    enum State { WAITING, LIVE, LOST, REFUSED }
+    enum State {
+        WAITING, LIVE, LOST, REFUSED,
+        /** The recorder does not play what he wants to see yet. */
+        SOON
+    }
 
     interface Teller {
         /** On a thread of the player's own. */
@@ -31,6 +37,10 @@ final class CamPlayer implements AutoCloseable {
     }
 
     private static final int[] AGAIN_MS = {500, 1000, 2000, 4000, 8000, 15000};
+    private static final int SOON_MS = 20_000;
+    private static final int FILMING_MS = 45_000;
+    /** The page begins a recording so long before the alert (CamerasPage.tsx). */
+    private static final int BEFORE_MS = 5000;
     private static final int WAIT_US = 10_000;
     /** A decoder that takes nothing for so long is behind: from there on only from the next whole picture. */
     private static final int BEHIND_MS = 400;
@@ -88,6 +98,7 @@ final class CamPlayer implements AutoCloseable {
         return new Handler(thread.getLooper());
     }
 
+    private final Context context;
     private final CamStore.Recorder recorder;
     private final int channel;
     /** The main stream; given up for the small one when this TV cannot decode it. */
@@ -107,8 +118,9 @@ final class CamPlayer implements AutoCloseable {
     private volatile State told;
     private int stuck;
 
-    CamPlayer(CamStore.Recorder recorder, int channel, boolean sharp, long from, long to, Surface surface, float round,
+    CamPlayer(Context context, CamStore.Recorder recorder, int channel, boolean sharp, long from, long to, Surface surface, float round,
             Teller teller) {
+        this.context = context.getApplicationContext();
         this.recorder = recorder;
         this.channel = channel;
         this.sharp = sharp;
@@ -128,22 +140,88 @@ final class CamPlayer implements AutoCloseable {
         }
     }
 
+    /** What the recorder does not play yet comes out of what SDU kept of it (CamKeep), where it was awake then. */
+    private CamStream kept() throws IOException {
+        long begins = from;
+        try {
+            CamRecorder asks = new CamRecorder(recorder);
+            asks.check();
+            begins = new CamAbout(asks).kept(channel, from);
+        } catch (CamStream.Refused | CamAbout.Later told) {
+            throw told;
+        } catch (IOException silent) {
+            Log.i("SDU", "Recordings of " + channel + ": " + silent);
+        }
+        return CamStream.kept(recorder, channel, begins);
+    }
+
+    /** False when there is none of this moment. */
+    private boolean own() {
+        File clip = CamKeep.find(context, channel, from + BEFORE_MS);
+        if (clip == null) {
+            return false;
+        }
+        try (Decoder decoder = new Decoder()) {
+            CamKeep.play(clip, decoder, decoder, () -> !closed);
+            stays();
+        } catch (IOException | RuntimeException broken) {
+            Log.w("SDU", "Clip of " + channel + ": " + broken);
+        }
+        return told == State.LIVE;
+    }
+
+    /** A recording is over: its last picture stays until he goes on, which some TVs show only while the decoder is there. */
+    private boolean stays() {
+        boolean seen = from > 0 && told == State.LIVE;
+        while (seen && !closed && rests(200)) {
+            // Nothing to do meanwhile.
+        }
+        return seen;
+    }
+
+    private static boolean rests(int ms) {
+        try {
+            Thread.sleep(ms);
+            return true;
+        } catch (InterruptedException end) {
+            return false;
+        }
+    }
+
     private void run() {
         tell(State.WAITING);
         int tries = 0;
         while (!closed) {
             long since = SystemClock.elapsedRealtime();
-            try (CamStream live = from > 0 ? CamStream.kept(recorder, channel, from) : CamStream.live(recorder, channel, sharp)) {
+            try (CamStream live = from > 0 ? kept() : CamStream.live(recorder, channel, sharp)) {
                 stream = live;
                 if (closed) {
                     return;
                 }
                 try (Decoder decoder = new Decoder()) {
-                    live.run(decoder);
+                    try {
+                        live.run(decoder);
+                    } catch (IOException over) {
+                        if (!stays()) {
+                            throw over;
+                        }
+                    }
                 }
             } catch (CamStream.Refused no) {
                 tell(State.REFUSED);
                 return;
+            } catch (CamAbout.Later notYet) {
+                if (own()) {
+                    // Its last picture stays.
+                    return;
+                }
+                // Just now: SDU is still filming it itself.
+                boolean filming = System.currentTimeMillis() - from < FILMING_MS;
+                tell(filming ? State.WAITING : State.SOON);
+                if (!rests(filming ? 1500 : SOON_MS)) {
+                    return;
+                }
+                continue;
             } catch (IOException | RuntimeException gone) {
                 if (!closed) {
                     Log.w("SDU", "Camera " + channel + ": " + gone);
@@ -163,9 +241,7 @@ final class CamPlayer implements AutoCloseable {
             if (tries >= 3) {
                 tell(State.LOST);
             }
-            try {
-                Thread.sleep(AGAIN_MS[Math.min(tries, AGAIN_MS.length - 1)]);
-            } catch (InterruptedException end) {
+            if (!rests(AGAIN_MS[Math.min(tries, AGAIN_MS.length - 1)])) {
                 return;
             }
         }

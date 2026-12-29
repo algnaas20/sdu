@@ -38,6 +38,8 @@ final class CamPage {
     /** The corners of a picture in its card (--camera-radius in CamerasCard.module.css). */
     private static final float ROUND = 28;
     private static final long FRESH_MS = 5 * 60_000;
+    /** One that did not answer is asked again soon: a TV that wakes is up before its network. */
+    private static final long SILENT_MS = 15_000;
     /** A recorder locks a user after a few wrong passwords, for half an hour or so. */
     private static final long BARRED_MS = 6 * 60 * 60_000;
     private final Activity home;
@@ -113,11 +115,20 @@ final class CamPage {
             CamStore.Recorder at = recorder;
             SurfaceHolder holder = view.getHolder();
             if (at != null && player == null && !held && !barred && holder.getSurface() != null && holder.getSurface().isValid()) {
-                player = new CamPlayer(at, channel, sharp, from, to, holder.getSurface(),
+                player = new CamPlayer(home, at, channel, sharp, from, to, holder.getSurface(),
                         below ? 0 : ROUND * root.getWidth() / 1920f, state -> main.post(() -> {
                     if (state == CamPlayer.State.REFUSED) {
                         barred = true;
                         worker.execute(() -> CamLink.sentAway(home, "refused"));
+                    }
+                    if (state == CamPlayer.State.LIVE) {
+                        worker.execute(() -> {
+                            if (CamLink.silent(home)) {
+                                // It plays: what was said of it before is no longer true.
+                                refreshed = 0;
+                                refresh();
+                            }
+                        });
                     }
                     if (screens.get(id) == this) {
                         tell("sdu-camera-picture", id, state.name().toLowerCase(java.util.Locale.ROOT));
@@ -208,16 +219,26 @@ final class CamPage {
         });
     }
 
+    private final Runnable askAgain = () -> {
+        if (!this.away) {
+            worker.execute(this::refresh);
+        }
+    };
+
     private void refresh() {
         long now = android.os.SystemClock.elapsedRealtime();
         if (recorder != null && CamStore.object(CamStore.read(home, CamStore.CHOICE)).optBoolean("on")
-                && (refreshed == 0 || now - refreshed > (barred ? BARRED_MS : FRESH_MS))) {
+                && (refreshed == 0 || now - refreshed >= (barred ? BARRED_MS : CamLink.silent(home) ? SILENT_MS : FRESH_MS))) {
             refreshed = now;
             boolean was = barred;
             CamLink.refresh(home);
             barred = CamLink.barred(home);
             if (was && !barred) {
                 know();
+            }
+            if (CamLink.silent(home)) {
+                main.removeCallbacks(askAgain);
+                main.postDelayed(askAgain, SILENT_MS);
             }
         }
     }
@@ -249,7 +270,7 @@ final class CamPage {
         });
     }
 
-    /** JSON { what: "tunes" | "tune" | "about" | "clips" | "watch" | "film" | "clear", … }; the answer comes as an event with this number. */
+    /** JSON { what: "tunes" | "tune" | "about" | "clips" | "watch" | "film" | "clear" | "pair" | "pairOn" | "zone" | "moment", … }; the answer comes as an event with this number. */
     void ask(int id, String question) {
         JSONObject asked = CamStore.object(question);
         if (asked.optString("what").equals("clear")) {
@@ -284,6 +305,16 @@ final class CamPage {
                 return asks.tunes(channel).toString();
             case "watch":
                 return "{\"taken\":" + new CamAbout(asks).watch(channel) + "}";
+            case "moment":
+                byte[] still = new CamAbout(asks).still(channel, asked.optLong("from"));
+                return still == null ? "null" : JSONObject.quote("data:image/jpeg;base64,"
+                        + android.util.Base64.encodeToString(still, android.util.Base64.NO_WRAP));
+            case "zone":
+                return "{\"taken\":" + new CamAbout(asks).zone(channel, asked.optString("zone")) + "}";
+            case "pair":
+                return new CamAbout(asks).pair().toString();
+            case "pairOn":
+                return "{\"taken\":" + new CamAbout(asks).pairOn() + "}";
             case "about":
                 return new CamAbout(asks).about(online()).toString();
             case "clear":
