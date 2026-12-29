@@ -13,7 +13,7 @@ const manualIcon = dockIcon("manual-mark.webp");
 const netflixIcon = dockIcon("netflix-mark.webp");
 const vetroIcon = dockIcon("vetro.png");
 const youtubeIcon = dockIcon("youtube-mark.webp");
-const quranIcon = dockIcon("quran-mark.svg");
+const quranIcon = dockIcon("quran-mark.webp");
 const guestsIcon = dockIcon("guests-mark.svg");
 // TizenTube (YouTube without ads) on both TVs: the red logo, so it is not confused with the official YouTube.
 const tizenTubeIcon = dockIcon("tizentube.png");
@@ -52,7 +52,7 @@ const markTints: Readonly<Record<string, string>> = {
   [manualIcon]: "#ff8233",
   [netflixIcon]: "#c40812",
   [youtubeIcon]: "#ff3b3b",
-  [quranIcon]: "#2f8f5f",
+  [quranIcon]: "#a8622f",
   [guestsIcon]: "#c98a4b",
 };
 export const knownAppTint = (logo: string) => markTints[logo];
