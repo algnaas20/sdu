@@ -22,7 +22,9 @@ describe("the cameras of a Samsung", () => {
   beforeEach(() => {
     vi.useFakeTimers();
     asked = [];
-    vi.stubGlobal("MediaSource", class {});
+    vi.stubGlobal("MediaSource", class extends EventTarget {});
+    vi.spyOn(URL, "createObjectURL").mockReturnValue("blob:film");
+    vi.spyOn(URL, "revokeObjectURL").mockReturnValue(undefined);
     vi.stubGlobal("ReadableStream", class {});
     vi.stubGlobal("VideoDecoder", class {});
     vi.stubGlobal("fetch", (address: string) => {
@@ -40,6 +42,7 @@ describe("the cameras of a Samsung", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
   it("asks for a camera's picture with the key the service left on the TV", async () => {
@@ -54,5 +57,24 @@ describe("the cameras of a Samsung", () => {
     expect(live).toHaveLength(1);
     expect(live[0].searchParams.get("key")).toBe(KEY);
     expect(live[0].searchParams.get("channel")).toBe("3");
+  });
+
+  it("never asks for a recording with an end inside it", async () => {
+    // His recorder says yes to that and sends nothing: every line of its log stayed at "connecting".
+    const cameras = createTizenCameras({ files });
+    const stop = cameras?.subscribe(() => undefined);
+    const from = Date.now() - 600_000;
+    const end = cameras?.mount(document.createElement("div"), {
+      channel: 3,
+      clip: { from, to: from + 30_000 },
+      onState: () => undefined,
+      sharp: false,
+    });
+    await settle();
+    end?.();
+    stop?.();
+    const [clip] = asked.filter((url) => url.searchParams.has("from"));
+    expect(Number(clip.searchParams.get("from"))).toBe(from);
+    expect(Number(clip.searchParams.get("to"))).toBeGreaterThan(Date.now());
   });
 });

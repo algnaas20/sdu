@@ -244,7 +244,7 @@ are not closed, and the idle screen does not come over other apps.
    SAMSUNG-TUNING.md, section 0, says: in one call, base64-encoded.
 
    ```sh
-   V=2.0.1
+   V=2.0.2
    umask 022; H=/opt/usr/share/sadu-home; T=/tmp/sdu-watcher-install
    G="curl --proto =https --proto-redir =https -fsSLO --max-time 15"
    ls -d /usr/share/dotnet/shared/Microsoft.NETCore.App/6.0.* || { echo "no .NET 6 on this TV: skip the watcher"; exit 1; }

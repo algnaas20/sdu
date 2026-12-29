@@ -124,16 +124,27 @@ export const playCamera = (
       processor: way === "drawn",
     });
     screen = now;
-    const cut = createCutter((part) => now.take(part));
+    // The recorder goes on with what came after the part he wants.
+    const lengthUs = look.clip ? (look.clip.to - look.clip.from) * 1000 : Infinity;
+    let enough = false;
+    const cut = createCutter((part) => {
+      enough = enough || part.timeUs > lengthUs;
+      if (!enough) {
+        now.take(part);
+      }
+    });
     try {
       const reply = await fetch(from, { signal: own.signal });
       const reader = reply.body?.getReader();
       if (!reply.ok || !reader) {
         throw new Error("Camera " + reply.status);
       }
-      for (let part = await reader.read(); !part.done; part = await reader.read()) {
+      for (let part = await reader.read(); !part.done && !enough; part = await reader.read()) {
         heard();
         cut(part.value);
+      }
+      if (enough) {
+        void reader.cancel();
       }
       window.clearTimeout(silent);
       await now.finish();

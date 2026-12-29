@@ -350,8 +350,8 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
       reply.end();
       return;
     }
+    // Of a recording only the beginning counts; the page leaves when it has seen enough (playCamera.ts).
     const from = Number(query.from);
-    const to = Number(query.to);
     let ready = true;
     reply.writeHead(200, {
       "Access-Control-Allow-Origin": "*",
@@ -362,7 +362,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     let codec = 0;
     const close = openStream(
       recorder,
-      from > 0 ? keptPath(channel, from, to) : livePath(channel, query.sharp === "1"),
+      from > 0 ? keptPath(channel, from) : livePath(channel, query.sharp === "1"),
       {
         opened(hevc) {
           codec = hevc ? 2 : 0;

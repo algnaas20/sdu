@@ -46,11 +46,14 @@ final class CamStream implements AutoCloseable {
     private int sequence;
     private volatile boolean closed;
 
-    /** What the recorder kept between these two moments (epoch ms), in its own time, which is the TV's. */
-    static CamStream kept(CamStore.Recorder at, int channel, long from, long to) {
+    /**
+     * What the recorder kept from this moment on (epoch ms), in its own time, which is the TV's. Without an end: a Hikvision
+     * that is told one inside the file it would play says yes and sends nothing. Whoever asks stops it.
+     */
+    static CamStream kept(CamStore.Recorder at, int channel, long from) {
         java.text.SimpleDateFormat time = new java.text.SimpleDateFormat("yyyyMMdd't'HHmmss'z'", Locale.US);
-        return new CamStream(at.host, at.port, "/Streaming/tracks/" + channel + "01?starttime=" + time.format(new java.util.Date(from))
-                + "&endtime=" + time.format(new java.util.Date(to)), at.user, at.password);
+        return new CamStream(at.host, at.port, "/Streaming/tracks/" + channel + "01?starttime=" + time.format(new java.util.Date(from)),
+                at.user, at.password);
     }
 
     /** sharp: the recorder's main stream, otherwise the small one it makes for many viewers. */

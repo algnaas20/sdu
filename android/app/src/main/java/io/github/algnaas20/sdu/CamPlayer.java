@@ -133,7 +133,7 @@ final class CamPlayer implements AutoCloseable {
         int tries = 0;
         while (!closed) {
             long since = SystemClock.elapsedRealtime();
-            try (CamStream live = from > 0 ? CamStream.kept(recorder, channel, from, to) : CamStream.live(recorder, channel, sharp)) {
+            try (CamStream live = from > 0 ? CamStream.kept(recorder, channel, from) : CamStream.live(recorder, channel, sharp)) {
                 stream = live;
                 if (closed) {
                     return;
@@ -264,6 +264,14 @@ final class CamPlayer implements AutoCloseable {
 
         @Override
         public void picture(byte[] data, int length, long timeUs, boolean key) {
+            if (from > 0 && timeUs > (to - from) * 1000) {
+                // The part he wanted is over; the recorder would go on with what came after it.
+                CamStream kept = stream;
+                if (kept != null) {
+                    kept.close();
+                }
+                return;
+            }
             if (waitForKey && !key) {
                 return;
             }

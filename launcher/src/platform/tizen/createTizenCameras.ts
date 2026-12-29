@@ -17,6 +17,7 @@ import { createServiceLine } from "./serviceLine";
 const AGAIN_MS = 3000;
 const OLD_MS = 60_000;
 const CAME_UP_MS = 8000;
+const CLIP_END_MS = 3_600_000;
 
 /** The parts of the TV's own API this needs. */
 export interface CameraTizen {
@@ -163,7 +164,9 @@ export const createTizenCameras = ({
           ? address(name, {
               channel: look.channel,
               sharp: sharp ? 1 : 0,
-              ...(look.clip ? { from: look.clip.from, to: look.clip.to } : {}),
+              // The service of before 2.0.2 runs until the TV restarts and tells the recorder this end: one inside the file
+              // that would play leaves a Hikvision silent, one that is still to come does not.
+              ...(look.clip ? { from: look.clip.from, to: Date.now() + CLIP_END_MS } : {}),
             })
           : undefined,
       ),
