@@ -756,7 +756,7 @@ final class TvSettings {
         } catch (PackageManager.NameNotFoundException never) {
             // This app is installed.
         }
-        group.add(facts("sdu", say("سمحان", "Samhan"), version));
+        group.add(facts("sdu", say("سمحان TV", "Samhan TV"), version));
         group.add(facts("address", say("عنوان الشاشة في الشبكة", "Address at home"), network()[1]));
     }
 }

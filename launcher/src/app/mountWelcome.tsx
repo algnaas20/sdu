@@ -27,15 +27,17 @@ const LETTERS_AT_MS = 780;
 const LETTERS_MS = 1350;
 const LANDED_MS = 2150;
 const SWING_MS = 450;
+/** The small TV comes as the dot lands. */
+const TV_MS = 400;
 /** The whole name stands for a moment. */
 const STAND_MS = 900;
 /** A TV that is busy (it has just been switched on, or builds Home) draws a frame in a second: nothing moves then. */
 const CALM_FRAMES = 6;
 const CALM_FRAME_MS = 30;
-const CALM_BEFORE_MS = 2500;
-const CALM_AFTER_MS = 5000;
+export const CALM_BEFORE_MS = 2500;
+export const CALM_AFTER_MS = 5000;
 const HOME_MS = 480;
-const FADE_MS = 440;
+export const FADE_MS = 440;
 const FRAMES = 60;
 
 type Point = readonly [x: number, y: number];
@@ -74,6 +76,8 @@ const put = (x: number, y: number, turn: number, size: number) =>
   `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0) rotate(${turn.toFixed(1)}deg) scale(${size.toFixed(3)})`;
 
 interface Options {
+  /** Plays once instead of the first greeting, on a TV that Samhan is new on (Day/introduceDay.tsx). */
+  readonly introduce?: typeof greet;
   readonly now?: () => number;
   /** The middle of what the remote stands on: the dot goes there, and Home takes over. */
   readonly place: () => Point | undefined;
@@ -93,7 +97,7 @@ const readLast = (text: string | null): { at?: unknown; version?: unknown } => {
 };
 
 /** Calls back once the page draws frame after frame again, or after `most` in any case; the answer takes it back. */
-const whenCalm = (window: Window, most: number, then: () => void) => {
+export const whenCalm = (window: Window, most: number, then: () => void) => {
   let calm = 0;
   let last = 0;
   let frame = 0;
@@ -119,7 +123,7 @@ const whenCalm = (window: Window, most: number, then: () => void) => {
   };
 };
 
-interface Greeting {
+export interface Greeting {
   readonly done: () => void;
   /** Only the ground, until `play`. */
   readonly held: boolean;
@@ -230,6 +234,13 @@ const greet = (document: Document, { done, held, landed, place }: Greeting) => {
       });
     slide("window", LETTERS_WIDTH);
     slide("letters", -LETTERS_WIDTH);
+    part("tv").animate(
+      [
+        { opacity: 0.01, transform: "translate3d(36px, 0, 0)" },
+        { opacity: 1, transform: "translate3d(0, 0, 0)" },
+      ],
+      { delay: LANDED_MS - TV_MS / 2, duration: TV_MS, easing: "cubic-bezier(0.2, 0.8, 0.3, 1)", fill: "backwards" },
+    );
     const whole = LANDED_MS + SWING_MS;
     dot.animate(
       Array.from({ length: FRAMES + 1 }, (_, frame) => {
@@ -269,13 +280,14 @@ const greet = (document: Document, { done, held, landed, place }: Greeting) => {
  */
 export const mountWelcome = (
   document: Document,
-  { now = () => Date.now(), place, start, version, wanted }: Options,
+  { introduce, now = () => Date.now(), place, start, version, wanted }: Options,
 ) => {
   const window = document.defaultView as Window;
   const { at, version: greeted } = readLast(window.localStorage.getItem(STORE));
   const away = typeof at !== "number" || now() < at || now() - at >= AWAY_MS || greeted !== version;
   const apart = () => now() - window.performance.now();
   let clocks = apart();
+  let first = introduce;
   /** Due, but the launcher started behind something else. */
   let due = away;
   let shown: ReturnType<typeof greet> | undefined;
@@ -303,7 +315,9 @@ export const mountWelcome = (
     const still = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
     if (!shown && !still && wanted() && typeof document.body.animate === "function") {
       held = hold;
-      shown = greet(document, {
+      const play = first ?? greet;
+      first = undefined;
+      const wishes: Greeting = {
         done: () => {
           shown = undefined;
           held = false;
@@ -311,7 +325,18 @@ export const mountWelcome = (
         held: hold,
         landed: startOnce,
         place,
-      });
+      };
+      try {
+        shown = play(document, wishes);
+      } catch (error) {
+        // Whatever is wrong with it, nobody is left before an empty screen: Home comes at once.
+        document.querySelector("[data-welcome]")?.remove();
+        greeting.set(false);
+        held = false;
+        window.setTimeout(() => {
+          throw error;
+        });
+      }
     }
   };
   const onOn = () => show(false);

@@ -85,6 +85,13 @@
   will-change: transform;
 }
 
+/* The screen first (screenToSun.ts, LATE_MS and SUN_AT_MS): until the teeth have flown home nothing lifts them. */
+.sun[data-from-screen] .large > i,
+.sun[data-from-screen] .small > i,
+.sun[data-from-screen] > .dot {
+  animation-delay: 2.66s;
+}
+
 @keyframes sun-late {
   from {
     opacity: 0;

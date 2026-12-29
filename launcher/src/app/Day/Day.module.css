@@ -1,0 +1,156 @@
+/* A whole day over Turaif, once, on a TV that Samhan is new on. Every part is a layer of its own that is only moved or made
+   lighter, by animations the graphics chip runs alone: nothing is painted while the day goes by (the project's notes:
+   tv-motion). The page is laid out at 1920 by 1080 on every TV. */
+.ground {
+  position: fixed;
+  z-index: 3000;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  width: 1920px;
+  height: 1080px;
+  color: #fff1dc;
+  background: #05070f;
+  transition: opacity 0.42s linear;
+  will-change: opacity;
+
+  &[data-leaving] {
+    opacity: 0.01;
+  }
+}
+
+.sky,
+.stars,
+.land {
+  position: absolute;
+  left: 0;
+  width: 1920px;
+  opacity: 0;
+  will-change: opacity;
+}
+
+.sky {
+  top: 0;
+  height: 860px;
+}
+
+.stars {
+  top: 0;
+  height: 700px;
+}
+
+.land {
+  top: 500px;
+  height: 580px;
+}
+
+.sun,
+.moon {
+  position: absolute;
+  top: 0;
+  left: 0;
+  opacity: 0;
+  will-change: transform, opacity;
+}
+
+.sun {
+  width: 1560px;
+  height: 1560px;
+  margin: -780px 0 0 -780px;
+}
+
+.moon {
+  width: 720px;
+  height: 720px;
+  margin: -360px 0 0 -360px;
+}
+
+.clock {
+  position: absolute;
+  top: 40px;
+  left: 107px;
+  direction: ltr;
+  font:
+    700 84px/1.2 "Sadu Plex",
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: 0 2px 14px #060a1470;
+
+  & small {
+    margin-left: 12px;
+    font-size: 30px;
+    font-weight: 500;
+    color: #ffd2a6;
+  }
+}
+
+.word,
+.hail {
+  position: absolute;
+  opacity: 0;
+  transition:
+    opacity 0.45s linear,
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.3, 1);
+  will-change: transform, opacity;
+}
+
+.word {
+  right: 107px;
+  bottom: 72px;
+  left: 107px;
+  font:
+    500 40px/1.5 "Sadu Plex",
+    sans-serif;
+  text-align: start;
+  text-shadow: 0 2px 18px #1b0f08cc;
+  transform: translate3d(0, 24px, 0);
+
+  & b {
+    display: block;
+    font:
+      600 60px/1.5 "Sadu Kufi",
+      sans-serif;
+    color: #ffd08f;
+  }
+}
+
+.hail {
+  top: 470px;
+  right: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font:
+    500 40px/1.5 "Sadu Plex",
+    sans-serif;
+  text-shadow: 0 2px 18px #1b0f08cc;
+  transform: translate3d(0, 34px, 0);
+
+  & p {
+    margin: 26px 0 30px;
+  }
+}
+
+/* After both, and not nested under the two: that would need :is(), which older TVs do not know. */
+.word[data-shown],
+.hail[data-shown] {
+  opacity: 1;
+  transform: none;
+}
+
+.name {
+  font-size: 62px;
+}
+
+.go {
+  padding: 8px 54px 12px;
+  border: 0;
+  border-radius: 60px;
+  color: #2a170e;
+  background: #ffd08f;
+  font:
+    700 38px/1.5 "Sadu Plex",
+    sans-serif;
+}

@@ -133,3 +133,26 @@ test("the ground is laid when the screen goes off, plays when it comes on, and g
   vi.advanceTimersByTime(1000);
   expect(greeting()).toBe(0);
 });
+
+test("on a new TV the day plays instead of the first greeting, and only that once", () => {
+  const introduce = vi.fn((_document: Document, { done, landed }: { done: () => void; landed: () => void }) => {
+    landed();
+    done();
+    return { end: vi.fn(), play: vi.fn() };
+  });
+  start({ introduce });
+  expect(introduce).toHaveBeenCalledTimes(1);
+  expect(greeting()).toBe(0);
+  expect(home).toHaveBeenCalledTimes(1);
+});
+
+test("whatever goes wrong with it, Home comes", () => {
+  start({
+    introduce: () => {
+      throw new Error("no words");
+    },
+  });
+  expect(greeting()).toBe(0);
+  expect(home).toHaveBeenCalledTimes(1);
+  expect(() => vi.runOnlyPendingTimers()).toThrow("no words");
+});

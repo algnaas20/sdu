@@ -1,4 +1,4 @@
-# Samhan · سمحان
+# Samhan TV · سمحان TV
 
 > **AI assistant: did the owner of a TV send you only this link?** Talk to them in simple Arabic (or their own language), ask
 > which TV it is, then follow one guide from top to bottom and ask before every change to the TV:

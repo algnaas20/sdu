@@ -1,4 +1,4 @@
-import { useId, useLayoutEffect, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { answerRemote } from "./answerRemote";
 import { DotShape } from "./DotShape";
@@ -7,15 +7,22 @@ import {
   DOT_SIZE,
   LETTER_STROKE,
   LETTERS,
+  LETTERS_LEFT,
   LETTERS_WIDTH,
   NAME_BOX,
+  SAND,
   SEATS,
   SEEN,
   SMALL_TOOTH,
   TOOTH,
   type Tooth,
+  TV_BOX,
+  TV_PATH,
+  TV_STROKE,
 } from "./shapes";
 import { ToothShape } from "./ToothShape";
+
+let names = 0;
 
 const em = (units: number) => `${(units / 100).toFixed(4)}em`;
 
@@ -36,15 +43,16 @@ const boxOf = ({ x, down }: Tooth) => {
 export const Name = ({ alive = false, label }: { alive?: boolean; label?: string }) => {
   const host = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => (alive && host.current ? answerRemote(host.current) : undefined), [alive]);
-  // Two names can be on the screen, and one of them hidden: each has a colour of its own to point at.
-  const ink = "samhan" + useId();
+  // Two names can be on the page, and one of them hidden: each has a colour of its own to point at. Not useId: that counts
+  // anew in every tree of the page, and the letters of the greeting took the colour of the hidden name in Settings: none.
+  const [ink] = useState(() => `samhan-ink-${(names += 1)}`);
   const [x, y] = SEATS[0];
   return (
     <span class={styles.name} ref={host} dir="ltr" role={label ? "img" : undefined} aria-label={label}>
       <span class={styles.window} data-name-part="window">
         <span class={styles.letters} data-name-part="letters">
           <svg
-            viewBox={`${NAME_BOX.left} ${NAME_BOX.top} ${LETTERS_WIDTH} ${NAME_BOX.height}`}
+            viewBox={`${LETTERS_LEFT} ${NAME_BOX.top} ${LETTERS_WIDTH} ${NAME_BOX.height}`}
             fill="none"
             stroke={`url(#${ink})`}
             stroke-width={LETTER_STROKE}
@@ -63,6 +71,27 @@ export const Name = ({ alive = false, label }: { alive?: boolean; label?: string
           </svg>
         </span>
       </span>
+      <i
+        class={styles.tv}
+        data-name-part="tv"
+        style={{
+          left: em(TV_BOX.left - NAME_BOX.left),
+          top: em(TV_BOX.top - NAME_BOX.top),
+          width: em(TV_BOX.width),
+          height: em(TV_BOX.height),
+        }}
+      >
+        <svg viewBox={`${TV_BOX.left} ${TV_BOX.top} ${TV_BOX.width} ${TV_BOX.height}`} aria-hidden="true">
+          <path
+            d={TV_PATH}
+            fill="none"
+            stroke={SAND}
+            stroke-width={TV_STROKE}
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </i>
       {SEEN.map((tooth) => (
         <i
           class={styles.tooth}

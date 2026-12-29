@@ -21,7 +21,7 @@
   position: absolute;
   top: 50%;
   left: 50%;
-  margin: -200px 0 0 -560px;
+  margin: -200px 0 0 -655px;
   font-size: 100px;
 
   /* Drawn already, so that nothing has to be painted when it starts to move. */

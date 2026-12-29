@@ -220,7 +220,7 @@
   "sadu.samsung": "{{brand}}",
   "sadu.weatherPending": "Waiting for weather data",
   "sadu.homeDates": "Show both dates",
-  "sadu.brand": "Samhan",
+  "sadu.brand": "Samhan TV",
   "sadu.sourceHold": "Hold OK on a source to pin it to Home or take it away",
   "sadu.lockedSettings": "Locked for now · needs setup and a link to the Sadu home first",
   "sadu.homeFull": "Home is full · 8 items at most, remove one to add another",
@@ -784,5 +784,15 @@
   "cameras.zoneHint": "“The street in front” tells you of everybody who passes or stops in your street, and leaves out the far one at the top of the picture. It is changed in the recorder itself, and changed back from here.",
   "cameras.zoneOwn": "Drawn in the recorder with another program. Choosing here replaces it.",
   "cameras.zoneFar": "No alerts from here",
-  "cameras.soon": "It plays once the recorder closes its file, mostly within an hour"
+  "cameras.soon": "It plays once the recorder closes its file, mostly within an hour",
+  "day.fajr": "Dawn",
+  "day.fajrText": "Your prayers to the second, for your own city.",
+  "day.noon": "Noon",
+  "day.noonText": "The weather and your apps on one page.",
+  "day.maghrib": "Sunset",
+  "day.maghribText": "Your teams and their results as they come.",
+  "day.hail": "Welcome to your new screen",
+  "day.go": "Let’s start",
+  "day.am": "am",
+  "day.pm": "pm"
 }

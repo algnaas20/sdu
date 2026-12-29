@@ -209,3 +209,24 @@ test("what he chose by himself or took from another TV is not asked", () => {
   newTv({ saduCity: { name: "أبها" } });
   expect(document.querySelector("[data-team-question]")).not.toBeNull();
 });
+
+test("a slow start: before Home there are no words, and he is asked as soon as there are", () => {
+  const home = document.querySelector("[data-home-content]") as HTMLElement;
+  home.remove();
+  let words = false;
+  const translate = (key: string) => {
+    if (!words) {
+      throw new Error("no words yet");
+    }
+    return key;
+  };
+  question = mountSoundQuestion(document, { ...options, translate } as unknown as Parameters<
+    typeof mountSoundQuestion
+  >[1]);
+  vi.advanceTimersByTime(20_000);
+  expect(dialog()).toBeNull();
+  words = true;
+  document.body.append(home);
+  vi.advanceTimersByTime(1000);
+  expect(dialog()).not.toBeNull();
+});

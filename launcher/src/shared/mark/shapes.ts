@@ -12,9 +12,14 @@ export const DOT = "#ff8a3d";
 export const DOT_CORE = "#ffd08a";
 
 /** The part of the drawing the name fills: the dot may jump over its upper edge. */
-export const NAME_BOX = { left: 262, top: 178, width: 1120, height: 395 } as const;
-/** The letters end where the seen begins. */
+export const NAME_BOX = { left: 72, top: 178, width: 1310, height: 395 } as const;
+/** The letters begin after the small TV and end where the seen begins. */
+export const LETTERS_LEFT = 262;
 export const LETTERS_WIDTH = 780;
+/** «TV», small beside the noon and in the line of the letters (D-159). */
+export const TV_BOX = { left: 72, top: 362, width: 166, height: 104 } as const;
+export const TV_PATH = "M84 375H144M114 375V453M162 375L194 453L226 375";
+export const TV_STROKE = 18;
 export const LETTER_STROKE = 34;
 export const LETTERS = [
   "M1018 399A54 54 0 0 1 964 453H650Q592 453 592 395V196",

@@ -19,7 +19,7 @@ const RETRY_MS = 60 * 1000;
 
 const nextFrame = () => new Promise((resolve) => window.requestAnimationFrame(resolve));
 
-const loadImage = (file: string) =>
+export const loadImage = (file: string) =>
   new Promise<HTMLImageElement>((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);

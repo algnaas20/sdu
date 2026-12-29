@@ -52,7 +52,7 @@ interface Star {
 }
 
 /** A fixed sky of stars: the same every night, denser toward the top. */
-const stars: readonly Star[] = (() => {
+export const stars: readonly Star[] = (() => {
   let seed = 20261224;
   const random = () => {
     seed = (seed * 16807) % 2147483647;
@@ -69,7 +69,7 @@ const stars: readonly Star[] = (() => {
   });
 })();
 
-const glow = (
+export const glow = (
   context: CanvasRenderingContext2D,
   { x, y }: { x: number; y: number },
   radius: number,

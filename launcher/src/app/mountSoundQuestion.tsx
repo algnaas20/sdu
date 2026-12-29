@@ -128,6 +128,16 @@ export const mountSoundQuestion = (document: Document, options: Options) => {
     ask();
   };
   const look = () => {
+    const quiet =
+      !document.hidden &&
+      !greeting.getSnapshot() &&
+      document.querySelector("[data-home-content]") &&
+      !document.querySelector(BUSY);
+    if (!quiet) {
+      // Before Home there are not even words to ask with: a slow TV, or the day of a new one (Day/introduceDay.tsx).
+      timer = window.setTimeout(look, LOOK_MS);
+      return;
+    }
     asked = firstQuestions(settings.getSnapshot(), {
       fresh,
       language: document.documentElement.lang,
@@ -135,18 +145,8 @@ export const mountSoundQuestion = (document: Document, options: Options) => {
       translate,
       zone: Intl.DateTimeFormat().resolvedOptions().timeZone,
     });
-    if (!asked.length) {
-      return;
-    }
-    const quiet =
-      !document.hidden &&
-      !greeting.getSnapshot() &&
-      document.querySelector("[data-home-content]") &&
-      !document.querySelector(BUSY);
-    if (quiet) {
+    if (asked.length) {
       show();
-    } else {
-      timer = window.setTimeout(look, LOOK_MS);
     }
   };
   timer = window.setTimeout(look, FIRST_LOOK_MS);
