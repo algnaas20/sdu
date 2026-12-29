@@ -123,6 +123,27 @@ export const whenCalm = (window: Window, most: number, then: () => void) => {
   };
 };
 
+let uncovering: (() => void) | undefined;
+
+/** The greeting takes the screen: the cameras, which Android draws over the page, wait. */
+export const cover = () => {
+  uncovering?.();
+  uncovering = undefined;
+  greeting.set(true);
+};
+
+/**
+ * The page has taken the greeting away, but a slow TV that has just built Home still shows its last picture for a second
+ * (seen on the G05): the cameras lay over the name then. They come once the page draws evenly again.
+ */
+export const uncover = (window: Window) => {
+  uncovering?.();
+  uncovering = whenCalm(window, CALM_AFTER_MS, () => {
+    uncovering = undefined;
+    greeting.set(false);
+  });
+};
+
 export interface Greeting {
   readonly done: () => void;
   /** Only the ground, until `play`. */
@@ -150,7 +171,7 @@ const greet = (document: Document, { done, held, landed, place }: Greeting) => {
     host,
   );
   document.body.append(host);
-  greeting.set(true);
+  cover();
   const ground = host.firstElementChild as HTMLElement;
   const stage = ground.firstElementChild as HTMLElement;
   const part = (name: string) => host.querySelector<HTMLElement>(`[data-name-part="${name}"]`) as HTMLElement;
@@ -172,7 +193,7 @@ const greet = (document: Document, { done, held, landed, place }: Greeting) => {
     window.removeEventListener("keydown", skip, true);
     render(null, host);
     host.remove();
-    greeting.set(false);
+    uncover(window);
     done();
   };
   const leave = (quick: boolean) => {

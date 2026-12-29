@@ -123,7 +123,7 @@ aerotizen --tv TV_IP launch DclHome001.Home
 
 The install signs Samhan with the owner's certificate. Say: «ثبّتت نظام سمحان وفتحته. شوف الشاشة.»
 
-The first start asks three things: the city, the team, and the sound of the remote. Say: «بيسألك ثلاث أسئلة: مدينتك، وفريقك،
+The first start shows one day over Turaif, sixteen seconds (any key hurries it), then asks three things: the city, the team, and the sound of the remote. Say: «بيسألك ثلاث أسئلة: مدينتك، وفريقك،
 وصوت الريموت. وقّف على كل صوت وتسمعه، واضغط موافق على اللي يعجبك.» Each can be changed later: the city in the gear, the teams
 inside the matches card, the sound under «الشكل والصوت».
 
@@ -246,7 +246,7 @@ are not closed, and the idle screen does not come over other apps.
    SAMSUNG-TUNING.md, section 0, says: in one call, base64-encoded.
 
    ```sh
-   V=2.2.0
+   V=2.3.0
    umask 022; H=/opt/usr/share/sadu-home; T=/tmp/sdu-watcher-install
    G="curl --proto =https --proto-redir =https -fsSLO --max-time 15"
    ls -d /usr/share/dotnet/shared/Microsoft.NETCore.App/6.0.* || { echo "no .NET 6 on this TV: skip the watcher"; exit 1; }

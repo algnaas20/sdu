@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { AWAY_MS, dotAt, mountWelcome, SLEPT_MS, TV_OFF, TV_ON } from "./mountWelcome";
+import { greeting as covered } from "../shared/mark/greeting";
+
+import { AWAY_MS, CALM_AFTER_MS, dotAt, mountWelcome, SLEPT_MS, TV_OFF, TV_ON } from "./mountWelcome";
 
 const HOUR = 60 * 60 * 1000;
 let time = 0;
@@ -19,6 +21,17 @@ const start = (more: Partial<Parameters<typeof mountWelcome>[1]> = {}) => {
   });
 };
 const greeting = () => document.querySelectorAll("[data-welcome]").length;
+/** Every frame says that it came 300 ms after the last one. */
+const drawSlowly = () => {
+  const draw = window.requestAnimationFrame.bind(window);
+  let at = 0;
+  return vi.spyOn(window, "requestAnimationFrame").mockImplementation((then) =>
+    draw(() => {
+      at += 300;
+      then(at);
+    }),
+  );
+};
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -79,6 +92,35 @@ test("the TV was switched on: greets once, also when the page finds out by its c
   time += SLEPT_MS + HOUR;
   document.dispatchEvent(new Event("visibilitychange"));
   expect(greeting()).toBe(1);
+});
+
+test("the cameras come only when the TV draws Home evenly, and a new greeting takes them away again", () => {
+  start();
+  expect(covered.getSnapshot()).toBe(true);
+  // A slow TV: the page is through with the greeting, the screen still shows it.
+  const frames = drawSlowly();
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+  vi.advanceTimersByTime(1000);
+  expect(greeting()).toBe(0);
+  expect(covered.getSnapshot()).toBe(true);
+  window.dispatchEvent(new Event(TV_ON));
+  expect(greeting()).toBe(1);
+  vi.advanceTimersByTime(CALM_AFTER_MS - 500);
+  expect(covered.getSnapshot()).toBe(true);
+  frames.mockRestore();
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+  vi.advanceTimersByTime(800);
+  expect(greeting()).toBe(0);
+  expect(covered.getSnapshot()).toBe(false);
+});
+
+test("a TV that never draws evenly gets its cameras all the same", () => {
+  const frames = drawSlowly();
+  start();
+  document.body.dispatchEvent(new KeyboardEvent("keydown", { bubbles: true }));
+  vi.advanceTimersByTime(500 + CALM_AFTER_MS);
+  expect(covered.getSnapshot()).toBe(false);
+  frames.mockRestore();
 });
 
 test("nothing while something else has the screen", () => {

@@ -1,4 +1,4 @@
-# Samhan («سمحان») for Android TV (guide for the AI assistant)
+# Samhan TV («سمحان TV») for Android TV (guide for the AI assistant)
 
 Until 1.4.0 its name was SDU; the files, the package (`io.github.algnaas20.sdu`) and this repository keep that name.
 **A Sony BRAVIA has a walk-through of its own in part L**: begin there, it sends you back here where the steps are the same.
@@ -14,7 +14,7 @@ for a step that did not come out, for a question of the owner, and for the way b
 2. `adb connect <TV_IP>:5555` (the address: Settings → Network). The TV asks; the owner ticks the box and chooses «Allow».
 3. From the newest release: `sdu-android-<version>.apk` (on a Sony `sdu-sony-<version>.apk`) and its `.sha256`. Compare, then
    `adb install -r <file>` and `adb shell am start -n io.github.algnaas20.sdu/.MainActivity`.
-4. Hand the remote to the owner. Samhan asks four things: city, team, sound, and «أجهّز لك الشاشة؟». After the last one the TV asks once more,
+4. Hand the remote to the owner. A new TV shows one day over Turaif first, sixteen seconds (any key hurries it). Then Samhan asks four things: city, team, sound, and «أجهّز لك الشاشة؟». After the last one the TV asks once more,
    for Samhan itself: tick the box, «Allow».
 5. A line at the bottom says «شاشتك جاهزة، وخفّت». Press Home from inside another app: Samhan comes. **Stop here.** Turn nothing off yourself, grant nothing, set
    nothing: Samhan has made itself the Home, taken its rights, and turned off what the owner chose, by names that were tried, and it does so again

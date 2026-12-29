@@ -1,4 +1,4 @@
-# Samhan («سمحان») for LG (webOS TV): guide for the AI assistant
+# Samhan TV («سمحان TV») for LG (webOS TV): guide for the AI assistant
 
 You are helping the owner of an LG TV put Samhan on it. Talk to the owner in simple Arabic. **Read this part to the owner
 before anything else**, because an LG gives an app less than a Samsung or an Android TV does.
@@ -76,17 +76,17 @@ is for trying, not for keeping. **LG's store** is the way to keep an app; Samhan
    ```
    The second line answers with the model and the webOS version: the TV and the computer know each other now.
 7. Take the two LG files of the newest release from https://github.com/algnaas20/sdu/releases/latest and compare the sha256
-   (on Windows `Get-FileHash`, elsewhere `shasum -a 256`) with what the `.sha256` file says. For 2.2.0:
+   (on Windows `Get-FileHash`, elsewhere `shasum -a 256`) with what the `.sha256` file says. For 2.3.0:
    ```
-   curl -LO https://github.com/algnaas20/sdu/releases/download/v2.2.0/sdu-lg-2.2.0.ipk
-   curl -LO https://github.com/algnaas20/sdu/releases/download/v2.2.0/sdu-lg-2.2.0.ipk.sha256
+   curl -LO https://github.com/algnaas20/sdu/releases/download/v2.3.0/sdu-lg-2.3.0.ipk
+   curl -LO https://github.com/algnaas20/sdu/releases/download/v2.3.0/sdu-lg-2.3.0.ipk.sha256
    ```
 8. Install and open it:
    ```
-   ares-install --device lgtv sdu-lg-2.2.0.ipk
+   ares-install --device lgtv sdu-lg-2.3.0.ipk
    ares-launch --device lgtv io.github.algnaas20.samhan
    ```
-9. The owner answers Samhan's questions with the remote (city, team, sound of the remote). Samhan speaks the TV's language;
+9. First comes one day over Turaif, sixteen seconds (any key hurries it). Then the owner answers Samhan's questions with the remote (city, team, sound of the remote). Samhan speaks the TV's language;
    another is chosen in the gear, «النظام», «متقدم», «اللغة».
 10. Tell the owner three things: Samhan is opened from LG's own row of apps, it is not the Home screen; the hours that are left
     in «Developer Mode»; and to press «EXTEND» there every few weeks, because when they have run out nothing can extend them and

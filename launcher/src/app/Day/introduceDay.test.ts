@@ -82,6 +82,9 @@ test("the first key hurries it to the welcome, the arrows change nothing there, 
   expect(page()).toBeNull();
   expect(calls.landed).toHaveBeenCalledTimes(1);
   expect(calls.done).toHaveBeenCalledTimes(1);
+  // The cameras wait until the page draws evenly without the day.
+  expect(greeting.getSnapshot()).toBe(true);
+  await vi.advanceTimersByTimeAsync(200);
   expect(greeting.getSnapshot()).toBe(false);
   expect(below).not.toHaveBeenCalled();
   document.removeEventListener("keydown", below);

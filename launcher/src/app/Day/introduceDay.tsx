@@ -2,11 +2,10 @@
 import { render } from "preact";
 
 import { createTranslations } from "../../shared/i18n/createTranslations";
-import { greeting } from "../../shared/mark/greeting";
 import { Name } from "../../shared/mark/Name";
 import { glow, stars } from "../../shared/turaif/turaifPainter";
 import { loadImage } from "../../shared/turaif/turaifScene";
-import { CALM_AFTER_MS, CALM_BEFORE_MS, FADE_MS, type Greeting, whenCalm } from "../mountWelcome";
+import { CALM_AFTER_MS, CALM_BEFORE_MS, cover, FADE_MS, type Greeting, uncover, whenCalm } from "../mountWelcome";
 
 import styles from "./Day.module.css";
 import { DAY_SECONDS, type DayMoment, dayMoment, hourAt, LANDS, SKIES } from "./dayTimeline";
@@ -156,7 +155,7 @@ export const introduceDay =
       host,
     );
     document.body.append(host);
-    greeting.set(true);
+    cover();
     const ground = host.firstElementChild as HTMLElement;
     const all = <T extends HTMLElement>(name: string) => Array.from(host.querySelectorAll<T>(`[${name}]`));
     const [clock] = all("data-day-clock");
@@ -197,7 +196,7 @@ export const introduceDay =
       window.removeEventListener("keydown", onKey, true);
       render(null, host);
       host.remove();
-      greeting.set(false);
+      uncover(window);
       done();
     };
     const fade = () => {
