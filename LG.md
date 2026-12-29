@@ -1,9 +1,11 @@
-# SDU for LG (webOS TV): guide for the AI assistant
+# Samhan («سمحان») for LG (webOS TV): guide for the AI assistant
 
-You are helping the owner of an LG TV put SDU on it. Talk to the owner in simple Arabic. **Read this part to the owner
+You are helping the owner of an LG TV put Samhan on it. Talk to the owner in simple Arabic. **Read this part to the owner
 before anything else**, because an LG gives an app less than a Samsung or an Android TV does.
 
-State: made for SDU 1.4.0 and tried in a browser with a made-up TV behind it. **Never tried on a real LG yet.**
+Until 1.4.0 its name was SDU; the files and this repository keep that name.
+
+State: Samhan 2.0.2, tried in a browser with a made-up TV behind it. **Never tried on a real LG yet.**
 
 ## What it is on an LG, and what it is not
 
@@ -11,14 +13,19 @@ LG lets an ordinary app be an app, and nothing more (LG's own pages and staff an
 
 | | On an LG |
 |---|---|
-| Clock, Hijri date, prayer times with the seconds, matches, weather, idle card | yes, while SDU is open |
-| The adhan and the notice at prayer time | only while SDU is open |
-| Row of apps | the ones SDU knows by name and the TV says it has (`webosApps.ts`). LG gives no list, and may refuse to open them |
-| HDMI and live TV | only if this TV opens them for an app; if not, they are not shown |
+| Clock, Hijri date, prayer times with the seconds, matches, weather, idle card, night calm | yes, while Samhan is open |
+| The questions of the first start, the settings inside each card, Samhan's keyboard on its own pages | yes |
+| The adhan and the notice at prayer time | only while Samhan is open, and its settings offer no more than that |
+| Quran radio | yes, while Samhan is open; it stops when another app opens |
+| The guests' Wi-Fi as a code for their phones | yes |
+| Row of apps | the ones Samhan knows by name and the TV says it has (`webosApps.ts`). LG gives no list, and may refuse to open them |
+| HDMI and live TV | only if this TV opens them for an app; if not, they are not shown. LG does not say what hangs on a plug |
 | Being the Home screen, opening when the TV turns on, the Home key | **no** |
-| SDU's settings menu, volume bar and keyboard over other apps, picture mode | **no** |
-| Security cameras | not yet |
-| Updating itself | **no**: a new version comes from the computer |
+| Samhan's settings menu, volume bar and keyboard over other apps, picture mode, turning the TV off | **no** |
+| The notice of a goal over what is watched | **no** |
+| Security cameras | **no**: a page cannot read the recorder's stream, and nothing was made for it on an LG |
+| Copying the settings from another TV | **no**: that goes through a small service that an LG does not have |
+| Updating itself | **no**: Samhan says that there is a new version, and it comes from the computer |
 
 Do not look for ways around these limits and do not change the TV's firmware.
 
@@ -32,7 +39,7 @@ smaller to fit; that was never seen on one.
 LG has two ways. **Developer Mode** is LG's way to try an app: it needs a free LG developer account, lasts for a number
 of hours that the TV shows (about 1000 at most in December 2026), can be extended with a button while it still runs, and
 when it ends the TV removes the app. LG says it is for trying, not for keeping. **LG's store** is the way to keep an app;
-SDU is not in it.
+Samhan is not in it.
 
 1. The owner makes an account at https://webostv.developer.lge.com and types the password himself.
 2. On the TV: LG Apps → «Developer Mode» → install, open, sign in, «Dev Mode Status» on. The TV restarts.
@@ -57,13 +64,15 @@ io.github.algnaas20.samhan`, or hold OK on it in LG's own row of apps and delete
 ## What to look at the first time, and to write down
 
 1. `ares-device --system-info --device <name>`: model and webOS version.
-2. Does the whole page fit, and does the mark follow the arrows and the pointer?
-3. Which apps and inputs show in SDU, and does each open? `ares-install --device <name> --list` names the apps of the
+2. Does the whole page fit, and does the mark follow the arrows and the pointer? Leave the pointer lying on a row of the
+   settings and walk on with the arrows: the mark must not jump back to it.
+3. Which apps and inputs show in Samhan, and does each open? `ares-install --device <name> --list` names the apps of the
    developer, `ares-launch --device <name> --running` what runs.
-4. Back on SDU's first page: LG's Home has to come.
-5. Leave it alone for some minutes: SDU's idle card, then LG's own screen saver. Both are right.
-6. Turn the TV off and on, open SDU: are the time and the matches fresh?
-7. Is it smooth? If not: SDU's settings → «النظام والتحديث» → «وضع الأداء».
+4. Back on Samhan's first page: LG's Home has to come.
+5. Leave it alone for some minutes: Samhan's idle card, then LG's own screen saver. Both are right.
+6. Turn the TV off and on, open Samhan: are the time and the matches fresh?
+7. The Quran radio: does it sound, and does it go on under the idle card?
+8. Is it smooth? If not: Samhan's settings → «النظام» → «متقدم» → «وضع الأداء».
 
 ## Building it yourself
 
