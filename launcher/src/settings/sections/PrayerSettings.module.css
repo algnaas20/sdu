@@ -12,12 +12,12 @@
   white-space: nowrap;
 
   strong {
-    font-size: 20px;
+    font-size: 24px;
     font-weight: 500;
   }
 
   small {
-    font-size: 17px;
+    font-size: 24px;
     opacity: 0.82;
   }
 }

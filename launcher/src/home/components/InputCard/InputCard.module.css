@@ -68,7 +68,7 @@
 }
 
 .subtitle {
-  font-size: 21px;
+  font-size: 24px;
   font-weight: 400;
   color: var(--input-subtitle-text);
   margin-top: 4px;
@@ -86,7 +86,7 @@
   border-radius: 12px;
   background: var(--input-status-surface);
   color: var(--input-status-text);
-  font: 600 12px/1.1 var(--font-ui, "SamsungOne", "Roboto", Arial, sans-serif);
+  font: 600 24px/1.1 var(--font-ui, "SamsungOne", "Roboto", Arial, sans-serif);
   letter-spacing: 0.45px;
   white-space: nowrap;
   pointer-events: none;
@@ -177,7 +177,7 @@
     right: 16px;
     padding: 4px 12px;
     border-radius: 16px;
-    font-size: 20px;
+    font-size: 24px;
     letter-spacing: 0;
   }
 

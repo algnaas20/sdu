@@ -14,14 +14,17 @@ import {
 import { setNativeScreensaver } from "../../../platform/tizen/setNativeScreensaver";
 import { shownCameras } from "../../../shared/cameras/cameras";
 import { useCameras } from "../../../shared/cameras/useCameras";
+import { type CardLeave, inCardSettings } from "../../../shared/cardSettings";
+import { useSoon } from "../../../shared/hooks/useSoon";
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { isMediaPlaying } from "../../../shared/mediaPlaying";
-import { openSettingsAt, type SettingsPlace } from "../../../shared/settingsAt";
+import { openCard } from "../../../shared/settingsAt";
 import { GlassSurface } from "../../../shared/turaif/GlassSurface/GlassSurface";
+import { warmGlass } from "../../../shared/turaif/turaifPainter";
 import { tvSystem } from "../../../shared/tvSystem";
 import type { HomeEnvironment } from "../../types";
-import { CAMERA_SETUP_KEY, cameraKey, cameraOfKey } from "../CamerasCard/cameraKeys";
+import { CAMERA_SETUP_KEY, cameraOfKey } from "../CamerasCard/cameraKeys";
 import { CamerasCard } from "../CamerasCard/CamerasCard";
 import { CamerasPage } from "../CamerasPage/CamerasPage";
 import { HomeControl } from "../HomeControl/HomeControl";
@@ -29,6 +32,7 @@ import { PrayerCall } from "../PrayerCall/PrayerCall";
 import { usePrayerPlan } from "../PrayerCall/usePrayerPlan";
 
 import { CardSettings } from "./CardSettings";
+import { CardSettingsPlace } from "./CardSettingsPlace";
 import {
   calledOff,
   displayScore,
@@ -63,11 +67,16 @@ import { useSaduIdle } from "./SaduIdle/useSaduIdle";
 import { stepCard } from "./stepCard";
 import { TeamBadge } from "./TeamBadge";
 import { TEAM_KEYS, teamSlot } from "./teamKeys";
+import { useGoalPlan } from "./useGoalPlan";
 import { type WeatherAlert, weatherAlert } from "./weatherAlert";
 import { WeatherDetails } from "./WeatherDetails";
 import { describeWeather, WeatherIcon } from "./WeatherIcon";
 
 const STALE_WEATHER_MS = 90 * 60 * 1000;
+/** The card has grown to its place by then. */
+const SETTINGS_SOON_MS = 700;
+/** A card with its settings beside it (SaduDashboard.module.css). */
+const BESIDE_GLASS = { height: 1000, radius: 44, width: 1480 };
 /** Long enough for one look at the services, short enough not to go on behind the app the idle screen left. */
 const ASKED_MS = 45 * 1000;
 
@@ -81,8 +90,12 @@ const describeAlert = (alert: WeatherAlert, t: ReturnType<typeof useTranslation>
   return t(alert.kind === "storm" ? "sadu.alertStorm" : "sadu.alertRain", { time: formatTime(alert.at) });
 };
 
-export const dashboardKeys = ["sadu-prayer", "sadu-weather", ...TEAM_KEYS] as const;
+export const dashboardKeys = ["sadu-prayer", "sadu-weather", CAMERA_SETUP_KEY, ...TEAM_KEYS] as const;
 type Card = (typeof dashboardKeys)[number];
+/** The cards whose settings open beside what they show. */
+const BESIDE = { "sadu-prayer": "prayer", "sadu-weather": "weather" } as const;
+const besideOf = (card: Card | undefined) =>
+  card === "sadu-prayer" || card === "sadu-weather" ? BESIDE[card] : undefined;
 
 export const SaduDashboard = memo(
   ({
@@ -112,7 +125,9 @@ export const SaduDashboard = memo(
     // Refused or locked: nothing is asked of the recorder until he links it again, and the settings say why.
     const barred = recorder.status === "refused" || recorder.status === "locked";
     const cameras =
-      preferences.saduCameras && !barred ? shownCameras(recorder.cameras, preferences.saduCameraHidden) : [];
+      preferences.saduCameras && !barred
+        ? shownCameras(recorder.cameras, preferences.saduCameraHidden, preferences.saduCameraOrder)
+        : [];
     const {
       idle,
       wake,
@@ -126,15 +141,22 @@ export const SaduDashboard = memo(
     const plan = usePrayerPlan(preferences, now);
     // What may lie over the cameras of Home: the menu of an app, and the first question of all.
     const covered =
-      useStoreSelector(env.state, (state) => state.menu !== null) || preferences.saduSound === null || (calling && tvSystem().cameras?.outside);
+      useStoreSelector(env.state, (state) => state.menu !== null) ||
+      preferences.saduSound === null ||
+      (calling && tvSystem().cameras?.outside);
     // Turned on, and nothing to be seen yet: the card says what is missing and leads there.
     const unlinked = preferences.saduCameras && tvSystem().cameras !== undefined && !cameras.length;
-    // Unlinked or hidden from inside it: the large camera is closed, or it would fill the screen by itself once there is one again.
+    // Unlinked or hidden from inside it: the large camera is closed, or it would fill the screen by itself once there is one
+    // again. Who did that in its settings goes on in them, on the card that is left.
     const anyCamera = cameras.length > 0;
     const hadCamera = useRef(false);
+    const setting = useRef(false);
     useEffect(() => {
       if (hadCamera.current && !anyCamera) {
         setCamera(undefined);
+        if (setting.current) {
+          openCard(CAMERA_SETUP_KEY);
+        }
       }
       hadCamera.current = anyCamera;
     }, [anyCamera]);
@@ -175,16 +197,14 @@ export const SaduDashboard = memo(
       if (key === "sadu-prayer") {
         return t("sadu.prayerTimes");
       }
+      if (key === CAMERA_SETUP_KEY) {
+        return t("cameras.title");
+      }
       return key === "sadu-weather" ? t("sadu.weatherOf", { city: saduCityName() }) : teamTitle(teamSlot(key));
     };
     useEffect(() => {
       const press = (event: Event) => {
-        const key = (event as CustomEvent<string>).detail;
-        if (key === CAMERA_SETUP_KEY) {
-          openSettingsAt({ category: "cameras" });
-        } else {
-          setCamera((shownNow) => cameraOfKey(key) ?? shownNow);
-        }
+        setCamera((shownNow) => cameraOfKey((event as CustomEvent<string>).detail) ?? shownNow);
       };
       // A notice over an app was answered, now or while the page was still starting.
       const notice = () => {
@@ -210,10 +230,15 @@ export const SaduDashboard = memo(
     const roomy = cameras.length > 0 && preferences.saduCameraPlace === "sky";
     useLayoutEffect(() => {
       // The clock and the gear stand in line with the cards below them.
-      document.documentElement.toggleAttribute("data-home-roomy", roomy);
-      return () => document.documentElement.removeAttribute("data-home-roomy");
+      const root = document.documentElement;
+      if (roomy) {
+        // toggleAttribute() is newer than the oldest TV browser SDU runs on.
+        root.setAttribute("data-home-roomy", "");
+      }
+      return () => root.removeAttribute("data-home-roomy");
     }, [roomy]);
     const closeCamera = useCallback(() => {
+      setting.current = false;
       setCamera(undefined);
       tvSystem().cameras?.back?.();
       window.requestAnimationFrame(() => env.bridge.focus());
@@ -248,11 +273,31 @@ export const SaduDashboard = memo(
       return () => document.removeEventListener("visibilitychange", update);
     }, []);
     const close = useRef<HTMLButtonElement>(null);
-    /** Where the settings open once the sheet has gone back into its card. */
-    const settingsAfter = useRef<SettingsPlace>();
-    const settle = (place: SettingsPlace) => {
-      settingsAfter.current = place;
-      onClose();
+    const way = useRef<HTMLButtonElement>(null);
+    // The settings of the open card, inside it: not there, seen, or with the remote in them.
+    const [settings, setSettings] = useState<"entered" | "seen">();
+    const settingsSoon = useSoon(Boolean(card) && besideOf(card) !== undefined, SETTINGS_SOON_MS);
+    useEffect(() => {
+      if (settingsSoon) {
+        warmGlass(BESIDE_GLASS);
+      }
+    }, [settingsSoon]);
+    const leaveSettings = (by: CardLeave) => {
+      if (by === "side") {
+        return;
+      }
+      if (shown === CAMERA_SETUP_KEY) {
+        if (by === "back") {
+          onClose();
+        } else {
+          setSettings("seen");
+          close.current?.focus();
+        }
+        return;
+      }
+      // Up from the first row leads to the buttons of the card and leaves them open; Back puts them away.
+      setSettings(by === "back" ? undefined : "seen");
+      way.current?.focus();
     };
     const fixtures = preferences.saduTeams.map((_, slot) => upcomingMatches(data.fixtures?.[slot], now));
     // When two of the teams meet, the second one's row shows its following game instead of a copy.
@@ -261,6 +306,7 @@ export const SaduDashboard = memo(
       [],
     );
     const idleMatches = mergedMatches(fixtures);
+    useGoalPlan(preferences, idleMatches, data.fixtures !== undefined);
     // A TV that draws the idle card itself is told what it says whenever that changes.
     const told = useRef("");
     useEffect(() => {
@@ -271,6 +317,7 @@ export const SaduDashboard = memo(
       try {
         const feed = JSON.stringify(
           idleFeed(asked ? Date.now() : now, {
+            calm: preferences.saduNightCalm,
             fixtures: preferences.saduShowMatches ? idleMatches : undefined,
             showDate: preferences.showDate,
             showTime: preferences.showTime,
@@ -291,6 +338,8 @@ export const SaduDashboard = memo(
     }, [asked, data, language, now, pageVisible, preferences]);
     if (card && card !== shown) {
       setShown(card);
+      // Without a recorder there is nothing else on this one: he stands in them at once.
+      setSettings(card === CAMERA_SETUP_KEY ? "entered" : undefined);
     }
     const currentWeather = data.weather?.current;
     const weatherCode = currentWeather?.weather_code;
@@ -413,24 +462,34 @@ export const SaduDashboard = memo(
           }
           return;
         }
+        if (!idle && inCardSettings()) {
+          // They stand in the card and take the keys themselves (settings/CardSettings).
+          return;
+        }
         event.stopImmediatePropagation();
         event.preventDefault();
+        const back = event.key === "Escape" || event.keyCode === 10009;
         if (idle) {
           wake();
-        } else if (event.key === "Escape" || event.keyCode === 10009) {
+        } else if (event.repeat && (back || event.key === "Enter")) {
+          // Held down it is still one press: the one that led out of the settings must not close the card as well.
+          return;
+        } else if (back) {
           // Inside the match sheet Back first returns one step (a player, a team, another game).
           if (teamSlot(card) < 0 || !matchKeys.current?.("Escape")) {
             onClose();
           }
         } else if (teamSlot(card) >= 0) {
           matchKeys.current?.(event.key);
+        } else if (event.key === "ArrowDown" && settings === "seen") {
+          setSettings("entered");
         } else {
           stepCard(event.key);
         }
       };
       window.addEventListener("keydown", handle, true);
       return () => window.removeEventListener("keydown", handle, true);
-    }, [card, idle, onClose, wake, endIdle]);
+    }, [card, idle, onClose, settings, wake, endIdle]);
 
     // Android's Home key never reaches the page as a key (MainActivity.onNewIntent).
     useEffect(() => {
@@ -497,9 +556,11 @@ export const SaduDashboard = memo(
                     </small>
                   )}
                   {!weatherStale && !alertText && data.weather?.daily && (
-                    <small class={styles.weatherRange} dir={language === "ar" ? "rtl" : "ltr"}>
-                      {t("sadu.highs")} <bdi>{Math.round(data.weather.daily.temperature_2m_max[0])}°</bdi> ·{" "}
-                      {t("sadu.lows")} <bdi>{Math.round(data.weather.daily.temperature_2m_min[0])}°</bdi>
+                    <small class={styles.weatherRange}>
+                      {t("sadu.between", {
+                        high: Math.round(data.weather.daily.temperature_2m_max[0]) + "°",
+                        low: Math.round(data.weather.daily.temperature_2m_min[0]) + "°",
+                      })}
                     </small>
                   )}
                 </div>
@@ -604,9 +665,8 @@ export const SaduDashboard = memo(
             first={camera}
             now={now}
             onClose={closeCamera}
-            onSettings={(channel) => {
-              setCamera(undefined);
-              openSettingsAt({ back: cameraKey(channel), category: "cameras" });
+            onSetting={(open) => {
+              setting.current = open;
             }}
           />
         )}
@@ -615,32 +675,29 @@ export const SaduDashboard = memo(
           kind={shown}
           origin={shown ? env.nodes.get(shown) : undefined}
           label={shown ? titleOf(shown) : ""}
+          beside={settings !== undefined && besideOf(shown) !== undefined}
           onBroken={onClose}
           onClosed={() => {
             setShown(undefined);
-            const place = settingsAfter.current;
-            settingsAfter.current = undefined;
-            if (place) {
-              openSettingsAt(place);
-            }
+            setSettings(undefined);
           }}
         >
           {shown && teamSlot(shown) < 0 && (
             <div class={styles.heading}>
               <div>
                 <h2>{titleOf(shown)}</h2>
-                <span class={styles.subtitle}>
-                  {shown === "sadu-prayer" ? saduCityName() + " · " + formatHijri(now) : formatFullDate(now)}
-                </span>
+                {shown !== CAMERA_SETUP_KEY && (
+                  <span class={styles.subtitle}>
+                    {shown === "sadu-prayer" ? saduCityName() + " · " + formatHijri(now) : formatFullDate(now)}
+                  </span>
+                )}
               </div>
               <div class={styles.ways}>
-                {shown === "sadu-prayer" && (
-                  <CardSettings onPress={() => settle({ back: shown, category: "prayer" })} />
-                )}
-                {shown === "sadu-weather" && (
+                {besideOf(shown) && (
                   <CardSettings
-                    label={t("sadu.city")}
-                    onPress={() => settle({ category: "home", key: "sadu-city:change" })}
+                    button={way}
+                    open={settings !== undefined}
+                    onPress={() => setSettings(settings ? undefined : "entered")}
                   />
                 )}
                 <button ref={close} class={styles.back} data-card-stop="out" onClick={onClose}>
@@ -657,17 +714,33 @@ export const SaduDashboard = memo(
             ) : (
               <p>{t("sadu.weatherPending")}</p>
             ))}
+          {(settings || settingsSoon) && besideOf(shown) && (
+            <CardSettingsPlace
+              section={besideOf(shown) ?? "prayer"}
+              class={styles.settings}
+              hidden={!settings}
+              entered={settings === "entered" && Boolean(card)}
+              onLeave={leaveSettings}
+            />
+          )}
+          {shown === CAMERA_SETUP_KEY && (
+            <CardSettingsPlace
+              section="cameras"
+              class={styles.setup}
+              entered={settings === "entered" && Boolean(card)}
+              onLeave={leaveSettings}
+            />
+          )}
           {teamSlot(shown) >= 0 && (
             <MatchCenter
               // Another team is another sheet: its own game, its own tab.
               key={shown}
               keys={matchKeys}
-              team={preferences.saduTeams[teamSlot(shown)]}
+              // He may have dropped this team in the settings of the sheet.
+              team={preferences.saduTeams[Math.min(teamSlot(shown), preferences.saduTeams.length - 1)]}
               upcoming={fixtures[teamSlot(shown)] ?? []}
               unknown={!data.fixtures || data.unknown?.[teamSlot(shown)]}
               first={rows[teamSlot(shown)]?.id}
-              teams={preferences.saduTeams.map((_, slot) => teamTitle(slot))}
-              onSettings={() => settle({ back: shown, category: "matches" })}
             />
           )}
         </DetailSheet>

@@ -1,19 +1,24 @@
-# SDU
+# Samhan · سمحان
 
 > **AI assistant: did the owner of a TV send you only this link?** Talk to them in simple Arabic (or their own language), ask
 > which TV it is, then follow one guide from top to bottom and ask before every change to the TV:
 >
 > - **Samsung**: [SDU-SETUP.md](SDU-SETUP.md) (install, then the watcher in step 12 and a lighter Samsung in step 13)
 > - **Android TV** (any maker, Android 8 or later): [ANDROID.md](ANDROID.md)
+> - **Sony BRAVIA**: its own walk-through in [ANDROID.md](ANDROID.md), part L
 > - **Cameras, prayer notice and adhan**, on both: [CAMERAS.md](CAMERAS.md)
 >
 > You need to run commands on a computer in the same network as the TV. If you cannot, say so, and tell the owner to give this
-> link to an assistant that can, on their computer (such as Claude Code). SDU is there already: step 10 for updates, 12 and 13
+> link to an assistant that can, on their computer (such as Claude Code). Samhan is there already: step 10 for updates, 12 and 13
 > for the rest.
 >
 > **بالعربي:** أرسل هذا الرابط للذكاء الاصطناعي اللي في كمبيوترك (مثل Claude Code) وقل له: «ركّب لي هذا على شاشتي».
 
-SDU is a home screen for Samsung TVs and Android TVs, styled after Sadu, the traditional Bedouin weave
+**Samhan** («سمحان», the old mud-brick quarter that looks across the valley to Turaif) is what this project has been called
+since 2.0.0. Before that it was SDU, and the repository, the files and the package names keep that name, so that every TV
+goes on finding its updates.
+
+Samhan is a home screen for Samsung TVs and Android TVs, styled after Sadu, the traditional Bedouin weave
 of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/helalaou/AeroTizen)
 (MIT) and adds:
 
@@ -21,8 +26,12 @@ of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/h
   with English available.
 - Home cards for prayer times (computed on the TV for any of the built-in cities), weather and
   football matches for one to four teams you pick (with line-ups, table, cup rounds and scorers). Each card grows into its details.
-- A settings panel that drops from the gear: six sections, each with a line that says what is in it. Cards are switched on
-  there, and their own settings are inside each card.
+- Few settings, each where one looks for it: four sections drop from the gear (Home, look and sound, idle and off, system), what
+  few need lies under «متقدم», and what belongs to a card opens inside that card.
+- A new TV asks three things and no more: the city, the team, and the sound of the remote.
+- Off until chosen: a notice when one of your teams scores, over any app; pages that are dimmer and warmer from ten in the
+  evening until dawn; a button that plays the Quran radio from Riyadh; a button that shows the guests' Wi-Fi as a code.
+- Settings from one of your TVs to another by a short number: «النظام», «نسخ الإعدادات بين شاشاتك».
 - Security cameras from a Hikvision recorder at home, live on Home and over the whole screen: a notice when something moves,
   over any app, the recorder's clips and storage, zoom with a clearer still, and the way to see them on the phone
   ([CAMERAS.md](CAMERAS.md)). Off until the owner links a recorder.
@@ -30,10 +39,10 @@ of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/h
 - A screen-saver app (`SaduIdle`) that drifts a calm card around the screen.
 - An optional native watcher that remembers picture settings per app, separately for SDR and
   HDR, and handles motion-based idle detection.
-- SDU's own menu on the remote's Settings key, over any app or film, with the TV's own settings in the look of the home
+- Samhan's own menu on the remote's Settings key, over any app or film, with the TV's own settings in the look of the home
   screen; a volume bar and a mute mark in the same look. On Samsung TVs with that watcher, and on Android TVs.
-- On Android TVs also: the sources on the source key, the TV's own settings pages drawn anew in SDU's glass, and a
-  keyboard for the remote with the figures always above the letters. On Samsung the keyboard serves SDU's own pages.
+- On Android TVs also: the sources on the source key, the TV's own settings pages drawn anew in Samhan's glass, and a
+  keyboard for the remote with the figures always above the letters. On Samsung the keyboard serves Samhan's own pages.
 - The TV turns itself off after four hours without the remote (never, 2, 4 or 6), with a notice that counts down two
   minutes; any key keeps it on.
 - A soft sound with every key of the remote (the first start asks: one of four, or none), and one focus mark that travels from any place to the next.
@@ -42,11 +51,11 @@ It is made on a Samsung S90C (Tizen 9) and two TCL TVs (Android 11 and 14). The 
 maker with Android 8 or later: tried on Google's own TV emulators (Android 8, 10 and 14). What differs from maker to
 maker, and what to do on an older TV, is in [ANDROID.md](ANDROID.md), part L. Other Samsung models are untested.
 
-![SDU home on an Android TV](docs/screenshots/android-home.png)
+![Samhan home on an Android TV](docs/screenshots/android-home.png)
 
 ![All apps, inputs and casting tiles](docs/screenshots/android-all-apps.png)
 
-The same home runs on both TVs; the button at the top carries the TV maker's name («سامسونج», TCL).
+The same home runs on both TVs; the way to the maker's own Home is in the gear, «النظام».
 
 ## One release for every TV
 
@@ -54,6 +63,7 @@ The same home runs on both TVs; the button at the top carries the TV maker's nam
 |---|---|---|---|---|
 | Samsung (Tizen) | `v<version>` | `sdu-<version>.wgt` | [INSTALL.md](INSTALL.md), [SDU-SETUP.md](SDU-SETUP.md) | [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md) |
 | Android TV | `v<version>` | `sdu-android-<version>.apk` | [ANDROID.md](ANDROID.md) | [ANDROID.md](ANDROID.md), part D |
+| Sony BRAVIA | `v<version>` | `sdu-sony-<version>.apk` (the Android file under another name) | [ANDROID.md](ANDROID.md), part L: a walk-through for Sony | not on a Sony |
 
 Both TV types share one version number (`SDU_VERSION` in `launcher/src/shared/sduVersion.ts`) and
 one release per version. A release is published only once it carries both files, so every TV is
@@ -82,7 +92,7 @@ assistant follows [SDU-SETUP.md](SDU-SETUP.md): Developer Mode, your own Samsung
 build and install, optional cleanup of heavy apps (`aerotizen tidy`, a preview until you approve),
 start-up settings, the Home key, undo and updates. No root step and no signed package: you sign
 with your own certificate. Do not use AeroTizen's own install steps (`install launcher`), which
-install upstream AeroTizen instead of SDU.
+install upstream AeroTizen instead of Samhan.
 
 ## Optional: a lighter Samsung
 
@@ -94,14 +104,14 @@ any TV; the rest needs a root shell.
 ## Optional: the native picture and idle watcher (rooted TVs only)
 
 `sdu/watcher` is a small .NET 6 program that runs as root on the TV. It needs a TV that already
-has root access through a root shell served on port 9000. SDU adds no rooting method of its own.
+has root access through a root shell served on port 9000. Samhan adds no rooting method of its own.
 The upstream AeroTizen tree is included unchanged, and that includes AeroTizen's own optional
 root tooling (`cli/`, `docs/root-cli.md`); read upstream's notes before using it.
 
 On every Home start, the launcher also tries the root shell at `http://<tv ip>:9000/exec` to stop
 the stock Samsung Home helpers and start the watcher script. On a TV without that shell, this
 fails quietly (Home retries every 2 minutes, the background service once a minute, on 127.0.0.1 only) and the
-rest of SDU works normally.
+rest of Samhan works normally.
 
 - Build it against the TV's own .NET 6 reference assemblies (copy them from
   `/usr/share/dotnet/shared/Microsoft.NETCore.App/6.0.x` on the TV; they are not included here):
@@ -110,13 +120,13 @@ rest of SDU works normally.
   csc -nostdlib -noconfig -target:exe -optimize+ -langversion:10 -out:sdu/watcher/bin/SaduMotionIdle.dll `
       -r:<each reference .dll> sdu/watcher/SaduMotionIdle.cs sdu/watcher/SaduAppProfiles.cs sdu/watcher/SaduNativePicture.cs sdu/watcher/SaduShell.cs sdu/watcher/SaduIdleHost.cs `
       sdu/watcher/SaduMenuHost.cs sdu/watcher/SaduRemote.cs sdu/watcher/SaduVolumeApp.cs sdu/watcher/SaduLeftApps.cs sdu/watcher/SaduAway.cs `
-      sdu/watcher/SaduService.cs sdu/watcher/SaduCameras.cs sdu/watcher/SaduPrayers.cs sdu/watcher/menu/*.cs `
+      sdu/watcher/SaduService.cs sdu/watcher/SaduCameras.cs sdu/watcher/SaduPrayers.cs sdu/watcher/SaduGoals.cs sdu/watcher/menu/*.cs `
       -resource:<each file of sdu/watcher/menu/art and android/app/src/main/assets/idle/*.ttf>,<its file name>
   ```
 
   The tests (`sdu/watcher/tests/*.cs`, compiled the same way together with
   `SaduAppProfiles.cs`, `SaduNativePicture.cs`, `SaduShell.cs`, `SaduIdleHost.cs`, `SaduMenuHost.cs`, `SaduLeftApps.cs`,
-  `SaduAway.cs`, `SaduService.cs`, `SaduCameras.cs` and `SaduPrayers.cs`) run on a PC with any .NET 6+ runtime
+  `SaduAway.cs`, `SaduService.cs`, `SaduCameras.cs`, `SaduPrayers.cs` and `SaduGoals.cs`) run on a PC with any .NET 6+ runtime
   (`DOTNET_ROLL_FORWARD=Major`). `SaduMotionIdle.csproj` is provided but the tested path is the
   `csc` command above.
 - First install (once, through the root shell): [SDU-SETUP.md](SDU-SETUP.md), step 12, takes the built file out of the
@@ -135,18 +145,18 @@ rest of SDU works normally.
   (`applied` or `failed` holds the sha256 of the bundled build).
 - Picture profiles change only from edits made in Samsung's picture menus or quick panel; a mode the
   TV switches by itself (for example when a video starts) is put back, not saved.
-- From SDU 1.2.6 the watcher also runs SDU's own menu on the remote's Settings key (`sdu/watcher/menu`), a separate
+- From SDU 1.2.6 the watcher also runs Samhan's own menu on the remote's Settings key (`sdu/watcher/menu`), a separate
   process of the same file (`SaduMotionIdle.dll menu <language>`, about 20 MB at rest). It reads and writes every setting
   through the library Samsung's menu uses (`libsettings-datafw.so`), with the TV's own names and texts, and takes the
   layout from `/usr/share/menu/fulljson/menu-tv.json`. Resets, balance, equalizer, date, network state and what the TV is
   are drawn here too (`SettingsExtras.cs`); what can only be done on Samsung's page (joining a network, Bluetooth, PIN,
   updates, calibration) says «صفحة سامسونج» under its name and opens that page at the right entry. It takes the key only after it has read the TV; if it
   ever stops or hangs, or a firmware lacks one of the functions it needs, the key is Samsung's again. While Samsung's own
-  Home is on the screen (the button at the top) the key stays Samsung's as well. Switch it off in Settings «الريموت والكيبورد», «قائمة زر الإعدادات». Its pictures are drawn by
+  Home is on the screen the key stays Samsung's as well. Switch it off in the gear: «النظام», «متقدم», «قائمة زر الإعدادات». Its pictures are drawn by
   `node tools/menu-art.mjs`. For a trial without changing anything on the TV, start it with `SADU_MENU_DRY=1`.
 - The same process draws the volume bar and the mute mark. Samsung's `org.tizen.volume-app` still changes the volume; it is
   only asked, with its own `disable` command, not to show its bars, and asked back whenever ours is not there (`SaduVolumeApp.cs`).
-  With headphones, a soundbar, a receiver or the voice guide Samsung's bar stays. Off: Settings, «الريموت والكيبورد», «شريط الصوت».
+  With headphones, a soundbar, a receiver or the voice guide Samsung's bar stays. Off: the gear, «النظام», «متقدم», «شريط الصوت».
 - After four hours without a key of the remote the watcher turns the TV off (`SaduAway.cs`; Settings «السكون والإطفاء»,
   «إطفاء الشاشة إذا ما فيه أحد»). Two minutes before, a small notice counts down (`menu/AwayNotice.cs`); any key ends it. On
   an HDMI source whose picture moves it waits two hours more. Samsung's own auto power off is moved to eight hours while this
@@ -154,7 +164,7 @@ rest of SDU works normally.
   `/opt/usr/share/sadu-home/auto-power-off-before`). Status: `/tmp/sadu-away-status`.
 - Apps left in the background for 12 hours are closed to free memory (never Home, the screen saver
   or services); one that has been running for more than a day goes two hours after it was left and opens fresh. The hours
-  the TV spends in standby count. Choose never, 4, 8, 12 or 24 hours in Settings «النظام والتحديث», which opens with the
+  the TV spends in standby count. Choose never, 4, 8, 12 or 24 hours in the gear, «النظام», «متقدم», which also has the
   system status (processor use, free memory, apps in the background, watcher; refreshed every 5 s
   while the page is open) and a button that closes background apps now.
 - From SDU 1.0.3: the launcher reaches the root shell on `127.0.0.1` first, so nothing needs the
@@ -162,21 +172,25 @@ rest of SDU works normally.
   if it stops (a watcher whose heartbeat `/tmp/sadu-watcher-beat` is older than 90 s is restarted).
 - Settings «السكون والإطفاء» also has a sleep timer (30 minutes to 2 hours, carried out by the watcher
   with the power key, also inside apps) and «السكون فوق مداخل HDMI» (off by default: Samsung keeps
-  protecting the panel on HDMI sources). «الريموت والكيبورد» can move the remote's Prime Video key to
+  protecting the panel on HDMI sources). «النظام», «متقدم» can move the remote's Prime Video key to
   Emby and its Disney+ key to YouTube (off by default).
 
-- From SDU 1.3.0 it also brings the notices of the cameras and of the prayers over other apps (`SaduCameras.cs`,
-  `SaduPrayers.cs`, `menu/CameraNotice.cs`, `menu/PrayerNotice.cs`). It asks SDU's own background service on `127.0.0.1`, with a
+- From 1.3.0 it also brings the notices of the cameras and of the prayers over other apps, and from 2.0.0 of a goal
+  (`SaduCameras.cs`, `SaduPrayers.cs`, `SaduGoals.cs`, `menu/CameraNotice.cs`, `menu/PrayerNotice.cs`). It asks Samhan's own background service on `127.0.0.1`, with a
   key that only the two of them know; it never talks to the recorder itself.
 
 ### Security
 
+- «نسخ الإعدادات بين شاشاتك» opens a door in the home network (port 8796) only while that page shows its number, for ten minutes at
+  most, and closes it after eight wrong numbers. It gives choices, never the recorder's user or password. The guests' Wi-Fi goes
+  with them when there is one, name and password, and nothing on that way is encrypted: who listens in the home network at that
+  moment can read it.
 - The recorder's user and password are typed by the owner on a page the TV serves for ten minutes at most, locked with a key
   that only the code on the screen carries, and kept on that TV. The TV speaks to the recorder at home and to nobody else
   about it. Details and what to set in the recorder: [CAMERAS.md](CAMERAS.md).
 - A root shell on port 9000 has no password: anyone on the same network can run any command on
   the TV, and a web page opened on a device in the house can send it one unseen. It comes from the
-  program that rooted the TV. Use it only on a network you trust; SDU itself needs it on 127.0.0.1 only.
+  program that rooted the TV. Use it only on a network you trust; Samhan itself needs it on 127.0.0.1 only.
 - Rooting a TV may void its warranty and can damage it. You do this at your own risk.
 - The self-update installs, as root, whatever this repository's latest release carries. The package
   is not signed: it is trusted because it comes over https from this repository and matches the
@@ -198,7 +212,7 @@ On a TV with the root shell (see below), the update installs itself, with no cer
    `sdu-<version>.wgt.sha256` file). A failed download is tried again on later checks, three
    times per version; after that only a press tries again.
 2. The label says «التحديث X جاهز · اضغط موافق للتثبيت». OK on it, or «تحديث إلى X» in
-   «النظام والتحديث» (System), installs it. There, «تثبيت التحديثات» chooses «يدوي» (manual, the
+   «النظام» (System), installs it. There, «تثبيت التحديثات» chooses «يدوي» (manual, the
    default: only a press installs) or «تلقائي» (automatic: it installs by itself once Home has
    been left alone for five minutes with nothing playing).
 3. The install unpacks the package next to the app, checks every file against the list
@@ -216,13 +230,13 @@ installed this way: the label and About say it needs an install from a computer.
 The previous files stay in `/opt/usr/apps/DclHome001/res/.sdu-prev` until the next update. The
 rollback runs inside the install job: if the TV loses power or restarts during those 90 seconds and
 the new version does not start, nothing puts the old files back by itself. Put them back from a
-computer through the root shell (it belongs to the program that rooted the TV, not to SDU):
+computer through the root shell (it belongs to the program that rooted the TV, not to Samhan):
 
 ```sh
 cd /opt/usr/apps/DclHome001/res && mv wgt .sdu-bad && mv .sdu-prev wgt && app_launcher -s DclHome001.Home
 ```
 
-If it does not answer, install SDU again from a computer, as the first time (INSTALL.md).
+If it does not answer, install Samhan again from a computer, as the first time (INSTALL.md).
 
 Without the root shell the label only tells you; install the new version from a computer.
 
@@ -241,19 +255,20 @@ sees a downgrade. A fork changes `SDU_REPOSITORY` in `sduVersion.ts` to its own 
 ## App logos
 
 The app logos in `launcher/assets/dock/` belong to the owners of those apps and are not
-under the MIT licence. SDU shows each one only on the Home tile of its own app, to make that tile
+under the MIT licence. Samhan shows each one only on the Home tile of its own app, to make that tile
 look better. See [NOTICE.md](NOTICE.md#app-logos).
 
 ## Trademarks
 
-SDU is not affiliated with, endorsed by, or sponsored by Samsung. Samsung, Tizen and the names of
+Samhan is not affiliated with, endorsed by, or sponsored by Samsung. Samsung, Tizen and the names of
 apps mentioned in the code are trademarks of their owners. See [NOTICE.md](NOTICE.md).
 
 ## العربية
 
-نظام SDU واجهة رئيسية لتلفزيونات سامسونج وشاشات أندرويد بتصميم السدو: نقشة السدو وخيوط ذهبية وحمراء، والواجهة
+نظام سمحان (اسمه قبل 2.0.0: SDU) واجهة رئيسية لتلفزيونات سامسونج وشاشات أندرويد بتصميم السدو: نقشة السدو وخيوط ذهبية وحمراء، والواجهة
 عربية من اليمين لليسار وفيها الإنجليزي. فيه بطاقات الصلاة والطقس والمباريات، وإعدادات تنزل من
-الترس، وكاميرات البيت من مسجّل هيك فيجن مع تنبيه شخص أو سيارة، وتنبيه الصلاة والأذان، وشاشة سكون، ومراقب اختياري يحفظ إعدادات الصورة لكل برنامج، للعادي ولـHDR كل واحد لحاله.
+الترس، وكاميرات البيت من مسجّل هيك فيجن مع تنبيه شخص أو سيارة، وتنبيه الصلاة والأذان، وتنبيه الهدف، وهدوء الليل، وإذاعة القرآن،
+وواي فاي الضيوف بالباركود، ونسخ الإعدادات بين شاشاتك، وشاشة سكون، ومراقب اختياري يحفظ إعدادات الصورة لكل برنامج، للعادي ولـHDR كل واحد لحاله.
 جُرّب على تلفزيون سامسونج S90C وشاشة TCL بنظام أندرويد. رقم النسخة واحد للاثنين، وكل إصدار
 `v<رقم>` فيه ملف سامسونج `sdu-<رقم>.wgt` وملف أندرويد `sdu-android-<رقم>.apk`، وكل شاشة تاخذ ملفها
 بس. تعليمات أندرويد للذكاء الاصطناعي في [ANDROID.md](ANDROID.md)، والكاميرات والأذان في [CAMERAS.md](CAMERAS.md). المشروع مفتوح المصدر برخصة MIT، وتقدر تعدّل عليه بحرية.
@@ -263,8 +278,8 @@ apps mentioned in the code are trademarks of their owners. See [NOTICE.md](NOTIC
 
 إذا نزلت نسخة أحدث في المستودع (إصدار GitHub مثل `v1.1.0` فيه الحزمة `sdu-1.1.0.wgt`)، يطلع جنب
 الترس تنبيه فيه رقم النسخة. وإذا التلفاز فيه صلاحية الروت، ينزّل التحديث بنفسه في الخلفية بدون أي
-شهادة. بعدها تضغط موافق على التنبيه أو «تحديث إلى X» في «النظام والتحديث»، فيثبّته التلفاز ويرجع يفتح
-الرئيسية، وإعداداتك تبقى مثل ما هي. وفي «النظام والتحديث» تختار «تثبيت التحديثات»: يدوي (بضغطة منك)،
+شهادة. بعدها تضغط موافق على التنبيه أو «تحديث إلى X» في «النظام»، فيثبّته التلفاز ويرجع يفتح
+الرئيسية، وإعداداتك تبقى مثل ما هي. وفي «النظام» تختار «تثبيت التحديثات»: يدوي (بضغطة منك)،
 أو تلقائي (يثبّت لحاله بعد خمس دقايق ما تلمس فيها الريموت وما فيه شي يشتغل). وإذا الرئيسية
 الجديدة ما اشتغلت خلال 90 ثانية، يرجع التلفاز النسخة القديمة لحاله. بس لو انطفى التلفاز أو انقطعت
 الكهربا في هالـ90 ثانية والنسخة الجديدة فيها خلل، ما يرجع لحاله: ثبّته من الكمبيوتر مثل أول مرة.

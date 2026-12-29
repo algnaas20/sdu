@@ -1,4 +1,4 @@
-import { Activity, AppWindow, Gauge, SlidersHorizontal } from "lucide-preact";
+import { Activity, AppWindow, Cable, Gauge, SlidersHorizontal } from "lucide-preact";
 import { useEffect, useState } from "preact/hooks";
 
 import { freeSaduMemory, readSaduHealth } from "../../platform/tizen/saduMaintenance";
@@ -90,8 +90,7 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
   const samsung = tvSystem().samsungFeatures;
   return (
     <>
-      {/* First on the page: on the TV a status at the bottom wrapped below the panel's edge, out of reach. */}
-      <SettingsGroup>
+      <SettingsGroup label={t("sadu.systemHealth")}>
         <SettingsField
           title={t("sadu.systemHealth")}
           icon={Activity}
@@ -134,6 +133,19 @@ export const SystemSettings = ({ settings, actions, active }: SettingsSectionPro
                 label={t("sadu.appProfiles")}
                 checked={settings.saduAppProfilesEnabled}
                 onChange={actions.setSaduAppProfilesEnabled}
+              />
+            </SettingsField>
+            <SettingsField
+              title={t("sadu.idleOverHdmi")}
+              description={t("sadu.idleOverHdmiHint")}
+              icon={Cable}
+              on={settings.saduIdleOverHdmi}
+            >
+              <SettingsToggle
+                focusKey="sadu-idle-hdmi"
+                label={t("sadu.idleOverHdmi")}
+                checked={settings.saduIdleOverHdmi}
+                onChange={(saduIdleOverHdmi) => environment.settings.update({ saduIdleOverHdmi })}
               />
             </SettingsField>
           </>

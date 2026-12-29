@@ -1,6 +1,6 @@
 const PREFIX = "sadu-camera-";
 /** The card while there is no picture to show yet. */
-export const CAMERA_SETUP_KEY = PREFIX + "setup";
+export const CAMERA_SETUP_KEY = "sadu-camera-setup";
 
 export const cameraKey = (channel: number) => PREFIX + channel;
 

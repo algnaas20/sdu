@@ -81,13 +81,16 @@ afterEach(() => {
 test("reads the SDU repository's latest release and compares it with the SDU version, not the app version", async () => {
   expect(SDU_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
   expect(SDU_LATEST_URL).toBe("https://api.github.com/repos/algnaas20/sdu/releases/latest");
-  release = published("1.10.0");
+  // Newer than this version whatever its number is, and only by the numbers, not by the letters: 2.10.0 after 2.9.0.
+  const [major, minor] = SDU_VERSION.split(".").map(Number);
+  const newer = `${major}.${minor + 10}.0`;
+  release = published(newer);
   const updates = createLauncherUpdates(SDU_VERSION);
   await updates.check();
   expect(opened).toEqual([SDU_LATEST_URL]);
-  expect(updates.getSnapshot()).toMatchObject({ installedVersion: SDU_VERSION, latestVersion: "1.10.0", unread: true });
+  expect(updates.getSnapshot()).toMatchObject({ installedVersion: SDU_VERSION, latestVersion: newer, unread: true });
   updates.acknowledge();
-  expect(updates.getSnapshot()).toMatchObject({ latestVersion: "1.10.0", unread: false });
+  expect(updates.getSnapshot()).toMatchObject({ latestVersion: newer, unread: false });
   updates.dispose();
 });
 

@@ -1,4 +1,5 @@
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
+import { Wait } from "../../../../shared/mark/Wait";
 import { teamName } from "../names";
 import { TeamBadge } from "../TeamBadge";
 
@@ -26,7 +27,11 @@ export const Scorers = ({
   const { t } = useTranslation();
   const [kind, setKind] = useChoice<"assists" | "goals">(choices, "scorers", "goals");
   if (!answer || !(answer.goals.length + answer.assists.length)) {
-    return <p class={styles.note}>{t(failed || answer ? "sadu.centerFailed" : "sadu.centerLoading")}</p>;
+    return failed || answer ? (
+      <p class={styles.note}>{t("sadu.centerFailed")}</p>
+    ) : (
+      <Wait class={styles.note}>{t("sadu.centerLoading")}</Wait>
+    );
   }
   return (
     <>

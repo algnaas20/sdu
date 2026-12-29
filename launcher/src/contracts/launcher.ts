@@ -85,7 +85,10 @@ export interface RemoteKeyHandler {
   keydown(code: number, event: Pick<KeyboardEvent, "preventDefault">): void;
   subscribe?(listener: () => void): () => void;
 }
+export type KeyHandler = (code: number, event: Pick<KeyboardEvent, "preventDefault">) => void;
 export interface SettingsBridge {
+  /** The keys while the remote stands in the settings inside a card of Home. */
+  cardScope?: InputScope;
   close(): void;
   focus(): void;
   inputScope: InputScope;

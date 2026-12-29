@@ -1,5 +1,6 @@
 import {
   calledOff,
+  calmNow,
   displayScore,
   fastingNow,
   formatFullDate,
@@ -73,6 +74,15 @@ const weatherLines = (weather: Weather, at: number, now: number) => {
   ];
 };
 
+const calmHours = (now: number) => {
+  const end = now + DAYS_AHEAD * DAY_MS;
+  const hours: { calm: boolean; until: number }[] = [];
+  for (let at = now; at < end; at = hours[hours.length - 1].until + 1) {
+    hours.push(calmNow(at));
+  }
+  return hours;
+};
+
 const gameLines = (match: Match, now: number) => {
   const teams = matchTeams(match);
   const [home, away] = teams.map(({ team }) => teamName(team.displayName, team.id));
@@ -104,6 +114,8 @@ const gameLines = (match: Match, now: number) => {
 };
 
 export interface IdleFeedInput {
+  /** He wants the night dimmer. */
+  readonly calm?: boolean;
   readonly fixtures?: readonly Match[];
   readonly showDate: boolean;
   readonly showTime: boolean;
@@ -131,6 +143,8 @@ export const idleFeed = (now: number, input: IdleFeedInput) => {
     hour24: input.timeFormat === "24",
     am: language === "ar" ? "ص" : "AM",
     pm: language === "ar" ? "م" : "PM",
+    // The hours in which the card is dimmer still: until each of them it is, or it is not.
+    calm: input.calm ? calmHours(now) : [],
     showDate: input.showDate,
     showTime: input.showTime,
     days: ahead.map((days) => {

@@ -1,3 +1,5 @@
+import { quranRadio } from "../ownTiles/quranRadio";
+
 import { readAdhan } from "./adhanShelf";
 import type { AdhanSound } from "./prayerCall";
 
@@ -10,6 +12,7 @@ export const playAdhan = (
   { ended, went }: { ended(played: boolean): void; went?(part: number): void },
 ) => {
   const sound = new Audio();
+  const speak = quranRadio.hush();
   let over = false;
   let held = "";
   let played = false;
@@ -18,6 +21,7 @@ export const playAdhan = (
       return;
     }
     over = true;
+    speak();
     sound.pause();
     sound.removeAttribute("src");
     sound.load();

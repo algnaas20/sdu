@@ -13,7 +13,8 @@ import type {
 export interface AndroidCameraBridge {
   /**
    * Something the recorder has to be asked for; the answer comes as the event `sdu-camera-answer` with this number.
-   * JSON `{ what: "tunes" | "tune" | "about" | "clips" | "watch" | "clear", channel?, change?, from?, to?, x?, y?, times? }`.
+   * JSON `{ what: "tunes" | "tune" | "about" | "clips" | "watch" | "film" | "clear", channel?, change?, from?, to?, quality?,
+   * rate?, x?, y?, times? }`. `{ what: "live" }` gets none: the clearer picture is no longer wanted.
    */
   cameraAsk(id: number, question: string): void;
   /** Back to the app a notice was answered over. */
@@ -163,10 +164,10 @@ export const createAndroidCameras = (bridge: AndroidCameraBridge): TvCameras => 
   return {
     about: () =>
       ask("about", {}, LONG_MS).then((answer) =>
-        Array.isArray((answer as RecorderAbout | undefined)?.disks) ? (answer as RecorderAbout) : undefined,
+        Array.isArray((answer as RecorderAbout | undefined)?.motions) ? (answer as RecorderAbout) : undefined,
       ),
     clear: (channel, zoom) =>
-      ask("clear", { channel, ...zoom }).then((answer) => (typeof answer === "string" ? answer : undefined)),
+      ask("clear", { channel, ...zoom }, LONG_MS).then((answer) => (typeof answer === "string" ? answer : undefined)),
     clips: (from, to) =>
       ask("clips", { from, to }, LONG_MS).then((answer) => (Array.isArray(answer) ? (answer as CameraEvent[]) : [])),
     outside: true,
@@ -177,7 +178,12 @@ export const createAndroidCameras = (bridge: AndroidCameraBridge): TvCameras => 
       const rows = parse(bridge.cameraEvents());
       return Array.isArray(rows) ? (rows as CameraEvent[]) : [];
     },
+    film: (channel, quality, rate) =>
+      ask("film", { channel, quality, rate }).then(
+        (answer) => (answer as { taken?: unknown } | undefined)?.taken === true,
+      ),
     link: (recorder) => bridge.cameraLink(JSON.stringify(recorder)),
+    live: () => bridge.cameraAsk(++questions, JSON.stringify({ what: "live" })),
     mount(box, wanted) {
       const id = "c" + ++count;
       views.set(id, { box, look: wanted });

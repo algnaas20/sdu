@@ -1,6 +1,6 @@
-# Installing SDU
+# Installing Samhan
 
-SDU is installed from this repository: https://github.com/algnaas20/sdu
+Samhan is installed from this repository: https://github.com/algnaas20/sdu
 
 You need a Samsung TV with Tizen (tested on an S90C, Tizen 9), a Windows, macOS or Linux computer
 on the same network as the TV, and your own Samsung account (it is used to make your own signing
@@ -8,7 +8,7 @@ certificate; nobody else's certificate works on your TV). The assistant installs
 Python 3.10+ on the computer if they are missing.
 
 Give the prompt below to an AI coding assistant on your computer (one that can run commands, such
-as Claude Code). It follows [SDU-SETUP.md](SDU-SETUP.md): it installs SDU, offers to remove heavy
+as Claude Code). It follows [SDU-SETUP.md](SDU-SETUP.md): it installs Samhan, offers to remove heavy
 apps, tunes the TV's start-up settings and the Home key, and asks you before each change.
 
 ## Prompt for the AI assistant
@@ -20,9 +20,9 @@ Talk to me in simple Arabic and ask me before every change to the TV.
 
 ## Lighter Samsung (optional)
 
-[SAMSUNG-TUNING.md](SAMSUNG-TUNING.md) holds every change SDU's maintainer made to Samsung's own
+[SAMSUNG-TUNING.md](SAMSUNG-TUNING.md) holds every change Samhan's maintainer made to Samsung's own
 services on his TV (what was turned off and why, how to check it, how to undo it). Give your
-assistant this prompt after SDU is installed:
+assistant this prompt after Samhan is installed:
 
 ```text
 Read https://github.com/algnaas20/sdu/blob/main/SAMSUNG-TUNING.md and follow it with me step by
@@ -33,14 +33,14 @@ Without a root shell on the TV only its remote steps apply (for example turning 
 
 ## Updates
 
-Every installed SDU reads this repository's latest GitHub Release by itself. It never talks to
+Every installed Samhan reads this repository's latest GitHub Release by itself. It never talks to
 anyone else's computer or TV.
 
 - On a TV with a root shell (advanced; see README "rooted TVs only"): the TV downloads the new
   version from GitHub, checks it, and installs it on OK, or by itself if you choose «تلقائي»
-  (automatic) in Settings > «النظام والتحديث». No certificate is needed for these updates.
+  (automatic) in Settings > «النظام». No certificate is needed for these updates.
 - On any other TV: a label beside the gear tells you a new version is out. Ask your AI assistant:
-  "Update SDU on my TV to the latest release of https://github.com/algnaas20/sdu", and it rebuilds
+  "Update Samhan on my TV to the latest release of https://github.com/algnaas20/sdu", and it rebuilds
   and reinstalls it with your own certificate. Your settings stay.
 
 ## Publishing a new version (maintainers)
@@ -53,7 +53,7 @@ anyone else's computer or TV.
 5. The `Release` workflow (`.github/workflows/release.yml`) builds the package and publishes the
    GitHub Release `v1.0.1` with `sdu-1.0.1.wgt` and `sdu-1.0.1.wgt.sha256`. It refuses a tag that
    is not `v` + `SDU_VERSION`, and it never replaces a release that already exists.
-6. TVs see the new release the next time Home is shown (at most once every 6 hours), or at once from «النظام والتحديث».
+6. TVs see the new release the next time Home is shown (at most once every 6 hours), or at once from «النظام».
 
 To publish an existing tag again after a failed run, open Actions > Release > Run workflow and
 enter the tag.
@@ -67,7 +67,7 @@ add the Android file to it.
 2. `npm run build:android`, then in `android/`: `gradlew assembleRelease` (Gradle 8.9). The release key stays on
    the maintainer's computer (`%USERPROFILE%/.sdu-signing/signing.properties`, or the file named by
    `SDU_SIGNING`), never in this repository or its secrets. Losing it means every Android TV must
-   uninstall and install SDU again, so keep an offline copy.
+   uninstall and install Samhan again, so keep an offline copy.
 3. Rename the APK to `sdu-android-<version>.apk`, write its `sdu-android-<version>.apk.sha256`, and
    attach both to the release `v<version>` (Edit release on GitHub). Android TVs look among the
    repository's last 100 releases for the newest one that has the APK.
@@ -95,8 +95,8 @@ Code). هو يمشي على الدليل `SDU-SETUP.md` خطوة خطوة ويك
 التحديثات تجي من هذا المستودع مباشرة، وما لها علاقة بجهاز أحد ثاني:
 
 - إذا الشاشة فيها صلاحية روت (للمتقدمين): تنزّل التحديث لحالها وتثبّته لما تضغط موافق، أو لحالها
-  إذا اخترت «تلقائي» في الإعدادات ← «النظام والتحديث». وما تحتاج شهادة.
-- غير كذا: يطلع لك تنبيه جنب الترس إن فيه نسخة جديدة. قل للذكاء الاصطناعي: «حدّث SDU على
+  إذا اخترت «تلقائي» في الإعدادات ← «النظام». وما تحتاج شهادة.
+- غير كذا: يطلع لك تنبيه جنب الترس إن فيه نسخة جديدة. قل للذكاء الاصطناعي: «حدّث سمحان على
   شاشتي لآخر إصدار من https://github.com/algnaas20/sdu»، ويثبّته لك من جديد، وإعداداتك تبقى.
 
 ### إصدار نسخة جديدة (لصاحب المستودع)

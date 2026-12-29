@@ -264,6 +264,13 @@
   }
 }
 
+/* The settings of the card fill the place of a page. */
+.settings {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: -10px;
+}
+
 .pageHead {
   display: flex;
   flex: none;
@@ -501,7 +508,7 @@
   > small {
     flex: none;
     color: #ecd4b8;
-    font-size: 23px;
+    font-size: 24px;
   }
 
   > i {
@@ -625,7 +632,7 @@
   small {
     margin: 0 14px;
     color: #ecd4b8;
-    font-size: 22px;
+    font-size: 24px;
   }
 }
 
@@ -762,7 +769,7 @@
 
   > b small {
     margin: 0 8px;
-    font-size: 23px;
+    font-size: 24px;
   }
 
   > time {
@@ -902,7 +909,7 @@
     border-radius: 50%;
     background: #fff;
     color: #1b0f08;
-    font-size: 17px;
+    font-size: 24px;
     font-style: normal;
     line-height: 22px;
   }
@@ -931,7 +938,7 @@
   background: linear-gradient(180deg, #ffdf9a, #e2a438 55%, #c98a22);
   box-shadow: 0 2px 4px #0000004d;
   color: #1d1005;
-  font-size: 23px;
+  font-size: 24px;
   font-style: normal;
   font-weight: 700;
   line-height: 30px;
@@ -980,12 +987,12 @@
   > .player > b {
     width: 40px;
     height: 40px;
-    font-size: 22px;
+    font-size: 24px;
     line-height: 40px;
   }
 
   > .player > span {
-    font-size: 23px;
+    font-size: 24px;
   }
 
   .rating {

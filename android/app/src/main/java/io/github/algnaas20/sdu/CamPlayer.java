@@ -176,7 +176,7 @@ final class CamPlayer implements AutoCloseable {
      * side the second stayed black (Realtek, Android 14), and an app that waits behind Home may still hold it. The small
      * streams ask little of the processor; the large one goes to the hardware.
      */
-    private static String plain(String kind) {
+    static String plain(String kind) {
         for (MediaCodecInfo one : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
             String name = one.getName();
             if (!one.isEncoder() && (name.startsWith("c2.android.") || name.startsWith("OMX.google."))) {

@@ -1,5 +1,5 @@
 import { ChevronDown, ChevronLeft, ChevronUp } from "lucide-preact";
-import { useLayoutEffect, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import { useStore } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
@@ -14,14 +14,17 @@ export const SettingsHelp = () => {
   const navigation = useSettingsNavigationOwner();
   const key = useStore(navigation);
   const [words, setWords] = useState("");
+  const help = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     // Sections and fields say it themselves; here it is only shown, always at the same place.
-    const control = key === undefined ? null : document.querySelector(`[data-key="${key.replace(/["\\]/g, "\\$&")}"]`);
+    // Among the rows of its own panel: the gear and a card may both have a row of this name.
+    const panel = help.current?.parentElement;
+    const control = key === undefined ? null : panel?.querySelector(`[data-key="${key.replace(/["\\]/g, "\\$&")}"]`);
     const about = control?.closest("[data-settings-field]")?.querySelector("[data-settings-heading-description]");
     setWords(about?.textContent ?? "");
   }, [key]);
   return (
-    <div class={styles.help} data-settings-help>
+    <div ref={help} class={styles.help} data-settings-help>
       {words ? (
         <p key={words} class={styles.words}>
           {words}

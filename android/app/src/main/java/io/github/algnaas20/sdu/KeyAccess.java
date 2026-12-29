@@ -91,7 +91,7 @@ final class KeyAccess {
         try {
             service(context, adb, choice.anything() || RemoteKeys.home(context)
                     || CamStore.object(CamStore.read(context, CamStore.CHOICE)).optBoolean("on")
-                    || PrayerWatch.wanted(context));
+                    || PrayerWatch.wanted(context) || GoalWatch.wanted(context));
         } catch (Exception error) {
             failed = error;
         }

@@ -2,19 +2,22 @@ import { randomBytes } from "crypto";
 import type { IncomingMessage, ServerResponse } from "http";
 
 import type { DiagnosticsStorageHost } from "../../diagnostics/service/openDiagnosticsStore";
-import type { CameraChoice, CameraEvent, CameraState } from "../../shared/cameras/cameras";
+import { type CameraChoice, type CameraEvent, CAMERAS_SPEAK, type CameraState } from "../../shared/cameras/cameras";
 import openHomeStore from "../openHomeStore";
 
 import { createAbout } from "./about";
 import { addEvent, caresFor, readEvent, type Seen } from "./events";
+import { createGoals } from "./goals";
 import { openPhone, type Typed, typedOf } from "./phone";
 import { createRecorder, findRecorders, isRecorder, type Recorder, RecorderError } from "./recorder";
+import { openShare, takeShare } from "./share";
 import { keptPath, livePath, openStream } from "./stream";
 
 const CAMERAS_PATH = "/cameras/";
 const LINK_FILE = "sdu-cameras-link.json";
 const KEEP_FILE = "sdu-cameras-keep.json";
 const KEY_FILE = "sdu-cameras-key.txt";
+const GOALS_FILE = "sdu-goals-plan.json";
 const LONGEST = 16 * 1024;
 const FRESH_MS = 5 * 60_000;
 /** A recorder locks a user after a few wrong passwords: one that was refused is hardly ever tried by itself again. */
@@ -31,6 +34,11 @@ const MOST_WAITING = 6 * 1024 * 1024;
 /** An answered notice opens its camera now or not at all. */
 const OPEN_MS = 15_000;
 const HOME_MS = 3000;
+/** So often the recorder's log is read, where the recorder itself tells nobody of a movement. */
+const LOG_MS = 12_000;
+const TELLS_MS = 30 * 60_000;
+/** The watcher asks every half minute, the page while Home is seen: when neither does, the TV is dark. */
+const LISTENS_MS = 90_000;
 const LOG_KEPT = 200;
 const MOST_KEPT = 64 * 1024;
 
@@ -66,6 +74,8 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
   let choice: CameraChoice | undefined;
   let log: readonly CameraEvent[] = [];
   let phone: ReturnType<typeof openPhone> | undefined;
+  let share: Awaited<ReturnType<typeof openShare>>;
+  let shareTurn = 0;
   let revision = 1;
   let waiting: (() => void)[] = [];
   let refreshed = 0;
@@ -73,10 +83,16 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
   let stopEvents: (() => void) | undefined;
   let notice: Notice | undefined;
   let notices: (() => void)[] = [];
+  let goalWaits: (() => void)[] = [];
+  const goals = createGoals(() => {
+    const all = goalWaits;
+    goalWaits = [];
+    all.forEach((answer) => answer());
+  });
   const told: Record<string, number> = {};
   let homeAsked = 0;
-  /** Which way gives the larger stills, once it is known (recorder.ts). */
-  let largeFrom: number | undefined;
+  /** When somebody last wanted to know what the cameras see. */
+  let asked = Date.now();
   let opened: { channel: number; id: number } | undefined;
   let stopped = false;
 
@@ -214,8 +230,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     notices = [];
     all.slice().forEach((answer) => answer());
   };
-  const hear = (xml: string) => {
-    const seen = readEvent(xml);
+  const hear = (seen: Seen | undefined) => {
     if (!seen || !choice || choice.hidden[String(seen.channel)]) {
       return;
     }
@@ -241,12 +256,16 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     for (let tries = 0; mine === turn && recorder; tries++) {
       try {
         const since = Date.now();
-        await createRecorder(recorder).listen(SILENT_MS, hear, (close) => {
-          stopEvents = close;
-          if (mine !== turn) {
-            close();
-          }
-        });
+        await createRecorder(recorder).listen(
+          SILENT_MS,
+          (xml) => hear(readEvent(xml)),
+          (close) => {
+            stopEvents = close;
+            if (mine !== turn) {
+              close();
+            }
+          },
+        );
         tries = Date.now() - since > SILENT_MS ? 0 : tries;
       } catch (error) {
         if (error instanceof RecorderError && error.fault !== "unreachable") {
@@ -262,12 +281,63 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
       await new Promise((resolve) => setTimeout(resolve, wait));
     }
   };
+  /**
+   * A recorder may notice every movement and only write it down: nobody is told unless "Notify Surveillance Center" is set for
+   * it, and that is the owner's to change. Then its log is read, a short question every few seconds.
+   */
+  const readOn = async (mine: number) => {
+    let since = 0;
+    let lookedAt = 0;
+    let tells = false;
+    while (mine === turn && recorder) {
+      let wait = LOG_MS;
+      if (Date.now() - asked > LISTENS_MS) {
+        // What moved meanwhile is in the log and no news any more.
+        since = 0;
+        await new Promise((resolve) => setTimeout(resolve, wait));
+        continue;
+      }
+      try {
+        const asks = createRecorder(recorder);
+        await asks.check();
+        const about = createAbout(asks.ask);
+        if (Date.now() - lookedAt > TELLS_MS) {
+          tells = await about.tells(shown());
+          lookedAt = Date.now();
+        }
+        if (tells) {
+          wait = TELLS_MS;
+        } else {
+          since = since || Date.now() + (await about.ahead());
+          const lines = await about.movedSince(since + 1000);
+          if (!lines) {
+            return;
+          }
+          lines.forEach(({ at, channel, kind }) => {
+            since = Math.max(since, at);
+            if (mine === turn) {
+              hear({ channel, kind });
+            }
+          });
+        }
+      } catch (error) {
+        if (error instanceof RecorderError && error.fault !== "unreachable") {
+          say({ status: error.fault });
+          return;
+        }
+        since = 0;
+        wait = AGAIN_MS[AGAIN_MS.length - 1];
+      }
+      await new Promise((resolve) => setTimeout(resolve, wait));
+    }
+  };
   const watch = () => {
     turn++;
     stopEvents?.();
     stopEvents = undefined;
     if (choice?.on && recorder && !stopped && !barred()) {
       void listen(turn);
+      void readOn(turn);
     }
   };
 
@@ -290,32 +360,36 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     });
     // Each picture: how long, whether it stands on its own (1) and is H.265 (2), when (µs), and the picture.
     let codec = 0;
-    const close = openStream(recorder, from > 0 ? keptPath(channel, from, to) : livePath(channel, query.sharp === "1"), {
-      opened(hevc) {
-        codec = hevc ? 2 : 0;
+    const close = openStream(
+      recorder,
+      from > 0 ? keptPath(channel, from, to) : livePath(channel, query.sharp === "1"),
+      {
+        opened(hevc) {
+          codec = hevc ? 2 : 0;
+        },
+        picture({ data, key: whole, timeUs }) {
+          if (!ready && !whole) {
+            return;
+          }
+          ready = reply.writableLength < MOST_WAITING;
+          if (!ready) {
+            return;
+          }
+          const head = Buffer.alloc(13);
+          head.writeUInt32BE(data.length + 9, 0);
+          head[4] = codec | (whole ? 1 : 0);
+          head.writeDoubleBE(timeUs, 5);
+          reply.write(head);
+          reply.write(data);
+        },
+        ended(error) {
+          if (error instanceof RecorderError && error.fault !== "unreachable") {
+            say({ status: error.fault });
+          }
+          reply.end();
+        },
       },
-      picture({ data, key: whole, timeUs }) {
-        if (!ready && !whole) {
-          return;
-        }
-        ready = reply.writableLength < MOST_WAITING;
-        if (!ready) {
-          return;
-        }
-        const head = Buffer.alloc(13);
-        head.writeUInt32BE(data.length + 9, 0);
-        head[4] = codec | (whole ? 1 : 0);
-        head.writeDoubleBE(timeUs, 5);
-        reply.write(head);
-        reply.write(data);
-      },
-      ended(error) {
-        if (error instanceof RecorderError && error.fault !== "unreachable") {
-          say({ status: error.fault });
-        }
-        reply.end();
-      },
-    });
+    );
     request.on("close", close);
     reply.on("close", close);
   };
@@ -333,6 +407,7 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     ...(opened && Date.now() - opened.id < OPEN_MS ? { open: opened } : {}),
     ...(Date.now() - homeAsked < HOME_MS ? { home: homeAsked } : {}),
     revision,
+    speaks: CAMERAS_SPEAK,
   });
   /** Answers when something is new, or after a while with what is known. */
   const later = (list: (() => void)[], reply: ServerResponse, answer: () => void) => {
@@ -359,7 +434,8 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
 
   const shown = () => state.cameras.filter((camera) => camera.online).map((camera) => camera.channel);
   const command = async (name: string, body: Record<string, unknown>): Promise<unknown> => {
-    const about = recorder && !barred() ? createAbout(createRecorder(recorder).ask) : undefined;
+    const asks = recorder && !barred() ? createRecorder(recorder) : undefined;
+    const about = asks && createAbout(asks.ask, asks.film);
     switch (name) {
       case "choice": {
         const next = body as unknown as CameraChoice;
@@ -374,6 +450,31 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
         void refresh();
         return {};
       }
+      case "goals":
+        // Not a camera, but the same door: Home leaves the games of his teams here.
+        if (!goals.take(body)) {
+          return undefined;
+        }
+        write(GOALS_FILE, JSON.stringify(body));
+        return {};
+      case "give":
+        // His settings for his other TVs; without any the door is closed.
+        share?.close();
+        share = undefined;
+        shareTurn += 1;
+        if (typeof body.settings === "string" && body.settings) {
+          const mine = shareTurn;
+          const door = await openShare(body.settings);
+          if (mine !== shareTurn || stopped) {
+            // He closed the page while it was being opened.
+            door?.close();
+            return { code: "" };
+          }
+          share = door;
+        }
+        return { code: share?.code ?? "" };
+      case "take":
+        return { settings: await takeShare(String(body.code)) };
       case "link":
         return {
           status: await link(typedOf(body)),
@@ -414,20 +515,20 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
         return { clips: about ? await about.clips(shown(), Number(body.from), Number(body.to)) : [] };
       case "watch":
         return { taken: about ? await about.watch(Number(body.channel)) : false };
-      case "tunes":
-        return recorder ? createRecorder(recorder).tunes(Number(body.channel)) : {};
-      case "tune":
+      case "film":
         return {
-          taken: recorder
-            ? await createRecorder(recorder).tune(Number(body.channel), (body.change || {}))
-            : false,
+          taken: asks ? await asks.setFilm(Number(body.channel), Number(body.quality), Number(body.rate)) : false,
         };
+      case "tunes":
+        return asks ? asks.tunes(Number(body.channel)) : {};
+      case "tune":
+        return { taken: asks ? await asks.tune(Number(body.channel), body.change || {}) : false };
       default:
         return undefined;
     }
   };
 
-  [LINK_FILE, KEEP_FILE, KEY_FILE].forEach((file) =>
+  [LINK_FILE, KEEP_FILE, KEY_FILE, GOALS_FILE].forEach((file) =>
     openHomeStore(
       host,
       (store) => {
@@ -444,6 +545,8 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
         };
         if (file === KEY_FILE) {
           write(KEY_FILE, key);
+        } else if (file === GOALS_FILE) {
+          goals.take(parse(text()));
         } else if (file === LINK_FILE) {
           const known = parse(text());
           recorder = known && typeof known.host === "string" ? (known as unknown as Recorder) : undefined;
@@ -477,12 +580,17 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
         // After a while the first question is asked once, not by every picture at the same time.
         void refresh().then(() => live(query, request, reply));
       } else if (name === "state") {
+        asked = Date.now();
         if (Number(query.since) === revision) {
           later(waiting, reply, () => json(reply, { ...read(), events: log }));
         } else {
           json(reply, { ...read(), events: log });
         }
       } else if (name === "notice") {
+        // Without notices the watcher asks all night, only to hear whether he has turned them on.
+        if (choice?.on && choice.alerts !== "off") {
+          asked = Date.now();
+        }
         const answer = () =>
           json(reply, {
             notice,
@@ -497,23 +605,24 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
         } else {
           answer();
         }
+      } else if (name === "goals" && request.method === "GET") {
+        const answer = () => json(reply, goals.answer());
+        goals.heard();
+        if (Number(query.since) === goals.id()) {
+          later(goalWaits, reply, answer);
+        } else {
+          answer();
+        }
       } else if (name === "still" && recorder && !barred()) {
         const asks = createRecorder(recorder);
         const channel = Number(query.channel);
-        (query.large === "1"
-          ? asks.largeStill(channel, largeFrom).then((still) => {
-              largeFrom = still?.from;
-              return still?.body;
-            })
-          : asks.still(channel)
-        )
-          .then(
-            (still) => {
-              reply.writeHead(still ? 200 : 404, { "Content-Type": "image/jpeg", "Cache-Control": "no-store" });
-              reply.end(still);
-            },
-            () => json(reply, {}, 502),
-          );
+        asks.still(channel).then(
+          (still) => {
+            reply.writeHead(still ? 200 : 404, { "Content-Type": "image/jpeg", "Cache-Control": "no-store" });
+            reply.end(still);
+          },
+          () => json(reply, {}, 502),
+        );
       } else {
         const parts: Buffer[] = [];
         let length = 0;
@@ -536,8 +645,10 @@ const startCameras = (host: DiagnosticsStorageHost | null, record: (event: strin
     },
     stop() {
       stopped = true;
+      goals.stop();
       watch();
       phone?.close();
+      share?.close();
     },
   };
 };

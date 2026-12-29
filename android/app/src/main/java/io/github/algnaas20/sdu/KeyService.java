@@ -43,6 +43,14 @@ public final class KeyService extends AccessibilityService {
     private CamWatch cameras;
     private PrayerWatch prayers;
     private PrayerNotice adhan;
+    private int cameraAt;
+    private int adhanAt;
+    private GoalWatch goals;
+    private final Runnable chooseGoals = () -> {
+        if (goals != null) {
+            goals.choose();
+        }
+    };
     private final Runnable choosePrayers = () -> {
         if (prayers != null) {
             prayers.choose();
@@ -102,10 +110,12 @@ public final class KeyService extends AccessibilityService {
         });
         adhan = new PrayerNotice(this);
         prayers = new PrayerWatch(this, this::callToPrayer);
+        goals = new GoalWatch(this, this::tellOfGoal);
         power.start();
         choose();
         cameras.choose();
         prayers.start();
+        goals.choose();
         // By its name: Android 8 and 9 do not know the other way.
         watch = new FileObserver(getFilesDir().getPath(), FileObserver.MOVED_TO) {
             @Override
@@ -123,6 +133,9 @@ public final class KeyService extends AccessibilityService {
                 } else if (PrayerWatch.PLAN.equals(path)) {
                     main.removeCallbacks(choosePrayers);
                     main.postDelayed(choosePrayers, 400);
+                } else if (GoalWatch.PLAN.equals(path)) {
+                    main.removeCallbacks(chooseGoals);
+                    main.postDelayed(chooseGoals, 400);
                 }
             }
         };
@@ -197,6 +210,7 @@ public final class KeyService extends AccessibilityService {
             cameras.stop();
             notice.hide();
             prayers.stop();
+            goals.stop();
             adhan.hide();
             power.stop();
             power = null;
@@ -330,13 +344,29 @@ public final class KeyService extends AccessibilityService {
         if (power == null || !getSystemService(android.os.PowerManager.class).isInteractive()) {
             return;
         }
-        int showing = notice.show(seen.channel, name, seen.kind, power.noticed() || adhan.shown());
+        int showing = notice.show(seen.channel, name, seen.kind, cameraRow());
         if (showing > 0) {
             new Thread(() -> {
                 byte[] still = picture.get();
                 main.post(() -> notice.picture(showing, still));
             }, "sdu-camera-still").start();
         }
+    }
+
+    /** The first place at the corner that the others leave free; the one before the TV goes off has the uppermost. */
+    private int free(int taken) {
+        int row = power.noticed() ? 1 : 0;
+        return row == taken ? row + 1 : row;
+    }
+
+    private int cameraRow() {
+        cameraAt = free(adhan.shown() ? adhanAt : -1);
+        return cameraAt;
+    }
+
+    private int adhanRow() {
+        adhanAt = free(notice.shown() ? cameraAt : -1);
+        return adhanAt;
     }
 
     private void callToPrayer(PrayerWatch.Moment moment) {
@@ -349,7 +379,19 @@ public final class KeyService extends AccessibilityService {
                 || prayers.alerts().equals("except") && !atHome && prayers.quietOver(front)) {
             return;
         }
-        adhan.show(moment, power.noticed() ? 1 : 0);
+        adhan.show(moment, adhanRow());
+    }
+
+    private void tellOfGoal(PrayerWatch.Moment moment) {
+        if (power == null) {
+            return;
+        }
+        boolean atHome = power.dreaming() || front.equals(getPackageName());
+        if (goals.alerts().equals("home") && !atHome
+                || goals.alerts().equals("except") && !atHome && goals.quietOver(front)) {
+            return;
+        }
+        adhan.show(moment, adhanRow());
     }
 
     private void openCamera(int channel) {
@@ -374,7 +416,7 @@ public final class KeyService extends AccessibilityService {
     private void samplePrayer() {
         PrayerWatch.Moment moment = power == null ? null : prayers.sample();
         if (moment != null) {
-            adhan.show(moment, power.noticed() ? 1 : 0);
+            adhan.show(moment, adhanRow());
         }
     }
 
@@ -432,7 +474,10 @@ public final class KeyService extends AccessibilityService {
         } else if (what.equals("camera") && words.length > 2) {
             // As if the recorder had said it: camera <channel> <person|car|motion>.
             int channel = Integer.parseInt(words[1]);
-            main.post(() -> notice.show(channel, "D" + channel, words[2], power.noticed()));
+            main.post(() -> notice.show(channel, "D" + channel, words[2], cameraRow()));
+        } else if (what.equals("goal")) {
+            // As if a team of his had just scored.
+            main.post(() -> tellOfGoal(GoalWatch.moment("هدف! الهلال", "الهلال 2 - 1 النصر", "63'")));
         } else if (what.equals("prayer")) {
             // As if it began now: Home's own button, and a trial from the PC.
             main.post(this::samplePrayer);

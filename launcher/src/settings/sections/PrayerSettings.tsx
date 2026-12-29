@@ -17,6 +17,7 @@ import { SettingsGroup } from "../components/SettingsGroup/SettingsGroup";
 import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps, SettingsServices } from "../types";
 
+import { SaduCityField } from "./home/SaduCityField";
 import { IdlePermission } from "./IdlePermission";
 import styles from "./PrayerSettings.module.css";
 
@@ -44,13 +45,14 @@ const useKept = (adhan: Adhan, wanted: boolean) => {
   return kept;
 };
 
-/** What belongs to the prayer card: the notice, the adhan and the Hijri date. The city is set for all of Home, in the gear. */
+/** What belongs to the prayer card: the notice, the adhan, the city the times go by, and the Hijri date. */
 export const PrayerSettings = ({
   settings,
+  actions,
   active,
   apps,
   describeApp,
-}: Pick<SettingsSectionProps, "settings"> & {
+}: SettingsSectionProps & {
   active: boolean;
   apps: readonly InstalledApp[];
   describeApp: SettingsServices["describeApp"];
@@ -131,6 +133,7 @@ export const PrayerSettings = ({
       </AlertsField>
       {on && homeOnly && <IdlePermission titleKey="sadu.keysAllow" />}
       <SettingsGroup>
+        <SaduCityField settings={settings} actions={actions} active={active} />
         <SettingsField title={t("sadu.hijriShift")} description={t("sadu.hijriShiftHint")} icon={Moon}>
           <ChoiceGroup
             id="sadu-hijri-shift"

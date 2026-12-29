@@ -8,13 +8,12 @@ import type { Translations } from "../shared/i18n/createTranslations";
 import { TranslationContext } from "../shared/i18n/useTranslation";
 import { InputScopeContext } from "../shared/input/context";
 import { createNavigation } from "../shared/navigation/createNavigation";
-import { focusControl } from "../shared/navigation/focusControl";
-import { glideScroll } from "../shared/navigation/glideScroll";
-import { restingPlace } from "../shared/navigation/restingPlace";
-import { onSettingsAt, openCard } from "../shared/settingsAt";
+import { onSettingsAt } from "../shared/settingsAt";
 import { createStore } from "../shared/state/createStore";
 
-import { inGear } from "./layout/categories";
+import { CardSettings } from "./CardSettings/CardSettings";
+import { createCardEnvironment } from "./CardSettings/createCardEnvironment";
+import { followRow } from "./hooks/followRow";
 import { createSettingsBridge } from "./services/createSettingsBridge";
 import { createSettingsInventory } from "./services/createSettingsInventory";
 import { createSettingsServices } from "./services/createSettingsServices";
@@ -47,36 +46,16 @@ export const mountSettings = (
   // Settings always open on the category list: collapse a drawer that was closed while expanded.
   const bridge = createSettingsBridge(view, services, flushSync, Date.now, () => {
     const current = drawer.getSnapshot();
-    if (current.expanded || current.alone) {
-      drawer.set({ category: inGear(current.category) ? current.category : "home", expanded: false });
+    if (current.expanded) {
+      drawer.set({ ...current, expanded: false });
     }
   });
   const categoryMenu = createRef<HTMLDivElement>();
   const categoryContent = createRef<HTMLDivElement>();
   const categoryScroll = createRef<HTMLDivElement>();
-  const navigation = createNavigation((element) => {
-    // A command can restore browser focus without changing the selected key (IME Done).
-    focusControl(element);
-    let scroll = categoryScroll.current;
-    if (!scroll?.contains(element)) {
-      scroll = categoryMenu.current;
-    }
-    if (scroll?.contains(element)) {
-      // In the layout, not on the screen: the panel may still grow out of the gear, or the pane slide.
-      const item = restingPlace(element).place;
-      const clip = restingPlace(scroll).place;
-      const above = item.top - clip.top;
-      const below = above + item.height - clip.height;
-      const pane = scroll.querySelector("[data-section-pane]:not([hidden])");
-      if (below > -30) {
-        glideScroll(scroll, below + 30, pane);
-      } else if (above < 10) {
-        glideScroll(scroll, above - 10, pane);
-      }
-    } else if (root.current) {
-      root.current.scrollTop = Math.max(0, element.offsetTop - 640);
-    }
-  });
+  const navigation = createNavigation((element) =>
+    followRow(element, categoryScroll.current?.contains(element) ? categoryScroll.current : categoryMenu.current),
+  );
   const environment: SettingsEnvironment = {
     settings,
     inventory,
@@ -93,13 +72,12 @@ export const mountSettings = (
     categoryScroll,
     panes: new Map(),
   };
-  // From a card of Home, straight to one row.
-  let card: string | undefined;
-  const stopListening = onSettingsAt(({ back, category, key }) => {
+  const card = createCardEnvironment(environment);
+  // Straight to one section, or to one row of it.
+  const stopListening = onSettingsAt(({ category, key }) => {
     bridge.open();
     bridge.focus();
-    card = back;
-    flushSync(() => drawer.set({ alone: !inGear(category), category, expanded: true }));
+    flushSync(() => drawer.set({ category, expanded: true }));
     // A section that is drawn for the first time now has its rows only from here on.
     navigation.invalidate();
     const row = key ?? navigation.firstKey(environment.panes.get(category));
@@ -108,16 +86,7 @@ export const mountSettings = (
       navigation.focus();
     }
   });
-  const stopWatching = view.subscribe(() => {
-    if (!view.getSnapshot().open && card) {
-      // Through with them: the card he came from is there again.
-      const key = card;
-      card = undefined;
-      window.setTimeout(() => openCard(key), 0);
-    }
-  });
   const home = () => {
-    card = undefined;
     if (bridge.isOpen()) {
       bridge.close();
     }
@@ -126,7 +95,6 @@ export const mountSettings = (
   const dispose = () => {
     window.removeEventListener("sdu-home", home);
     stopListening();
-    stopWatching();
     render(null, mount);
     inventory.dispose();
   };
@@ -136,6 +104,7 @@ export const mountSettings = (
         <InputScopeContext.Provider value={bridge.inputScope}>
           <SettingsProvider environment={environment}>
             <SettingsRoot />
+            <CardSettings environment={card.environment} listen={card.listen} />
           </SettingsProvider>
         </InputScopeContext.Provider>
       </TranslationContext.Provider>,
@@ -156,7 +125,7 @@ export const mountSettings = (
         prewarm();
       }
     }, 5000);
-    return { bridge, dispose };
+    return { bridge: { ...bridge, cardScope: card.scope }, dispose };
   } catch (error) {
     dispose();
     throw error;

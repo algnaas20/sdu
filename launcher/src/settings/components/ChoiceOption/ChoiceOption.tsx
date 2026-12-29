@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 
+import { Sun } from "../../../shared/mark/Sun";
 import text from "../../../shared/styles/text.module.css";
 import { SettingsControl } from "../SettingsControl/SettingsControl";
 
@@ -53,6 +54,11 @@ export const ChoiceOption = ({
         }
       }}
     >
+      {busy && (
+        <span class={styles.busy}>
+          <Sun waiting />
+        </span>
+      )}
       <span
         class={
           styles.label +

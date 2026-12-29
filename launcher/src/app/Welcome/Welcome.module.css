@@ -1,0 +1,31 @@
+/* The greeting when the TV starts. The ground is a layer of its own from the first moment and leaves once; all that moves on
+   it is a small box moved by transform (the project's notes: tv-motion). */
+.ground {
+  position: fixed;
+  z-index: 3000;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  background: #120b07 radial-gradient(circle at 50% 46%, #3a2412, #1c120b 48%, #120b07 78%);
+  transition: opacity 0.42s linear;
+  will-change: opacity;
+
+  &[data-leaving] {
+    opacity: 0.01;
+  }
+}
+
+.stage {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: -200px 0 0 -560px;
+  font-size: 100px;
+
+  /* Drawn already, so that nothing has to be painted when it starts to move. */
+  &[data-waiting] {
+    opacity: 0.01;
+  }
+}

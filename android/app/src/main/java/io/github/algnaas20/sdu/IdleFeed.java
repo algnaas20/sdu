@@ -124,6 +124,12 @@ final class IdleFeed {
         return standing("matches", now);
     }
 
+    /** The quiet hours of the night. */
+    boolean calm(long now) {
+        JSONObject hours = standing("calm", now);
+        return hours != null && hours.optBoolean("calm");
+    }
+
     /** A game is on: the page is asked every minute instead of every ten. */
     boolean live(long now) {
         JSONObject match = match(now);

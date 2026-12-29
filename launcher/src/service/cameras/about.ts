@@ -1,4 +1,4 @@
-import type { CameraEvent, RecorderAbout } from "../../shared/cameras/cameras";
+import type { CameraEvent, CameraEventKind, RecorderAbout, RecorderFilm } from "../../shared/cameras/cameras";
 
 import { blocks, tagOf } from "./recorder";
 
@@ -9,6 +9,7 @@ interface Answer {
   readonly text: string;
 }
 type Ask = (path: string, method?: string, body?: string) => Promise<Answer>;
+type AskFilm = (channel: number) => Promise<RecorderFilm | undefined>;
 
 const DAY_MS = 86_400_000;
 const PAGE = 40;
@@ -21,7 +22,7 @@ const SHORTEST_MS = 1_800_000;
 const USUAL = /^(timing|cmr|manual|schedule|)$/;
 
 /** Sizes in megabytes. */
-export const readDisks = (xml: string): RecorderAbout["disks"] =>
+export const readDisks = (xml: string): NonNullable<RecorderAbout["disks"]> =>
   blocks(xml, "hdd").map((disk) => ({
     capacity: Math.round(Number(tagOf(disk, "capacity")) || 0),
     free: Math.round(Number(tagOf(disk, "freeSpace")) || 0),
@@ -59,6 +60,66 @@ export const readSegments = (xml: string): Segment[] =>
       moved: !USUAL.test((tagOf(item, "metadataDescriptor").toLowerCase().split("/").pop() || "").trim()),
     }))
     .filter((segment) => segment.from > 0);
+
+/** One line of the recorder's own log: something began or stopped to move at a camera. */
+export interface LogLine {
+  readonly at: number;
+  readonly begins: boolean;
+  readonly channel: number;
+  readonly kind: CameraEventKind;
+}
+const LOG_NAME = /\/Alarm\/(\w+?)(Start|Stop)(?:ed)?\/[A-Za-z]*(\d+)/;
+const MOVES = /motion|vmd|line|field|region|loiter|pir|human|people|person|face|vehicle/i;
+const LOG_PAGE = 100;
+const LOG_PAGES = 8;
+/** So close after each other it is still the same visit. */
+const SAME_MS = 45_000;
+const USUAL_MS = 10_000;
+
+const kindOf = (name: string): CameraEventKind => {
+  if (/human|people|person|face/i.test(name)) {
+    return "person";
+  }
+  return /vehicle/i.test(name) ? "car" : "motion";
+};
+
+export const readLog = (xml: string): LogLine[] =>
+  blocks(xml, "searchMatchItem").reduce<LogLine[]>((lines, item) => {
+    const name = LOG_NAME.exec(tagOf(item, "metaId"));
+    const at = momentOf(tagOf(item, "StartDateTime"));
+    if (name && at && MOVES.test(name[1])) {
+      const said = Number(name[3]);
+      lines.push({ at, begins: name[2] === "Start", channel: said > 32 ? said - 32 : said, kind: kindOf(name[1]) });
+    }
+    return lines;
+  }, []);
+
+/** Beginnings and ends put together to visits, the newest first. */
+export const visitsOf = (channels: readonly number[], lines: readonly LogLine[]): CameraEvent[] => {
+  const visits: { channel: number; from: number; kind: CameraEventKind; to: number }[] = [];
+  const last: Partial<Record<string, (typeof visits)[number]>> = {};
+  lines
+    .filter((line) => channels.indexOf(line.channel) >= 0)
+    .forEach(({ at, begins, channel, kind }) => {
+      const visit = last[channel + kind];
+      const same = visit !== undefined && at - visit.to < SAME_MS;
+      if (begins && !same) {
+        const next = { channel, from: at, kind, to: at + USUAL_MS };
+        last[channel + kind] = next;
+        visits.unshift(next);
+      } else if (visit) {
+        visit.to = Math.max(at + (begins ? USUAL_MS : 0), visit.from + 1000);
+      }
+    });
+  return visits;
+};
+
+const logFor = (what: string, from: number, to: number, position: number) =>
+  '<?xml version="1.0" encoding="utf-8"?><CMSearchDescription><searchID>' +
+  `C5D2A7E0-0000-0001-0000-${(from % 1e12).toString().padStart(12, "0")}</searchID>` +
+  `<metaId>log.std-cgi.com/${what}</metaId><timeSpanList><timeSpan><startTime>${written(from)}</startTime>` +
+  `<endTime>${written(to)}</endTime></timeSpan></timeSpanList><maxResults>${LOG_PAGE}</maxResults>` +
+  `<searchResultPostion>${position}</searchResultPostion></CMSearchDescription>`;
 
 const searchFor = (channel: number, from: number, to: number, position: number, most: number) =>
   '<?xml version="1.0" encoding="utf-8"?><CMSearchDescription><searchID>' +
@@ -113,7 +174,7 @@ export const withCentre = (xml: string) => {
 const motionPath = (channel: number) => `/ISAPI/ContentMgmt/InputProxy/channels/${channel}/video/motionDetection`;
 const triggerPath = (channel: number) => "/ISAPI/Event/triggers/VMD-" + channel;
 
-export const createAbout = (ask: Ask) => {
+export const createAbout = (ask: Ask, filmOf: AskFilm = () => Promise.resolve(undefined)) => {
   const text = async (path: string) => {
     const answer = await ask(path);
     return answer.status === 200 ? answer.text : "";
@@ -135,6 +196,43 @@ export const createAbout = (ask: Ask) => {
     }
     return { segments, whole: false };
   };
+  /** Undefined when this recorder keeps no such log, or does not show it to this user. */
+  const log = async (what: string, from: number, to: number, position: number) => {
+    const answer = await ask("/ISAPI/ContentMgmt/logSearch", "POST", logFor(what, from, to, position));
+    return answer.status === 200 ? answer.text : undefined;
+  };
+  /** The visits in the recorder's own log, the newest first; undefined as above. */
+  const logged = async (channels: readonly number[], from: number, to: number) => {
+    const all: CameraEvent[] = [];
+    for (
+      let end = to, span = Math.min(to - from, DAY_MS / 2), asks = 0;
+      end > from && all.length < MOST && asks < MOST_ASKS;
+      asks++
+    ) {
+      // It begins with the oldest, and the newest are wanted: from the end back, a shorter time where much happened.
+      const start = Math.max(from, end - span);
+      const lines: LogLine[] = [];
+      let whole = false;
+      for (let page = 0, seen = 0; page < LOG_PAGES && !whole; page++) {
+        const found = await log("Alarm", start, end, seen);
+        if (found === undefined) {
+          return undefined;
+        }
+        const more = blocks(found, "searchMatchItem").length;
+        seen += more;
+        lines.push(...readLog(found));
+        whole = !more || tagOf(found, "responseStatusStrg").toUpperCase() !== "MORE";
+      }
+      if (whole || span <= SHORTEST_MS) {
+        all.push(...visitsOf(channels, lines));
+        end = start;
+        span *= lines.length <= LOG_PAGE ? 2 : 1;
+      } else {
+        span /= 4;
+      }
+    }
+    return all;
+  };
   const motionOf = async (channel: number) => ({
     channel,
     detects: tagOf(await text(motionPath(channel)), "enabled").toLowerCase() === "true",
@@ -144,16 +242,23 @@ export const createAbout = (ask: Ask) => {
   return {
     async about(channels: readonly number[]): Promise<RecorderAbout> {
       const motions: Awaited<ReturnType<typeof motionOf>>[] = [];
+      const films: RecorderFilm[] = [];
       let oldest = 0;
       for (const channel of channels) {
         motions.push(await motionOf(channel));
+        const film = await filmOf(channel);
+        if (film) {
+          films.push(film);
+        }
         const [first] = readSegments(await search(channel, new Date(2015, 0, 1).getTime(), Date.now(), 0, 1));
         oldest = first && (!oldest || first.from < oldest) ? first.from : oldest;
       }
       const cloud = await text("/ISAPI/System/Network/EZVIZ");
       const serial = /[A-Z]\d{8}(?=[A-Z]*$)/.exec(tagOf(await text("/ISAPI/System/deviceInfo"), "serialNumber"))?.[0];
+      const storage = await text("/ISAPI/ContentMgmt/Storage");
       return {
-        disks: readDisks(await text("/ISAPI/ContentMgmt/Storage")),
+        ...(storage ? { disks: readDisks(storage) } : {}),
+        films,
         motions,
         ...(oldest ? { oldest } : {}),
         ...(cloud
@@ -167,12 +272,35 @@ export const createAbout = (ask: Ask) => {
         ...(serial ? { serial } : {}),
       };
     },
-    /** What was kept because something moved, the newest first. */
+    /** How far the recorder's clock is ahead of the TV's. */
+    async ahead() {
+      const there = momentOf(tagOf(await text("/ISAPI/System/time"), "localTime"));
+      return there ? there - Date.now() : 0;
+    },
+    /** What began to move after this moment of the recorder's clock; undefined where it keeps no log for this user. */
+    async movedSince(since: number) {
+      const found = await log("Alarm/motionStart", since, since + DAY_MS, 0);
+      return found === undefined ? undefined : readLog(found);
+    },
+    /** Whether the recorder tells whoever listens of every movement at these cameras. */
+    async tells(channels: readonly number[]) {
+      for (const channel of channels) {
+        if (!(await motionOf(channel)).tells) {
+          return false;
+        }
+      }
+      return true;
+    },
+    /** What moved, the newest first: out of the recorder's log, or of what it kept for it. */
     async clips(channels: readonly number[], from: number, to: number): Promise<CameraEvent[]> {
       const all: CameraEvent[] = [];
       // The password is settled by a question without a body: some recorders lose the line over one they did not expect.
       await ask("/ISAPI/Security/userCheck");
       const first = Math.max(from, to - 7 * DAY_MS);
+      const visits = await logged(channels, first, to);
+      if (visits?.length) {
+        return visits.slice(0, MOST);
+      }
       for (const channel of channels) {
         // The recorder begins with the oldest. Where it has more than fits, a shorter time is asked for, from the end back.
         const kept = new Set<number>();

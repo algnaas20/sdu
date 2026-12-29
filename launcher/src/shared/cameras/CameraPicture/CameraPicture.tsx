@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 
+import { useStore } from "../../hooks/useStore";
 import { useTranslation } from "../../i18n/useTranslation";
+import { greeting } from "../../mark/greeting";
 import { tvSystem } from "../../tvSystem";
 import type { CameraClip, CameraZoom, PictureState } from "../cameras";
 
@@ -16,7 +18,7 @@ export const CameraPicture = ({
   behind = false,
   clip,
   zoom,
-  active,
+  active: wanted,
 }: {
   active: boolean;
   behind?: boolean;
@@ -26,6 +28,7 @@ export const CameraPicture = ({
   zoom?: CameraZoom;
 }) => {
   const { t } = useTranslation();
+  const active = !useStore(greeting) && wanted;
   const box = useRef<HTMLSpanElement>(null);
   const [state, setState] = useState<PictureState>("waiting");
   const from = clip?.from;

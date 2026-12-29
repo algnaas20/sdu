@@ -1,6 +1,7 @@
 import type { InputSource } from "../../contracts/launcher";
 import type { PlatformOverrides } from "../../contracts/platformOverrides";
 import type { Translate } from "../../shared/i18n/createTranslations";
+import type { RadioWord } from "../../shared/ownTiles/radioPlayer";
 import { brandArabicName, type CastingState, type CastKind, type TvHealth, type TvSystem } from "../../shared/tvSystem";
 
 import { ANDROID_ICON_ORIGIN } from "./androidIconOrigin";
@@ -20,6 +21,11 @@ export interface SduAndroidBridge extends AndroidCameraBridge, AndroidUpdateBrid
   brand(): string;
   /** JSON `{ phone: { installed, on }, iphone: { installed, on }, busy, error }`. */
   casting(): string;
+  /** When to call to prayer over other apps: JSON of shared/prayer/prayerCall.ts, PrayerPlan. */
+  /** Gives these settings to his other TVs for a while, or stops with an empty text; the code for them, or "". */
+  give(settings: string): string;
+  /** The games of his teams to come (shared/goals/goals.ts, GoalPlan). */
+  goalPlan(plan: string): void;
   /** Last system reading, JSON `{ availableMb, totalMb, cpu?, background? }`; each call starts the next reading. */
   health(): string;
   /** What the idle screen says from now on, drawn by the app itself: JSON of SaduIdle/idleFeed.ts. */
@@ -38,12 +44,14 @@ export interface SduAndroidBridge extends AndroidCameraBridge, AndroidUpdateBrid
   openStore(): void;
   /** Opens the TV maker's own home screen, or the TV settings when it has none. */
   openTvHome(): void;
-  /** When to call to prayer over other apps: JSON of shared/prayer/prayerCall.ts, PrayerPlan. */
   prayerPlan(plan: string): void;
   /** Shows the next one now, for the owner to see and hear it. */
   prayerSample(): void;
   /** True while the app itself calls, over Home as well. */
   prayersEverywhere(): boolean;
+  /** Plays this stream, or stops with an empty address; what becomes of it comes as the event "sdu-radio". */
+  radio(url: string): void;
+  radioMute(on: boolean): void;
   /** True when the last `allow()` came to nothing: refused, no answer, or network debugging is off. */
   refused(): boolean;
   /** True while the idle screen lies over Home itself, not over another app. */
@@ -54,6 +62,8 @@ export interface SduAndroidBridge extends AndroidCameraBridge, AndroidUpdateBrid
   setCasting(kind: string, on: boolean): void;
   /** Makes the idle screen the TV's screen saver after these minutes, or gives the TV its own back. */
   setScreensaver(on: boolean, minutes: number): void;
+  /** Asks the TV with this code; the event "sdu-taken" brings what it gave, or "". */
+  take(code: string): void;
 }
 
 declare global {
@@ -209,6 +219,30 @@ export const createAndroidSystem = (bridge: SduAndroidBridge): TvSystem => {
     readHealth: () => Promise.resolve(readAndroidHealth(bridge)),
     updates: createAndroidUpdates(bridge),
     cameras: createAndroidCameras(bridge),
+    copy: {
+      give: (settings) => Promise.resolve(bridge.give(settings)),
+      stop: () => void bridge.give(""),
+      take: (code) =>
+        new Promise((resolve) => {
+          const taken = (event: Event) => {
+            window.removeEventListener("sdu-taken", taken);
+            resolve((event as CustomEvent<string>).detail || undefined);
+          };
+          window.addEventListener("sdu-taken", taken);
+          bridge.take(code);
+        }),
+    },
+    radio: {
+      mute: (on) => bridge.radioMute(on),
+      play: (url) => bridge.radio(url),
+      stop: () => bridge.radio(""),
+      subscribe(heard) {
+        const listen = (event: Event) => heard((event as CustomEvent<RadioWord>).detail);
+        window.addEventListener("sdu-radio", listen);
+        return () => window.removeEventListener("sdu-radio", listen);
+      },
+    },
+    goals: { configure: (plan) => bridge.goalPlan(JSON.stringify(plan)) },
     prayers: {
       configure: (plan) => bridge.prayerPlan(JSON.stringify(plan)),
       everywhere: () => bridge.prayersEverywhere(),

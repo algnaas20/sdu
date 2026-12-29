@@ -284,7 +284,7 @@
 .dockTile .libraryName {
   top: 104px;
   color: #f3d9b9;
-  font-size: 20px;
+  font-size: 24px;
 }
 
 .libraryTile[data-focused="true"],

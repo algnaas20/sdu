@@ -1,10 +1,12 @@
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Undo2 } from "lucide-preact";
+import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Settings, Undo2 } from "lucide-preact";
 import type { ComponentChildren, Ref } from "preact";
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from "preact/hooks";
 
 import type { SaduTeam } from "../../../../contracts/preferences";
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
 import { Icon } from "../../../../shared/icons/Icon/Icon";
+import { Wait } from "../../../../shared/mark/Wait";
+import { CardSettingsPlace } from "../CardSettingsPlace";
 import {
   calledOff,
   displayScore,
@@ -45,7 +47,7 @@ const SECTION_NAMES = {
   round: "sadu.tabRound",
   cup: "sadu.tabCup",
   scorers: "sadu.tabScorers",
-  settings: "common.settings",
+  settings: "sadu.tabTeams",
 } as const;
 /** The last two are the teams of the game, with the games of each. */
 type Section = "away" | "home" | keyof typeof SECTION_NAMES;
@@ -72,18 +74,12 @@ export const MatchCenter = ({
   first,
   keys,
   unknown = false,
-  teams: followed,
-  onSettings,
 }: {
   /** The game the card showed when it was opened. */
   first?: string;
   /** Takes a key of the remote; false when the sheet has nothing left to go back from. */
   keys: Ref<(key: string) => boolean>;
-  /** The settings of this card, which stand last among its sections. */
-  onSettings(): void;
   team: SaduTeam;
-  /** The teams he follows, by name. */
-  teams: readonly string[];
   /** The team's games have not come yet: that is not the same as having none. */
   unknown?: boolean;
   upcoming: readonly Match[];
@@ -93,8 +89,8 @@ export const MatchCenter = ({
   const [settled, setSettled] = useState<Section>("summary");
   const [opened, setOpened] = useState<Opened>();
   const [visits, setVisits] = useState<readonly Visit[]>([]);
-  /** What the remote stands on: the sections, the choice above a page, or what the page lists. */
-  const [zone, setZone] = useState<"choice" | "list" | "menu">("menu");
+  /** What the remote stands on: the sections, the choice above a page, what the page lists, or the settings of the card. */
+  const [zone, setZone] = useState<"choice" | "list" | "menu" | "settings">("menu");
   const menu = useRef<HTMLDivElement>(null);
   /** What was pressed to open the details: the remote stands on it again when they close. */
   const pressed = useRef<HTMLElement | null>(null);
@@ -114,9 +110,13 @@ export const MatchCenter = ({
   const teams = match ? matchTeams(game?.competitors?.length ? { ...match, competitions: [game] } : match) : [];
   const [home, away] = teams as (Team | undefined)[];
   const table = tableFor(about?.tables ?? [], [home?.team.id, away?.team.id]);
+  const lineups = { home: lineupOf(report, home?.team.id), away: lineupOf(report, away?.team.id) };
   const sections: Section[] = [
     "summary",
-    "lineup",
+    // The teams he follows and what he wants to hear of them: what this card can be told, close at hand.
+    "settings",
+    // The lineups come out an hour before the game; until then there is no page for them.
+    ...(lineups.home || lineups.away ? (["lineup"] as const) : []),
     ...(table ? (["table"] as const) : []),
     ...(table ? (["round"] as const) : []),
     ...(about?.knockout ? (["cup"] as const) : []),
@@ -124,7 +124,6 @@ export const MatchCenter = ({
     ...(table || about?.knockout ? (["scorers"] as const) : []),
     ...(home ? (["home"] as const) : []),
     ...(away ? (["away"] as const) : []),
-    "settings",
   ];
   const section = sections.includes(wantedSection) ? wantedSection : "summary";
   useEffect(() => {
@@ -264,7 +263,7 @@ export const MatchCenter = ({
       const next = sections[sections.indexOf(section) + (arrow === "ArrowDown" ? 1 : -1)] as Section | undefined;
       choose(next ?? section);
     } else if (section === "settings" && (key === "Enter" || arrow === into)) {
-      onSettings();
+      setZone("settings");
     } else if ((key === "Enter" || arrow === into) && shown) {
       const entry = entryOf(shown);
       if (entry) {
@@ -274,8 +273,73 @@ export const MatchCenter = ({
     return true;
   });
 
+  const settingsPlace = (
+    <CardSettingsPlace
+      section="matches"
+      class={styles.settings}
+      entered={zone === "settings"}
+      onLeave={(by) => {
+        if (by !== "up") {
+          setZone("menu");
+          menuItem()?.focus({ preventScroll: true });
+        }
+      }}
+    />
+  );
+  const badge = (entry: Team | undefined) =>
+    entry && (
+      <>
+        <TeamBadge team={entry} />
+        <strong>{teamName(entry.team.displayName, entry.team.id)}</strong>
+      </>
+    );
+  const nameOf = (name: Section) => {
+    if (name === "home" || name === "away") {
+      return badge(name === "home" ? home : away);
+    }
+    return name === "settings" ? (
+      <>
+        <Icon icon={Settings} />
+        <strong>{t(SECTION_NAMES.settings)}</strong>
+      </>
+    ) : (
+      t(SECTION_NAMES[name])
+    );
+  };
+  const menuList = (
+    <div ref={menu} class={styles.menu} role="tablist">
+      {sections.map((name) => (
+        <div
+          key={name}
+          role="tab"
+          tabIndex={-1}
+          aria-selected={name === section}
+          data-section={name}
+          onClick={() => choose(name)}
+          onFocus={() => setZone("menu")}
+        >
+          {nameOf(name)}
+        </div>
+      ))}
+    </div>
+  );
   if (!match) {
-    return <p class={styles.note}>{t(unknown ? "sadu.matchesOffline" : "sadu.noFixture")}</p>;
+    // Nothing to tell of a game; whose games he follows can be changed all the same.
+    return (
+      <div class={styles.main} data-focus-ground="drop">
+        <i class={styles.drop} data-focus-drop aria-hidden="true" />
+        {menuList}
+        <div class={styles.side}>
+          <div class={styles.page} data-match-page={section} key={section}>
+            {section === "settings" ? (
+              settingsPlace
+            ) : (
+              <p class={styles.note}>{t(unknown ? "sadu.matchesOffline" : "sadu.noFixture")}</p>
+            )}
+          </div>
+        </div>
+      </div>
+    );
   }
   const status = game?.status ?? matchState(match);
   const off = calledOff(match);
@@ -296,13 +360,6 @@ export const MatchCenter = ({
     formatDate(match.date),
     venue,
   ].filter(Boolean);
-  const badge = (entry: Team | undefined) =>
-    entry && (
-      <>
-        <TeamBadge team={entry} />
-        <strong>{teamName(entry.team.displayName, entry.team.id)}</strong>
-      </>
-    );
   const hint = (icons: ComponentChildren, text: string) => (
     <span>
       <kbd>{icons}</kbd>
@@ -353,24 +410,14 @@ export const MatchCenter = ({
       </div>
       <div class={styles.main} data-focus-ground="drop">
         <i class={styles.drop} data-focus-drop aria-hidden="true" />
-        <div ref={menu} class={styles.menu} role="tablist">
-          {sections.map((name) => (
-            <div
-              key={name}
-              role="tab"
-              tabIndex={-1}
-              aria-selected={name === section}
-              data-section={name}
-              onClick={() => choose(name)}
-              onFocus={() => setZone("menu")}
-            >
-              {name === "home" || name === "away" ? badge(name === "home" ? home : away) : t(SECTION_NAMES[name])}
-            </div>
-          ))}
-        </div>
+        {menuList}
         <div
           class={styles.side}
-          onFocusCapture={(event) => setZone((event.target as HTMLElement).dataset.choice ? "choice" : "list")}
+          onFocusCapture={({ target }) => {
+            if (!(target as HTMLElement).closest("[data-card-settings]")) {
+              setZone((target as HTMLElement).dataset.choice ? "choice" : "list");
+            }
+          }}
         >
           {opened && (
             <div class={styles.page} data-match-page="opened" data-match-details={opened.kind} key={visits.length}>
@@ -419,7 +466,7 @@ export const MatchCenter = ({
               <Lineups
                 choices={choices.current}
                 first={away?.team.id === String(team.id) ? "away" : "home"}
-                lineups={{ home: lineupOf(report, ids[0]), away: lineupOf(report, ids[1]) }}
+                lineups={lineups}
                 teams={{ home, away }}
                 game={settled === "lineup" ? rated : undefined}
                 loading={!report}
@@ -442,19 +489,15 @@ export const MatchCenter = ({
                 {round?.value?.map((tie) => (
                   <TieRow key={tie.id} tie={tie} teamIds={ids} onOpen={openMatch} />
                 ))}
-                {!round?.value?.length && (
-                  <p class={styles.note}>
-                    {t(
-                      (round?.value && "sadu.noGames") ||
-                        (round?.failed ? "sadu.matchesOffline" : "sadu.centerLoading"),
-                    )}
-                  </p>
-                )}
+                {!round?.value?.length &&
+                  (round?.value || round?.failed ? (
+                    <p class={styles.note}>{t(round.value ? "sadu.noGames" : "sadu.matchesOffline")}</p>
+                  ) : (
+                    <Wait class={styles.note}>{t("sadu.centerLoading")}</Wait>
+                  ))}
               </Lines>
             )}
-            {section === "settings" && (
-              <p class={styles.note}>{t("sadu.followed", { teams: followed.join(t("sadu.listComma")) })}</p>
-            )}
+            {section === "settings" && settingsPlace}
             {section === "cup" && (
               <CupRounds
                 choices={choices.current}
@@ -508,6 +551,7 @@ export const MatchCenter = ({
             {hint("OK", t("sadu.keyOpen"))}
           </>
         )}
+        {zone === "settings" && hint(upDown, t("sadu.keyMove"))}
         {zone !== "menu" ? (
           hint(<Icon icon={Undo2} />, t(opened ? "sadu.keyReturn" : "sadu.keyMenu"))
         ) : (

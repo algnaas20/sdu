@@ -6,7 +6,7 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * The first panel, as on the Samsung: round buttons, six to a page, two small ones above and two below. It serves twice,
+ * The first panel, as on the Samsung: round buttons, six to a page, and two small ones below. It serves twice,
  * for the settings used most and, on the remote's source key, for the inputs of the TV.
  */
 final class GlassTiles extends GlassScreen {
@@ -30,7 +30,6 @@ final class GlassTiles extends GlassScreen {
     }
 
     private final List<Look> looks = new ArrayList<>();
-    private final List<Stop> pills = new ArrayList<>();
     private final List<Stop> tabs = new ArrayList<>();
     private GlassStage.Mark label;
     private GlassStage.Mark value;
@@ -76,19 +75,6 @@ final class GlassTiles extends GlassScreen {
         tab("source", 844, sources, () -> menu.go(new GlassTiles(menu, true)));
         tab("settings", 763, !sources, () -> menu.go(new GlassTiles(menu, false)));
         label = GlassStage.shade(glass.line(frame, "", 797, 826, 21, GlassStage.CREAM, 220, false, GlassStage.Side.MIDDLE));
-        double end = PANEL_X + PANEL_WIDTH;
-        for (TvSettings.Setting pill : menu.settings().pills()) {
-            GlassStage.Mark words = glass.line(frame, pill.name, end - 25, 121, 22, GlassStage.CREAM, 250);
-            double wide = words.width + 50;
-            words.delete();
-            glass.picture(frame, "pill", end - wide, 92, wide, 58, 28);
-            glass.line(frame, pill.name, end - 25, 121, 22, GlassStage.CREAM, 250);
-            Stop stop = new Stop(end - wide, 92, wide, 58);
-            stop.ring = "pill";
-            stop.press = () -> menu.away(pill);
-            pills.add(stop);
-            end -= wide + 12;
-        }
         turn(0, true);
         if (known == null) {
             look();
@@ -283,18 +269,11 @@ final class GlassTiles extends GlassScreen {
             return;
         }
         int index = stops.indexOf(at);
-        int pill = pills.indexOf(at);
         int tab = tabs.indexOf(at);
         // Further on is to the left in Arabic.
         int on = glass.rightToLeft() ? -across : across;
         if (index >= 0) {
             fromTile(index, on, down, times);
-        } else if (pill >= 0) {
-            if (down > 0) {
-                focus(nearest(stops.subList(0, Math.min(2, stops.size())), at.x + at.width / 2), false);
-            } else if (on != 0 && pill + on >= 0 && pill + on < pills.size()) {
-                focus(pills.get(pill + on), false);
-            }
         } else if (tab >= 0) {
             if (down < 0 && !stops.isEmpty()) {
                 focus(nearest(stops.subList((stops.size() - 1) / 2 * 2, stops.size()), at.x + 34), false);
@@ -316,7 +295,9 @@ final class GlassTiles extends GlassScreen {
             turn(page - 1, false);
             focus(stops.get(index / 2 * 2 + 1), false);
         } else if (down < 0) {
-            focus(index >= 2 ? stops.get(index - 2) : nearest(pills, at.x + 46), false);
+            if (index >= 2) {
+                focus(stops.get(index - 2), false);
+            }
         } else if (down > 0) {
             focus(index + 2 <= last ? stops.get(index + 2) : index / 2 < last / 2 ? stops.get(last) : tabs.get(sources ? 0 : 1),
                     false);
@@ -362,7 +343,6 @@ final class GlassTiles extends GlassScreen {
         super.leave();
         dots.clear();
         looks.clear();
-        pills.clear();
         tabs.clear();
         value = null;
         label = null;

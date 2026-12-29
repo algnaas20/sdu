@@ -17,7 +17,7 @@
   width: var(--settings-text-input-width, 420px);
   height: 56px;
   margin-left: 0;
-  font-size: 20px;
+  font-size: 24px;
   line-height: 24px;
   white-space: normal;
   text-align: start;
@@ -35,7 +35,7 @@
 .prefix {
   flex: 0 0 auto;
   color: var(--muted);
-  font-size: 20px;
+  font-size: 24px;
   white-space: nowrap;
 }
 

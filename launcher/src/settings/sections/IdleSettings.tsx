@@ -1,4 +1,4 @@
-import { Armchair, Cable, Hourglass, MoonStar, Timer } from "lucide-preact";
+import { Armchair, MoonStar, Timer } from "lucide-preact";
 
 import { formatTime } from "../../home/components/SaduDashboard/dashboardData";
 import { SADU_AWAY_HOURS, SADU_SLEEP_MINUTES } from "../../services/preferences/normalizeSettings";
@@ -7,17 +7,18 @@ import { tvSystem } from "../../shared/tvSystem";
 import { ChoiceGroup } from "../components/ChoiceGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
 import { SettingsGroup } from "../components/SettingsGroup/SettingsGroup";
-import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../types";
 
 import { IdlePermission } from "./IdlePermission";
 
+const NEVER = "0";
 const DURATIONS = [
   { value: "1", labelKey: "sadu.idleOneMinute" },
   { value: "2", labelKey: "sadu.idleTwoMinutes" },
   { value: "5", labelKey: "sadu.idleFiveMinutes" },
   { value: "10", labelKey: "sadu.idleTenMinutes" },
+  { value: NEVER, labelKey: "sadu.idleNever" },
 ] as const;
 
 const AWAY = SADU_AWAY_HOURS.map((hours) => ({ value: String(hours), labelKey: `sadu.away${hours}` as const }));
@@ -40,38 +41,19 @@ export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
           icon={MoonStar}
           on={settings.saduIdleEnabled}
         >
-          <SettingsToggle
-            focusKey="sadu-idle-enabled"
-            label={t("sadu.idleEnabled")}
-            checked={settings.saduIdleEnabled}
-            onChange={actions.setSaduIdleEnabled}
-          />
-        </SettingsField>
-        <SettingsField title={t("sadu.idleDelay")} icon={Hourglass}>
           <ChoiceGroup
             id="sadu-idle-duration"
-            label={t("sadu.idleDelay")}
-            value={String(settings.saduIdleMinutes)}
+            label={t("sadu.idleEnabled")}
+            value={settings.saduIdleEnabled ? String(settings.saduIdleMinutes) : NEVER}
             options={DURATIONS}
-            onSelect={(minutes) => actions.setSaduIdleMinutes(Number(minutes))}
+            onSelect={(minutes) => {
+              actions.setSaduIdleEnabled(minutes !== NEVER);
+              if (minutes !== NEVER) {
+                actions.setSaduIdleMinutes(Number(minutes));
+              }
+            }}
           />
         </SettingsField>
-        {/* Idle over HDMI and the sleep timer run in the Samsung watcher. */}
-        {samsung && (
-          <SettingsField
-            title={t("sadu.idleOverHdmi")}
-            description={t("sadu.idleOverHdmiHint")}
-            icon={Cable}
-            on={settings.saduIdleOverHdmi}
-          >
-            <SettingsToggle
-              focusKey="sadu-idle-hdmi"
-              label={t("sadu.idleOverHdmi")}
-              checked={settings.saduIdleOverHdmi}
-              onChange={(saduIdleOverHdmi) => environment.settings.update({ saduIdleOverHdmi })}
-            />
-          </SettingsField>
-        )}
       </SettingsGroup>
       {/* Turning it off needs the same permission as long as SDU's card is still the TV's screen saver. */}
       {(settings.saduIdleEnabled || tvSystem().systemIdle?.()) && <IdlePermission />}

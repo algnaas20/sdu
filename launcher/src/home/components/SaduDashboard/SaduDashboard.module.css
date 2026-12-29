@@ -258,7 +258,7 @@ html[dir="ltr"] .weave i {
 .weather .weatherAlert {
   margin-top: 6px;
   color: #ffd08a;
-  font-size: 23px;
+  font-size: 24px;
   font-weight: 500;
 }
 
@@ -267,7 +267,7 @@ html[dir="ltr"] .weave i {
   justify-content: space-between;
   margin-top: 16px;
   color: #e6d5bf;
-  font-size: 22px;
+  font-size: 24px;
 }
 
 .prayerSteps span[data-state="passed"] {
@@ -426,7 +426,7 @@ html[data-performance-mode="true"] .scoreboard .match {
   overflow: hidden;
   text-overflow: ellipsis;
   font:
-    22px "Sadu Plex",
+    24px "Sadu Plex",
     sans-serif;
   color: #f0dcc6;
   white-space: nowrap;
@@ -441,13 +441,13 @@ html[data-performance-mode="true"] .scoreboard .match {
   white-space: nowrap;
   color: #ecdac4;
   font:
-    22px "Sadu Plex",
+    24px "Sadu Plex",
     sans-serif;
 }
 .matchTimer {
   color: #f6d39f;
   font:
-    22px "Sadu Plex",
+    24px "Sadu Plex",
     sans-serif;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
@@ -571,7 +571,7 @@ html[data-performance-mode="true"] .scoreboard .match {
   display: block;
   margin-top: 6px;
   color: #d8c2a8;
-  font-size: 23px;
+  font-size: 24px;
 }
 
 .detail h2 {
@@ -683,6 +683,33 @@ html[data-performance-mode="true"] .wallpaper {
   opacity: 0;
 }
 
+/* Where the rest is: one press further down. It belongs to Home alone. */
+.below {
+  position: absolute;
+  bottom: -54px;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  color: #e6c4a2;
+  font:
+    24px "Sadu Plex",
+    sans-serif;
+  white-space: nowrap;
+  transition: opacity var(--motion-duration-sadu-focus) linear;
+
+  svg {
+    width: 26px;
+    height: 26px;
+    margin: 0 8px;
+  }
+}
+
+.dock[data-library="true"] .below {
+  opacity: 0;
+}
+
 .libraryTitle {
   display: flex;
   align-items: center;
@@ -731,7 +758,7 @@ html[data-performance-mode="true"] .wallpaper {
 .weather small {
   margin-top: 5px;
   color: #d8c6b1;
-  font-size: 18px;
+  font-size: 24px;
 }
 
 .teamStrip {
@@ -799,7 +826,7 @@ span.teamBadge svg {
 .weather .weatherRange {
   margin-top: 6px;
   color: #ecdac4;
-  font-size: 22px;
+  font-size: 24px;
 }
 
 /* Prayer details: the next prayer first, then the day's six times. */
@@ -877,7 +904,7 @@ span.teamBadge svg {
 
 .prayerGrid span {
   color: #d8c2a8;
-  font-size: 23px;
+  font-size: 24px;
 }
 
 .prayerGrid b {
@@ -909,12 +936,117 @@ span.teamBadge svg {
 .prayerMethod {
   margin: 16px 0 0;
   color: #bba791;
-  font-size: 21px;
+  font-size: 24px;
+}
+
+/* With its settings beside it a card is wider: what it shows stands in a column on the reading side, and changes there with
+   every choice. */
+.detail[data-beside] {
+  width: 1480px;
+  height: 1000px;
+
+  .sheetBody {
+    display: grid;
+    grid-template-columns: 420px minmax(0, 1fr);
+    grid-column-gap: 30px;
+    grid-template-rows: auto auto auto auto auto 1fr;
+  }
+
+  .sheetBody > * {
+    grid-column: 1;
+  }
+
+  .sheetBody > .heading,
+  .sheetBody > .cutBand {
+    grid-column: 1 / -1;
+  }
+
+  .sheetBody > .settings {
+    grid-row: 3 / -1;
+    grid-column: 2;
+  }
+
+  .prayerHero {
+    grid-template-columns: 1fr;
+    padding: 14px 22px 16px;
+  }
+
+  .prayerMethod {
+    margin-top: 10px;
+  }
+
+  .prayerCountdown {
+    margin-top: 8px;
+    font-size: 60px;
+    text-align: right;
+  }
+
+  .prayerGrid {
+    grid-template-columns: 1fr;
+    grid-gap: 8px;
+    margin-top: 12px;
+  }
+
+  .prayerGrid li {
+    flex-direction: row;
+    align-items: center;
+    padding: 4px 20px;
+    border-radius: 16px;
+  }
+
+  .prayerGrid b {
+    margin: 0;
+    font-size: 30px;
+  }
+
+  .weatherHero {
+    flex-wrap: wrap;
+    padding: 16px 18px;
+    text-align: center;
+  }
+
+  .weatherFacts,
+  .hourly,
+  .weekDay small {
+    display: none;
+  }
+
+  .weekDay span {
+    white-space: nowrap;
+  }
+
+  .forecastColumns {
+    display: block;
+    margin-top: 14px;
+  }
+}
+
+.settings {
+  height: 680px;
+  margin-top: 18px;
+
+  /* Made ready while the card is still the small one: as wide as it will be, and in nobody's way. */
+  &[aria-hidden] {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 934px;
+  }
+}
+
+/* A recorder that is not linked yet: there is nothing on this card but its settings. */
+.setup {
+  height: 700px;
+  margin-top: 14px;
+}
+
+.detail[data-kind="sadu-camera-setup"] {
+  width: 1100px;
 }
 
 /* Three or four teams: closer rows with a hairline between them, so the card ends above the names of the dock. */
 .scoreboard[data-tight="true"] {
-  padding: 16px 19px 12px;
+  padding: 14px 19px 20px;
 
   .match {
     height: 100px;
@@ -1026,7 +1158,7 @@ span.teamBadge svg {
   flex-direction: column;
   align-items: center;
   padding: 0 6px;
-  font-size: 23px;
+  font-size: 24px;
   white-space: nowrap;
 }
 
@@ -1048,7 +1180,7 @@ span.teamBadge svg {
 .hour small {
   margin-top: 6px;
   color: #b7d7ee;
-  font-size: 19px;
+  font-size: 24px;
 }
 
 .temperatureTrack {
@@ -1128,7 +1260,7 @@ span.teamBadge svg {
 }
 
 .versus {
-  padding: 3px 13px 5px;
+  padding: 0 12px;
   border: 1px solid #f3e9d73d;
   border-radius: 999px;
   color: #e8cfae;
@@ -1136,6 +1268,7 @@ span.teamBadge svg {
   font:
     600 19px "Sadu Kufi",
     sans-serif;
+  line-height: 36px;
 }
 
 /* English (the page is ltr): the cards, match rows and scores read left to right, so the prayer
@@ -1195,7 +1328,7 @@ html[dir="ltr"] .weatherNow svg {
 
   .nextPrayer b small {
     margin: 0 10px;
-    font-size: 21px;
+    font-size: 24px;
   }
 
   .countdown {
@@ -1208,7 +1341,7 @@ html[dir="ltr"] .weatherNow svg {
 
   .fasting {
     margin-top: 11px;
-    font-size: 22px;
+    font-size: 24px;
 
     bdi {
       font-size: 27px;
@@ -1217,12 +1350,12 @@ html[dir="ltr"] .weatherNow svg {
 
   .prayerSteps {
     margin-top: 13px;
-    font-size: 19px;
+    font-size: 24px;
   }
 
   .prayerTimes {
     margin-top: 12px;
-    font-size: 23px;
+    font-size: 24px;
 
     > span {
       padding: 3px 12px;
@@ -1238,17 +1371,17 @@ html[dir="ltr"] .weatherNow svg {
   }
 
   .label {
-    font-size: 22px;
+    font-size: 24px;
   }
 
   .summary {
     margin-top: 6px;
-    font-size: 23px;
+    font-size: 24px;
   }
 
   .weather .weatherAlert,
   .weather .weatherRange {
-    font-size: 19px;
+    font-size: 24px;
   }
 
   .weatherNow svg {
@@ -1273,7 +1406,7 @@ html[dir="ltr"] .weatherNow svg {
   }
 
   .teamSummary strong {
-    font-size: 22px;
+    font-size: 24px;
   }
 
   .teamStrip .teamBadge {
@@ -1284,18 +1417,18 @@ html[dir="ltr"] .weatherNow svg {
 
   .matchScore,
   .matchesNote {
-    font-size: 22px;
+    font-size: 24px;
   }
 
   .versus {
-    font-size: 17px;
+    font-size: 24px;
   }
 
   .kickoff,
   .matchLeague,
   .kickoff time,
   .matchTimer {
-    font-size: 19px;
+    font-size: 24px;
   }
 
   .scoreboard[data-tight="true"] .match {

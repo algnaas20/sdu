@@ -6,11 +6,9 @@ import { tvSystem } from "../../../shared/tvSystem";
 import { LockedSettings } from "../../components/LockedSettings/LockedSettings";
 import { SettingsField } from "../../components/SettingsField/SettingsField";
 import { SettingsGroup } from "../../components/SettingsGroup/SettingsGroup";
-import { SettingsMore } from "../../components/SettingsMore/SettingsMore";
 import { SettingsToggle } from "../../components/SettingsToggle/SettingsToggle";
 import type { SettingsSectionProps } from "../../types";
 
-import { CastingSettings } from "./CastingSettings";
 import { InputName } from "./InputName";
 import { IpControlProbe } from "./IpControlProbe";
 
@@ -18,14 +16,14 @@ interface Props extends SettingsSectionProps {
   inputs: readonly InputOption[];
 }
 
-/** What few change about them, and the phone's picture on the TV: under one row. */
-export const InputSettings = ({ settings, actions, inputs, active }: Props & { active: boolean }) => {
+/** What few change about the sources. */
+export const InputSettings = ({ settings, actions, inputs }: Props) => {
   const { t } = useTranslation();
   // The live TV card and IP Remote are Samsung's: an Android TV lists its own TV app among the apps.
   const samsung = tvSystem().samsungFeatures;
   return (
-    <SettingsMore id="inputs-more" title={t("gear.inputsMore")} description={t("gear.inputsMoreHint")}>
-      <SettingsGroup>
+    <>
+      <SettingsGroup label={t("common.inputs")}>
         {samsung && (
           <SettingsField
             title={t("inputs.liveTv")}
@@ -101,7 +99,6 @@ export const InputSettings = ({ settings, actions, inputs, active }: Props & { a
           <IpControlProbe />
         </LockedSettings>
       )}
-      <CastingSettings active={active} />
-    </SettingsMore>
+    </>
   );
 };

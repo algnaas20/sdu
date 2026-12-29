@@ -38,8 +38,11 @@ export const DetailSheet = ({
   label,
   onBroken,
   onClosed,
+  beside = false,
   children,
 }: {
+  /** Its settings stand beside what it shows: it is larger, and grows and shrinks to that. */
+  beside?: boolean;
   children: ComponentChildren;
   kind: string | undefined;
   label: string;
@@ -145,6 +148,32 @@ export const DetailSheet = ({
       animations.forEach((animation) => animation.cancel());
     };
   }, [open, kind, origin]);
+  const box = useRef<DOMRect>();
+  useLayoutEffect(() => {
+    const node = sheet.current;
+    const glass = surface.current;
+    const before = box.current;
+    const now = open && node ? node.getBoundingClientRect() : undefined;
+    box.current = now;
+    const duration = node ? seconds(node, "--motion-duration-sadu-grow") * 0.7 : 0;
+    if (!before || !now || !glass || !duration || before.width === now.width || typeof glass.animate !== "function") {
+      return;
+    }
+    const easing = getComputedStyle(glass).getPropertyValue("--motion-easing-sadu-grow").trim() || "ease-out";
+    const motions = [
+      glass.animate([{ transform: fromCard(before, now) }, { transform: "none" }], { duration, easing }),
+      ...(body.current
+        ? [
+            body.current.animate([{ opacity: 0 }, { opacity: 1 }], {
+              duration: REVEAL_MS,
+              delay: duration * 0.35,
+              fill: "backwards",
+            }),
+          ]
+        : []),
+    ];
+    return () => motions.forEach((motion) => motion.cancel());
+  }, [beside, kind, open]);
   return (
     <>
       {createPortal(
@@ -160,6 +189,7 @@ export const DetailSheet = ({
               ref={sheet}
               class={styles.detail}
               data-kind={kind}
+              data-beside={beside ? "" : undefined}
               data-closing={open ? undefined : "true"}
               role="dialog"
               aria-modal="true"

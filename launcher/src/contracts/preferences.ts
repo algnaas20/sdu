@@ -69,6 +69,8 @@ export interface SettingsValues {
   /** Cameras he does not want to see, by channel. */
   saduCameraHidden: Record<string, boolean>;
   saduCameraNames: Record<string, string>;
+  /** Their channels from the right to the left, as far as he has placed them; the others follow (shared/cameras). */
+  saduCameraOrder: readonly number[];
   saduCameraPlace: CameraPlace;
   /** The owner's security cameras on Home; off until he turns them on and links his recorder (shared/cameras). */
   saduCameras: boolean;
@@ -78,6 +80,11 @@ export interface SettingsValues {
   /** Days added to the Hijri date (-1, 0, 1), for a sighting that differs from Umm al-Qura. */
   /** How much of the wallpaper the glass lets through, percent (shared/turaif/turaifPainter.ts). */
   saduGlassClarity: number;
+  /** Where a goal of one of his teams is told. */
+  saduGoalAlerts: Alerts;
+  saduGoalExcept: Record<string, boolean>;
+  /** The network his guests may use, shown as a code on a button of Home; null without one. */
+  saduGuestWifi: { readonly name: string; readonly password: string } | null;
   saduHijriShift: number;
   saduIdleEnabled: boolean;
   saduIdleMinutes: number;
@@ -85,10 +92,14 @@ export interface SettingsValues {
   saduIdleOverHdmi: boolean;
   /** SDU's own keyboard: in every app on Android, on SDU's pages elsewhere. */
   saduKeyboard: boolean;
+  /** Dimmer and warmer pages from ten in the evening until the dawn prayer. */
+  saduNightCalm: boolean;
   /** Where the notice shows itself when a prayer begins, and with it the adhan. */
   saduPrayerAlerts: Alerts;
   /** The apps over which he wants none. */
   saduPrayerExcept: Record<string, boolean>;
+  /** A button on Home that plays the Quran radio. */
+  saduQuranRadio: boolean;
   /** The remote's Prime Video key opens Emby and its Disney+ key opens YouTube (off by default). */
   saduRemoteRemap: boolean;
   /** The remote's Settings key opens SDU's own menu, not the maker's (sdu/watcher/menu; on Android GlassMenu.java, where
@@ -102,6 +113,8 @@ export interface SettingsValues {
   saduSound: SoundChoice | null;
   saduSourcePins: Record<string, boolean>;
   saduTeams: SaduTeam[];
+  /** These preferences were written by 2.0.0 or later (services/preferences/normalizeSettings.ts). */
+  saduTidied: boolean;
   saduUpdateMode: SduUpdateMode;
   /** The volume bar and the mute mark in SDU's look (sdu/watcher/menu/VolumeBar.cs, GlassVolume.java). */
   saduVolumeBar: boolean;

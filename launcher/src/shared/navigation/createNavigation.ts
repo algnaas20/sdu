@@ -9,6 +9,8 @@ export interface Navigation extends Store<string | undefined> {
   enter(row: string, key: string): void;
   firstKey(container?: HTMLElement): string | undefined;
   focus(): HTMLElement | undefined;
+  /** The choices of a row, as they are read. */
+  inside(row: string): HTMLElement[];
   invalidate(): void;
   /** Back onto the row whose choices he was among; false when he was on none. */
   leave(): boolean;
@@ -157,6 +159,10 @@ export const createNavigation = (onFocus: (element: HTMLElement) => void): Navig
       return undefined;
     },
     current: () => currentTarget()?.node,
+    inside: (row) =>
+      [...nodes.values()]
+        .filter((node) => node.dataset.inside === row)
+        .sort((one, other) => (one.compareDocumentPosition(other) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1)),
     clear: () => focused.set(undefined),
     invalidate: () => {
       rows = undefined;

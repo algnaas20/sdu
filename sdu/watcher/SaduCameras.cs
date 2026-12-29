@@ -33,6 +33,8 @@ public sealed class SaduCameras {
   long since=0;bool heard=false;
   while(true){
    bool wanted=false,before=on;long begun=Environment.TickCount64;
+   // Nobody sees it on a dark screen; unasked, the service stops reading the recorder's log (service/cameras/index.ts).
+   if(on&&front()=="off"){Thread.Sleep(5000);continue;}
    try{
     var answer=SaduService.There?SaduService.Ask("cameras/notice?since="+since,40000):null;heard=answer!=null;
     string word=Weigh(answer,DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),front,ref since,out wanted);if(word!="")say(word);

@@ -1,8 +1,6 @@
-/** Opens the settings at one section, and one row of it: those of a card from the card itself, the others in the gear. */
+/** Opens the gear at one section, and one row of it. What belongs to a card is set inside that card (shared/cardSettings). */
 export interface SettingsPlace {
-  /** The card he came from; it opens again when he is through. */
-  readonly back?: string;
-  readonly category: "cameras" | "home" | "matches" | "prayer" | "system";
+  readonly category: "home" | "system";
   /** The focus key of the row; the first one of the section when it is not there. */
   readonly key?: string;
 }

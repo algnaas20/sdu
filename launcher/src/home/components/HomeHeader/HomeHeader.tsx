@@ -1,4 +1,4 @@
-import { House, Settings } from "lucide-preact";
+import { Settings } from "lucide-preact";
 
 import { useStore, useStoreSelector } from "../../../shared/hooks/useStore";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
@@ -41,17 +41,6 @@ export const HomeHeader = ({ env }: { env: HomeEnvironment }) => {
           {unread && <span class={styles.notice} data-home-update-notice aria-hidden="true" />}
         </HomeControl>
         <SaduUpdateNotice env={env} />
-        <HomeControl
-          env={env}
-          id="samsung-home-shortcut"
-          controlKey="samsung-home-shortcut"
-          className={styles.shortcut + " " + styles.nativeShortcut}
-          title={t("common.samsungHome")}
-        >
-          <GlassSurface />
-          <Icon icon={House} />
-          <span>{t("sadu.samsung")}</span>
-        </HomeControl>
       </div>
     </header>
   );

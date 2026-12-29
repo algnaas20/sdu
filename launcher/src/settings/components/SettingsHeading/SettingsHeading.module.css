@@ -1,7 +1,7 @@
 .kicker {
   display: block;
   margin-bottom: 6px;
-  font-size: 18px;
+  font-size: 24px;
   color: var(--settings-kicker);
   letter-spacing: 2px;
 }
@@ -26,6 +26,6 @@
 .description {
   margin: 6px 0 0;
   color: var(--settings-subtitle);
-  font-size: 21px;
+  font-size: 24px;
   line-height: 1.35;
 }

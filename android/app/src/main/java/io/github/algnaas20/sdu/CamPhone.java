@@ -80,7 +80,7 @@ final class CamPhone {
         return closed || System.currentTimeMillis() > until;
     }
 
-    private static String address() {
+    static String address() {
         String found = "";
         try {
             for (NetworkInterface net : Collections.list(NetworkInterface.getNetworkInterfaces())) {
@@ -207,7 +207,7 @@ final class CamPhone {
         return bytes;
     }
 
-    private static String line(InputStream in) throws IOException {
+    static String line(InputStream in) throws IOException {
         StringBuilder line = new StringBuilder();
         for (int one = in.read(); one != '\n'; one = in.read()) {
             if (one < 0 || line.length() > 4096) {
@@ -229,7 +229,7 @@ final class CamPhone {
         return out.toByteArray();
     }
 
-    private static void say(Socket caller, String kind, byte[] body, int status) throws IOException {
+    static void say(Socket caller, String kind, byte[] body, int status) throws IOException {
         caller.getOutputStream().write(("HTTP/1.1 " + status + (status == 200 ? " OK" : " Not Found") + "\r\nContent-Type: "
                 + kind + "\r\nContent-Length: " + body.length + "\r\nCache-Control: no-store\r\nX-Frame-Options: DENY\r\n"
                 + "Referrer-Policy: no-referrer\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.UTF_8));

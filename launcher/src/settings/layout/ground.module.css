@@ -1,0 +1,36 @@
+/* What settings are drawn in, in the gear and inside a card. The glass under them is painted once (GlassSurface). */
+.ground.ground {
+  --motion-duration-focus: var(--motion-duration-sadu-focus);
+  --motion-duration-shape: var(--motion-duration-sadu-focus);
+  --font-ui: "Sadu Plex", sans-serif;
+  --settings-surface: transparent;
+  --settings-border: transparent;
+  --settings-shadow: none;
+  --settings-radius: 44px;
+  --settings-main-surface: var(--sadu-glass-plate);
+  --settings-text: var(--sadu-cream);
+  --settings-muted: var(--sadu-cream-2);
+  --settings-subtitle: var(--sadu-cream-2);
+  --settings-kicker: var(--sadu-gold);
+  --settings-category-text: var(--sadu-cream-2);
+  --settings-divider: #e9d6bf1f;
+  --settings-card: #fff1dc0f;
+  --settings-focused-surface: #ffffff26;
+  --selection-surface: linear-gradient(160deg, #ffe2b0, #d99a5a);
+  --selection-text: #2a1510;
+  --settings-toggle-off-surface: #f4ecdc10;
+  --settings-toggle-off-border: #d9c2a8a6;
+  --settings-toggle-off-thumb: #d9c2a8;
+  --settings-toggle-on-surface: linear-gradient(160deg, #ffe2b0, #e0a965);
+  --settings-toggle-on-thumb: #2a1510;
+  --settings-toggle-thumb-shadow: 0 2px 4px #0000004d;
+  --choice-selected-surface: linear-gradient(160deg, #ffe2b0, #d99a5a);
+  --choice-selected-border: var(--sadu-focus);
+  --choice-selected-text: #2a1510;
+  --choice-focused-surface: #ffffff29;
+  --surface-control: #ffffff17;
+  --border-control: #ffffff38;
+  --control-text: var(--sadu-cream);
+  --control-focused-text: #fff8ee;
+  --control-radius: 18px;
+}

@@ -151,11 +151,17 @@ final class CamRecorder {
     }
 
     Answer ask(String method, String path, String send) throws IOException {
+        Answer answer;
         try {
-            return get(method, path, send, 512 * 1024);
+            answer = get(method, path, send, 512 * 1024);
         } catch (Again once) {
-            return get(method, path, send, 512 * 1024);
+            answer = get(method, path, send, 512 * 1024);
         }
+        if (answer.status != 200) {
+            // Which page it was and why, never what is in it: without this nobody can tell what a recorder does not know.
+            android.util.Log.i("SDU", "Recorder: " + method + " " + path + " " + answer.status + " " + tag(answer.text(), "subStatusCode"));
+        }
+        return answer;
     }
 
     private static String line(InputStream in) throws IOException {
@@ -290,67 +296,101 @@ final class CamRecorder {
         return tune;
     }
 
-    /** Changes the named things, each in the block the camera itself gave; false when it refuses one. */
-    boolean tune(int channel, JSONObject change) throws IOException {
-        boolean taken = true;
+    /** Changes the named things and looks whether they are so now; false when one of them is not. */
+    boolean tune(int channel, JSONObject change) throws IOException, JSONException {
+        JSONObject whole = new JSONObject();
         for (String[] share : SHARES) {
             if (change.has(share[0])) {
                 int value = Math.max(0, Math.min(100, change.optInt(share[0], 50)));
-                taken &= turn(channel, share[1], share[2], String.valueOf(value));
+                change.put(share[0], value);
+                if (!turn(channel, share[1], share[2], String.valueOf(value))) {
+                    whole.put(share[2], String.valueOf(value));
+                }
             }
         }
         String light = change.optString("light");
-        if (light.equals("auto") || light.equals("day") || light.equals("night")) {
-            taken &= turn(channel, "ircutFilter", "IrcutFilterType", light);
+        if ((light.equals("auto") || light.equals("day") || light.equals("night"))
+                && !turn(channel, "ircutFilter", "IrcutFilterType", light)) {
+            whole.put("IrcutFilterType", light);
         }
         if (change.has("turned")) {
-            taken &= turn(channel, "imageFlip", "enabled", String.valueOf(change.optBoolean("turned")));
+            turn(channel, "imageFlip", "enabled", String.valueOf(change.optBoolean("turned")));
         }
-        return taken;
+        if (whole.length() > 0) {
+            turnWhole(channel, whole);
+        }
+        JSONObject now = tunes(channel);
+        for (java.util.Iterator<String> names = change.keys(); names.hasNext(); ) {
+            String name = names.next();
+            if (!String.valueOf(change.get(name)).equals(String.valueOf(now.opt(name)))) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    private static String with(String xml, String name, String value) {
+        Matcher place = Pattern.compile("(<" + name + "(?:\\s[^>]*)?>)[^<]*(</" + name + ">)").matcher(xml);
+        return place.find() ? place.replaceFirst("$1" + value + "$2") : null;
     }
 
     private boolean turn(int channel, String block, String name, String value) throws IOException {
         String path = "/ISAPI/Image/channels/" + channel + "/" + block;
         Answer now = ask(path);
-        String xml = now.text();
-        Matcher place = Pattern.compile("(<" + name + "(?:\\s[^>]*)?>)[^<]*(</" + name + ">)").matcher(xml);
-        return now.status == 200 && place.find()
-                && ask("PUT", path, place.replaceFirst("$1" + value + "$2")).status == 200;
+        String next = now.status == 200 ? with(now.text(), name, value) : null;
+        return next != null && ask("PUT", path, next).status == 200;
     }
 
-    private String largePath = "";
-
-    /** The same as large as the camera makes it: best from the camera itself, which the recorder passes on. */
-    byte[] largeStill(int channel) {
-        String[] paths = {"/ISAPI/ContentMgmt/StreamingProxy/channels/" + channel + "01/picture",
-                "/ISAPI/Streaming/channels/" + channel + "01/picture"};
-        if (largePath.isEmpty()) {
-            // Whichever is larger, once; the other questions go straight there.
-            byte[] best = null;
-            for (String path : paths) {
-                byte[] one = still(path);
-                if (one != null && (best == null || one.length > best.length)) {
-                    best = one;
-                    largePath = path;
-                }
+    /** A recorder may know the picture of its cameras only as one piece, and refuse the blocks of it ("notSupport"). */
+    private void turnWhole(int channel, JSONObject values) throws IOException {
+        for (String path : new String[] {"/ISAPI/Image/channels/" + channel, "/ISAPI/ContentMgmt/ImageProxy/channels/" + channel}) {
+            Answer now = ask(path);
+            String xml = now.status == 200 ? now.text() : "";
+            String next = xml;
+            for (java.util.Iterator<String> names = values.keys(); names.hasNext(); ) {
+                String name = names.next();
+                String put = with(next, name, values.optString(name));
+                next = put == null ? next : put;
             }
-            return best;
+            if (!next.equals(xml) && ask("PUT", path, next).status == 200) {
+                return;
+            }
         }
-        return still(largePath);
     }
 
-    private byte[] still(String path) {
-        try {
-            Answer answer = null;
-            try {
-                answer = get("GET", path, "", 8 * 1024 * 1024);
-            } catch (Again once) {
-                answer = get("GET", path, "", 8 * 1024 * 1024);
-            }
-            return answer.status == 200 && answer.bytes.length > 1000 && (answer.bytes[0] & 0xFF) == 0xFF ? answer.bytes : null;
-        } catch (IOException none) {
-            return null;
+    // ---- How well the recorder keeps what a camera sees ---------------------------------------------------------------------
+
+    /** JSON { quality, rate, mostQuality, mostRate }: how little is left out, and how much a second may take (kbit); empty when it does not say. */
+    JSONObject film(int channel) throws IOException, JSONException {
+        JSONObject film = new JSONObject();
+        String path = "/ISAPI/Streaming/channels/" + channel + "01";
+        String now = ask(path).text();
+        String can = ask(path + "/capabilities").text();
+        String rate = tag(now, "vbrUpperCap");
+        Matcher most = Pattern.compile("<vbrUpperCap[^>]*\\smax=\"(\\d+)\"").matcher(can);
+        Matcher steps = Pattern.compile("<fixedQuality[^>]*\\sopt=\"([\\d,\\s]+)\"").matcher(can);
+        if (!rate.matches("\\d{2,6}") || !most.find() || !steps.find()) {
+            return film;
         }
+        JSONArray qualities = new JSONArray();
+        for (String step : steps.group(1).split(",")) {
+            qualities.put(number(step));
+        }
+        return film.put("quality", number(tag(now, "fixedQuality"))).put("rate", number(rate)).put("mostRate", number(most.group(1)))
+                .put("qualities", qualities);
+    }
+
+    /** Only when the owner chooses it himself: the disk is full sooner. */
+    boolean film(int channel, int quality, int rate) throws IOException, JSONException {
+        String path = "/ISAPI/Streaming/channels/" + channel + "01";
+        Answer now = ask(path);
+        String next = now.status == 200 ? with(now.text(), "fixedQuality", String.valueOf(quality)) : null;
+        next = next == null ? null : with(next, "vbrUpperCap", String.valueOf(rate));
+        if (next == null || ask("PUT", path, next).status != 200) {
+            return false;
+        }
+        JSONObject after = film(channel);
+        return after.optInt("quality") == quality && after.optInt("rate") == rate;
     }
 
     /** A still of a camera now, as JPEG; null when it gives none. */

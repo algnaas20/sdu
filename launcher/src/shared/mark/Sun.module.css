@@ -1,0 +1,117 @@
+/* One em is the whole sun, 332 units of the drawing (shapes.ts). Whatever moves is a small box moved by transform and
+   opacity alone: the TV paints each once.
+
+   The dot reaches 42 units from its middle to a corner. The foot of a tooth stands 68 units from the middle over a flat
+   side of the dot and is lifted by 16, 0.0482em, as a corner passes under it. The space between them is wanted: he refused
+   teeth that touch the dot. */
+.sun {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 1em;
+  height: 1em;
+  font-style: normal;
+  line-height: 0;
+  vertical-align: -0.2em;
+
+  & svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+
+  /* A wait nobody notices needs no sign. */
+  &[data-sun="waiting"] {
+    animation: sun-late 0.45s step-end backwards;
+  }
+}
+
+.large,
+.small {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0;
+  height: 0;
+}
+
+.large > i,
+.small > i {
+  position: absolute;
+  display: block;
+}
+
+.large > i {
+  top: -0.494em;
+  left: -0.1114em;
+  width: 0.2229em;
+  height: 0.241em;
+}
+
+.small > i {
+  top: -0.3976em;
+  left: -0.0663em;
+  width: 0.1325em;
+  height: 0.1446em;
+  transform: translate3d(0, 0.0482em, 0);
+}
+
+.dot {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  display: block;
+  width: 0.3036em;
+  height: 0.3036em;
+  margin: -0.1518em 0 0 -0.1518em;
+}
+
+/* An eighth of a turn each way: 0.75 s is an eighth of the 6 s of the dot, and only then do its corners meet the teeth. He
+   found 3.6 s too quick. The curve is the cosine of the corner going by: quick from the flat side, slow at the top.
+   The dot starts with its corners under the large teeth, so these start on top. */
+.sun[data-sun="waiting"] .large > i {
+  animation: sun-lift 0.75s cubic-bezier(0.333, 0.632, 0.667, 1) infinite alternate-reverse;
+  will-change: transform, opacity;
+}
+
+.sun[data-sun="waiting"] .small > i {
+  animation: sun-lift 0.75s cubic-bezier(0.333, 0.632, 0.667, 1) infinite alternate;
+  will-change: transform, opacity;
+}
+
+.sun[data-sun="waiting"] > .dot {
+  animation: sun-dot 6s linear infinite;
+  will-change: transform;
+}
+
+@keyframes sun-late {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes sun-lift {
+  from {
+    opacity: 0.82;
+    transform: translate3d(0, 0.0482em, 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes sun-dot {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sun *,
+  .sun[data-sun="waiting"] {
+    animation: none !important;
+  }
+}

@@ -15,6 +15,7 @@ const OPTIONS = ALERTS.map((where) => ({ value: where, labelKey: `alerts.${where
 /** Where a notice may come up, and the apps he leaves out; the same row for the cameras and for the prayers. */
 export const AlertsField = ({
   id,
+  label,
   title,
   description,
   value,
@@ -33,13 +34,15 @@ export const AlertsField = ({
   describeApp: SettingsServices["describeApp"];
   description: string;
   id: string;
+  /** Over the rows. */
+  label?: string;
   onQuiet(quiet: Record<string, boolean>): void;
   onSelect(where: Alerts): void;
   quiet: Readonly<Record<string, boolean>>;
   title: string;
   value: Alerts;
 }) => (
-  <SettingsGroup>
+  <SettingsGroup label={label}>
     <SettingsField title={title} description={description} icon={BellRing} on={value !== "off"}>
       <ChoiceGroup<Alerts> id={id} label={title} value={value} options={OPTIONS} onSelect={onSelect} />
     </SettingsField>

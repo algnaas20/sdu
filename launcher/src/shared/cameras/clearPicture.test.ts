@@ -1,6 +1,6 @@
 import { expect, it } from "vitest";
 
-import { layPictures, partOf, sharpen, spreadLight } from "./clearPicture";
+import { layPictures, partOf, picturesFor, spreadLight, unsoftened } from "./clearPicture";
 
 const WIDE = 24;
 const HIGH = 16;
@@ -44,23 +44,28 @@ it("spreads a pale picture without tearing it apart", () => {
   expect(at(points, 20, 8) - at(points, 3, 8)).toBe(80);
 });
 
-it("draws an edge tighter and leaves weak ones", () => {
-  const strong = sharpen(
-    picture((x) => (x < 12 ? 80 : 160)),
-    WIDE,
-    HIGH,
-    1,
-  );
-  expect(at(strong, 11, 8)).toBeLessThan(80);
-  expect(at(strong, 12, 8)).toBeGreaterThan(160);
-  expect(at(strong, 3, 8)).toBe(80);
-  const weak = sharpen(
-    picture((x) => (x < 12 ? 100 : 104)),
-    WIDE,
-    HIGH,
-    1,
-  );
-  expect(at(weak, 11, 8)).toBe(100);
+it("takes back what the lens has softened, and makes nothing of an even wall", () => {
+  const line = (x: number) => (x < 12 ? 40 : 200);
+  const soft = Float32Array.from({ length: WIDE * HIGH }, (_, place) => {
+    const x = place % WIDE;
+    // About as soft as the lens: a fifth of the neighbours on both sides.
+    return 0.56 * line(x) + 0.22 * (line(x - 1) + line(x + 1));
+  });
+  const back = unsoftened(soft, WIDE, HIGH, 14);
+  const middle = 8 * WIDE;
+  expect(back[middle + 12] - back[middle + 11]).toBeGreaterThan((soft[middle + 12] - soft[middle + 11]) * 1.3);
+  const wall = unsoftened(new Float32Array(WIDE * HIGH).fill(90), WIDE, HIGH, 14);
+  expect(Math.max(...wall) - Math.min(...wall)).toBeLessThan(0.01);
+});
+
+it("puts another light under the same colours", () => {
+  const laid = layPictures(WIDE, HIGH);
+  laid.add(picture(() => 100));
+  expect(at(laid.merged(new Float32Array(WIDE * HIGH).fill(130)), 5, 5)).toBe(130);
+});
+
+it("asks for more pictures of a small part", () => {
+  expect(picturesFor(480 * 270)).toBeGreaterThan(picturesFor(1920 * 1080));
 });
 
 it("cuts out the part he looks at, inside the still and no larger than the TV", () => {

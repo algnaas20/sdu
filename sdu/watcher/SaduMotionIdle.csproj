@@ -20,6 +20,7 @@
     <Compile Include="SaduService.cs" />
     <Compile Include="SaduCameras.cs" />
     <Compile Include="SaduPrayers.cs" />
+    <Compile Include="SaduGoals.cs" />
     <Compile Include="menu/*.cs" />
     <EmbeddedResource Include="menu/art/*.png;../../android/app/src/main/assets/idle/*.ttf" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>

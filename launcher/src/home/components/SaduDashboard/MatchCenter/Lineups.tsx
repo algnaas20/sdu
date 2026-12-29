@@ -1,4 +1,5 @@
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
+import { Wait } from "../../../../shared/mark/Wait";
 import type { Team } from "../dashboardData";
 import { teamName } from "../names";
 import { TeamBadge } from "../TeamBadge";
@@ -44,7 +45,11 @@ export const Lineups = ({
   );
   const missing = started ? "sadu.lineupNone" : "sadu.lineupSoon";
   if (!lineups.home && !lineups.away) {
-    return <p class={styles.note}>{t(loading ? "sadu.centerLoading" : missing)}</p>;
+    return loading ? (
+      <Wait class={styles.note}>{t("sadu.centerLoading")}</Wait>
+    ) : (
+      <p class={styles.note}>{t(missing)}</p>
+    );
   }
   const player = (entry: PitchPlayer, line: number) => {
     const rating = entry.id === undefined ? undefined : ratings?.[entry.id];

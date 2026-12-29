@@ -1,3 +1,4 @@
+import type { LucideIcon } from "lucide-preact";
 import { ChevronDown, ChevronUp } from "lucide-preact";
 import type { ComponentChildren } from "preact";
 import { useState } from "preact/hooks";
@@ -13,11 +14,18 @@ export const SettingsMore = ({
   id,
   title,
   description,
+  icon,
+  openLabel,
+  status,
   children,
 }: {
   children: ComponentChildren;
   description: string;
+  icon?: LucideIcon;
   id: string;
+  /** On the button that shows it. */
+  openLabel?: string;
+  status?: string;
   title: string;
 }) => {
   const { t } = useTranslation();
@@ -25,10 +33,15 @@ export const SettingsMore = ({
   return (
     <>
       <SettingsGroup>
-        <SettingsField title={title} description={description} icon={open ? ChevronUp : ChevronDown}>
+        <SettingsField
+          title={title}
+          description={description}
+          icon={icon ?? (open ? ChevronUp : ChevronDown)}
+          status={status}
+        >
           <ControlGroup id={id}>
             <ChoiceOption id={id + ":open"} inline expanded={open} onSelect={() => setOpen(!open)}>
-              {t(open ? "gear.less" : "gear.more")}
+              {open ? t("gear.less") : (openLabel ?? t("gear.more"))}
             </ChoiceOption>
           </ControlGroup>
         </SettingsField>

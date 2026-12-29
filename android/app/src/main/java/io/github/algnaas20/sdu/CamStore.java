@@ -16,6 +16,8 @@ import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
 import java.security.GeneralSecurityException;
 import java.security.KeyStore;
+import java.util.ArrayList;
+import java.util.List;
 
 import javax.crypto.Cipher;
 import javax.crypto.KeyGenerator;
@@ -142,6 +144,19 @@ final class CamStore {
         } catch (IOException full) {
             android.util.Log.w("SDU", "Cameras: " + full);
         }
+    }
+
+    /** The cameras that are there, by the recorder's numbers. */
+    static List<Integer> online(Context context) {
+        List<Integer> channels = new ArrayList<>();
+        JSONArray cameras = object(read(context, FACTS)).optJSONArray("cameras");
+        for (int index = 0; cameras != null && index < cameras.length(); index++) {
+            JSONObject camera = cameras.optJSONObject(index);
+            if (camera != null && camera.optBoolean("online")) {
+                channels.add(camera.optInt("channel"));
+            }
+        }
+        return channels;
     }
 
     static JSONObject object(String text) {

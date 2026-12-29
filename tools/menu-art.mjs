@@ -40,6 +40,7 @@ const ICONS = {
   system: "shield-check",
   person: "user-round",
   prayer: "sunset",
+  trophy: "trophy",
   car: "car-front",
   camera: "cctv",
 };
