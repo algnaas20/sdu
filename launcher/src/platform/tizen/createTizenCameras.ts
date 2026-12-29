@@ -55,7 +55,7 @@ export const createTizenCameras = ({
   if (typeof MediaSource !== "function" || typeof ReadableStream !== "function") {
     return undefined;
   }
-  const { address, forget, open, send } = createServiceLine({ files, key });
+  const { address, forget, isOpen, open, send } = createServiceLine({ files, key });
   let said = NOTHING;
   let choice = "";
   let opened = 0;
@@ -159,7 +159,7 @@ export const createTizenCameras = ({
     link: (recorder) => void send("link", recorder),
     mount: (box, look) =>
       playCamera(box, look, (name, sharp) =>
-        key
+        isOpen()
           ? address(name, {
               channel: look.channel,
               sharp: sharp ? 1 : 0,

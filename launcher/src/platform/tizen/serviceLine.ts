@@ -39,6 +39,8 @@ export const createServiceLine = ({
   let key = known ?? "";
   const address = (name: string, query: Record<string, number | string> = {}) =>
     SERVICE + name + "?" + new URLSearchParams({ ...query, key }).toString();
+  /** False until the key has been read: what is asked before is not answered. */
+  const isOpen = () => key !== "";
   /** The service started anew, and with it the key. */
   const forget = () => {
     key = known ?? "";
@@ -59,5 +61,5 @@ export const createServiceLine = ({
       return undefined;
     }
   };
-  return { address, forget, open, send };
+  return { address, forget, isOpen, open, send };
 };
