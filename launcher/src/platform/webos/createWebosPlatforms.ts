@@ -27,6 +27,7 @@ export const createWebosSystem = (host: WebosHost): TvSystem => ({
   brandArabic: brandArabicName("LG"),
   store: "LG",
   samsungFeatures: false,
+  ordinaryApp: true,
   pointer: true,
   leave: () => host.platformBack?.(),
   // Over another app an ordinary LG app can say nothing: the call to prayer is Home's alone.

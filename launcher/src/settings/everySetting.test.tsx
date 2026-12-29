@@ -3,6 +3,7 @@ import { createRef } from "preact";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { launcherConfig } from "../launcherConfig";
+import { createWebosSystem } from "../platform/webos/createWebosPlatforms";
 import { createSettingsService } from "../services/createSettingsService";
 import type { CardSection } from "../shared/cardSettings";
 import { placeCardSettings } from "../shared/cardSettings";
@@ -61,6 +62,22 @@ const SAMSUNG = [
   "system:free-memory",
 ] as const;
 const ANDROID = ["cast-phone", "cast-iphone", "idle:allow"] as const;
+/** What an LG gives no app the right to do, or does not tell it: no switch for it. */
+const NOT_LG = [
+  "home-cameras",
+  "input-visibility",
+  "hdmi-keep:1",
+  "sadu-away-hours:4",
+  "sadu-settings-menu",
+  "sadu-volume-bar",
+  "update-mode:auto",
+] as const;
+const NOT_ORDINARY = [
+  ...NOT_LG,
+  ...ANDROID,
+  ...SAMSUNG.filter((key) => key !== "live-tv-visibility"),
+  "copy-settings:give",
+] as const;
 const CARDS: Readonly<Record<CardSection, readonly string[]>> = {
   prayer: [
     "prayer-alerts:except",
@@ -191,10 +208,14 @@ const keys = (root: ParentNode = document) =>
   Array.from(root.querySelectorAll<HTMLElement>("[data-key]")).map((node) => node.dataset.key ?? "");
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 120)));
 
+const lg: Partial<TvSystem> = { cameras: undefined, ...createWebosSystem({}) };
+const onLg = BOTH.filter((key) => !NOT_LG.some((not) => not === key));
+
 test.each([
-  ["Samsung", {}, [...BOTH, ...SAMSUNG]],
-  ["Android", android, [...BOTH, ...ANDROID]],
-] as const)("the gear of a %s still holds every setting", async (_name, system, wanted) => {
+  ["Samsung", {}, [...BOTH, ...SAMSUNG], []],
+  ["Android", android, [...BOTH, ...ANDROID], []],
+  ["LG", lg, [...onLg, "live-tv-visibility"], NOT_ORDINARY],
+] as const)("the gear of a %s still holds every setting", async (_name, system, wanted, unwanted) => {
   vi.stubGlobal("requestIdleCallback", (run: () => void) => window.setTimeout(run, 0));
   vi.stubGlobal("cancelIdleCallback", (id: number) => window.clearTimeout(id));
   setTvSystem({ ...before, cameras: recorder, ...system });
@@ -215,6 +236,18 @@ test.each([
   });
   await settle();
   expect(wanted.filter((key) => !keys().includes(key)).join(" ")).toBe("");
+  expect(unwanted.filter((key) => keys().includes(key)).join(" ")).toBe("");
+});
+
+test("an LG calls to prayer while SDU is open, or not at all", async () => {
+  setTvSystem(lg as TvSystem);
+  const card = createCardEnvironment(show({ saduPrayerAlerts: "except" }));
+  const host = document.createElement("div");
+  document.body.append(host);
+  renderWithEnglish(<CardSettings environment={card.environment} listen={card.listen} />);
+  void act(() => placeCardSettings({ entered: true, host, leave: () => undefined, section: "prayer" }));
+  await vi.waitFor(() => expect(keys(host)).toContain("prayer-alerts:home"));
+  expect(keys(host).filter((key) => key.startsWith("prayer-alerts"))).toEqual(["prayer-alerts:home", "prayer-alerts:off"]);
 });
 
 test.each(Object.keys(CARDS) as CardSection[])("the %s card holds its own settings", async (section) => {

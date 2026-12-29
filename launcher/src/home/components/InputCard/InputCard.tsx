@@ -5,6 +5,7 @@ import type { InputSource } from "../../../contracts/launcher";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { Icon } from "../../../shared/icons/Icon/Icon";
 import text from "../../../shared/styles/text.module.css";
+import { tvSystem } from "../../../shared/tvSystem";
 import type { InputKind } from "../../presentation/inputs";
 import { getInputPresentation } from "../../presentation/inputs";
 import { inputKey } from "../../saduApps";
@@ -38,6 +39,8 @@ export const InputCard = ({
     recognized: Boolean(env.runtime.inputs.hasRecognizedDevice?.(source)),
     pinned: onHome || Boolean(env.runtime.inputs.alwaysVisible?.(source)),
   });
+  // An LG does not say whether anything hangs on the plug.
+  const told = !(tvSystem().ordinaryApp && status === "connected");
   return (
     <HomeControl
       env={env}
@@ -56,9 +59,11 @@ export const InputCard = ({
       <span class={styles.icon} data-input-part="icon">
         <Icon icon={INPUT_ICONS[kind]} />
       </span>
-      <span class={styles.status} data-input-part="status">
-        {t(statusLabel)}
-      </span>
+      {told && (
+        <span class={styles.status} data-input-part="status">
+          {t(statusLabel)}
+        </span>
+      )}
       <div class={styles.label + " " + text.truncate} data-input-part="label">
         {label}
         {label !== port && source.type !== "TV" ? (

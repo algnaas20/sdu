@@ -2,6 +2,7 @@ import { House } from "lucide-preact";
 
 import { pauseSamsungHomeCleanup } from "../../platform/tizen/saduSystem";
 import { useTranslation } from "../../shared/i18n/useTranslation";
+import { tvSystem } from "../../shared/tvSystem";
 import { ChoiceOption } from "../components/ChoiceOption/ChoiceOption";
 import { ControlGroup } from "../components/ControlGroup/ControlGroup";
 import { SettingsField } from "../components/SettingsField/SettingsField";
@@ -16,7 +17,7 @@ export const MakerHome = ({ actions }: { actions: SettingsActions }) => {
   const { t } = useTranslation();
   return (
     <SettingsGroup>
-      <SettingsField title={t("common.samsungHome")} description={t("gear.makerHint")} icon={House}>
+      <SettingsField title={t("common.samsungHome")} description={t(tvSystem().ordinaryApp ? "gear.makerHintApp" : "gear.makerHint")} icon={House}>
         <ControlGroup id="maker-home">
           <ChoiceOption
             id="maker-home:open"

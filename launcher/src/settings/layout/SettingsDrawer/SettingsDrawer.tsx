@@ -7,7 +7,7 @@ import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { warmGlass } from "../../../shared/turaif/turaifPainter";
 import { SettingsPanel } from "../../components/SettingsPanel/SettingsPanel";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
-import { categories, SECTION_TEXTS, type VisibleCategory } from "../categories";
+import { categories, sectionTexts, type VisibleCategory } from "../categories";
 import ground from "../ground.module.css";
 import { SettingsCategory } from "../SettingsCategory/SettingsCategory";
 import { SettingsHelp } from "../SettingsHelp/SettingsHelp";
@@ -92,8 +92,8 @@ export const SettingsDrawer = ({ active, panes }: { active: boolean; panes: Sett
               expanded={state.category === category.id && state.expanded}
               current={state.category === category.id}
               icon={category.icon}
-              label={t(SECTION_TEXTS[category.id].title)}
-              inside={t(SECTION_TEXTS[category.id].inside)}
+              label={t(sectionTexts(category.id).title)}
+              inside={t(sectionTexts(category.id).inside)}
               onSelect={() => {
                 // A pointer presses a section the remote has not walked to: its page has to be there before its first row
                 // is looked for.
@@ -109,9 +109,9 @@ export const SettingsDrawer = ({ active, panes }: { active: boolean; panes: Sett
       <div class={styles.main} data-settings-drawer="main" ref={categoryContent}>
         <header class={styles.head}>
           <h2 class={styles.title} data-settings-title>
-            {section ? t(SECTION_TEXTS[section.id].title) : ""}
+            {section ? t(sectionTexts(section.id).title) : ""}
           </h2>
-          <span class={styles.hint}>{section ? t(SECTION_TEXTS[section.id].hint) : ""}</span>
+          <span class={styles.hint}>{section ? t(sectionTexts(section.id).hint) : ""}</span>
         </header>
         <div class={styles.scroll} data-settings-drawer="scroll" ref={categoryScroll}>
           {categories.map((category) => (

@@ -70,6 +70,11 @@ export interface TvSystem {
   readonly goals?: TvGoals;
   /** Back on Home: out to the maker's own Home, where SDU is an app among the others (LG). */
   leave?(): void;
+  /**
+   * SDU is one app among the others (LG): it can say nothing over them, and the TV tells it nothing of what hangs on its
+   * plugs. What would need that is not offered.
+   */
+  readonly ordinaryApp?: boolean;
   /** Whether the owner has allowed SDU what needs it once (Android's ADB service), and the way to ask him. */
   readonly permission?: { allowed(): boolean; ask(): void; refused(): boolean };
   /** The remote is a pointer too: what it points at is what the remote stands on (LG). */
