@@ -28,6 +28,9 @@ import java.io.InputStream;
  * very dim piece of brown glass. It is drawn anew once a minute; SaduDream only moves the finished picture.
  */
 final class IdleCard extends View {
+    static final float LIGHT = 0.4f;
+    /** At night, when he wants that dimmer (shared/nightCalm.ts). */
+    static final float CALM = 0.24f;
     static final int WIDTH = 623;
     private static final int SIDE = 35;
     private static final int TOP = 27;
@@ -57,7 +60,7 @@ final class IdleCard extends View {
         kufi = font(assets, "idle/kufi.ttf");
         motif = picture(assets, "launcher/assets/turaif/sadu-uwairjan.webp");
         moon = picture(assets, "launcher/assets/turaif/moon.webp");
-        setAlpha(0.4f);
+        setAlpha(LIGHT);
     }
 
     private static Typeface font(AssetManager assets, String name) {

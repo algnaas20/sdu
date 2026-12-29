@@ -1,0 +1,10 @@
+.wait {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+
+  & > i {
+    margin-bottom: 20px;
+    font-size: 128px;
+  }
+}

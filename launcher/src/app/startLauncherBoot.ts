@@ -1,5 +1,6 @@
 import type { LauncherStartup } from "../contracts/diagnostics";
 import type { LauncherRuntime } from "../platform/tizen/launcherRuntime";
+import { greeting } from "../shared/mark/greeting";
 import { tvSystem } from "../shared/tvSystem";
 
 type BootRuntime = Pick<
@@ -41,15 +42,20 @@ export const startLauncherBoot = (host: BootHost, runtime: BootRuntime, startup:
       return;
     }
     // An existing launcher can receive both events when it comes to the front.
-    refreshTimer = host.setTimeout(
-      () => {
-        refreshTimer = undefined;
-        if (!document.hidden) {
-          apps.load();
-        }
-      },
-      android ? ANDROID_RETURN_DELAY_MS : 0,
-    );
+    const wait = android ? ANDROID_RETURN_DELAY_MS : 0;
+    const refresh = () => {
+      refreshTimer = undefined;
+      if (document.hidden) {
+        return;
+      }
+      // Not under the greeting: the dot would stand still in the air (mountWelcome.tsx).
+      if (greeting.getSnapshot()) {
+        refreshTimer = host.setTimeout(refresh, ANDROID_RETURN_DELAY_MS);
+        return;
+      }
+      apps.load();
+    };
+    refreshTimer = host.setTimeout(refresh, wait);
   };
   const onVisibility = () => {
     if (!document.hidden) {

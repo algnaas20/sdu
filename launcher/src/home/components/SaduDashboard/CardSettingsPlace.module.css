@@ -1,0 +1,5 @@
+/* Laid out where and as large as it will be, only not seen yet. */
+.ready {
+  visibility: hidden;
+  pointer-events: none;
+}

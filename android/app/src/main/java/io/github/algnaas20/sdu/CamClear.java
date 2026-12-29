@@ -1,146 +1,145 @@
 package io.github.algnaas20.sdu;
 
 import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.BitmapRegionDecoder;
-import android.graphics.Rect;
 import android.os.Process;
-import android.os.SystemClock;
 import android.util.Base64;
+import android.util.Log;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.util.concurrent.ExecutionException;
-import java.util.concurrent.FutureTask;
 
 /**
- * Makes a part of a camera's picture clearer: a few stills of full size from the recorder, one after the other, laid over
- * each other. The camera stands still, so what is really there adds up while noise and blocks go; where something moved the
- * first still alone counts. Then its light is spread and its edges are drawn tighter. Nothing is guessed. Only the part he
- * looks at is ever unpacked. shared/cameras/clearPicture.ts is the same for the Samsung.
+ * Makes a part of a camera's picture clearer: some pictures of the camera's own stream (CamGrab), laid over each other. The camera
+ * stands still, so what is really there adds up while noise and blocks go; where something moved the first picture alone counts.
+ * Then the softness of the lens is taken back as far as that can be done without making anything up, and the light is spread.
+ * What the camera never saw stays unreadable. shared/cameras/clearPicture.ts is the same for the Samsung.
  */
 final class CamClear {
-    interface Stills {
-        /** One more, as JPEG; null when the recorder gives none. */
-        byte[] next();
+    interface Wanted {
+        /** Whether he still waits for it. */
+        boolean still();
     }
 
-    private static final int PICTURES = 8;
-    private static final int LONGEST_MS = 6000;
     private static final int AFTER_OTHERS = 9;
+    private static final int LONGEST_MS = 9000;
+    private static final int WIDE = 1920;
+    private static final int HIGH = 1080;
     /** Of a difference this large (0 to 255) only a third still counts: something moved. Noise is far below it, for the
      *  light is compared as the mean of the points around. */
     private static final int MOVED = 10;
     private static final int AROUND = 2;
-    private static final double SHARPER = 1.4;
-    /** An edge weaker than this is what is left of the noise and is not drawn tighter. */
-    private static final int WEAK = 5;
-    private static final int WIDE = 1920;
-    private static final int HIGH = 1080;
+    /** How soft the picture of such a camera is, in its own points. */
+    private static final double SOFT = 0.9;
 
     private CamClear() {}
 
+    /** More pictures of a small part, which cost little; fewer of a large one. */
+    static int pictures(int points) {
+        return points <= 260_000 ? 40 : points <= 1_000_000 ? 24 : 12;
+    }
+
     /** The middle (0 to 1 each way) and how many times larger. A picture for the page, or null. Not on the main thread. */
-    static String of(Stills stills, double x, double y, double times) throws IOException {
+    static String of(CamStore.Recorder at, int channel, double x, double y, double times, Wanted wanted) {
         // Everything he sees move goes before this.
         int before = Process.getThreadPriority(0);
         Process.setThreadPriority(AFTER_OTHERS);
         try {
-            return made(stills, x, y, times);
+            for (boolean chip : new boolean[] {true, false}) {
+                Layers layers = new Layers();
+                try {
+                    CamGrab.take(at, channel, x, y, times, WIDE, LONGEST_MS, chip, (points, wide, high) ->
+                            wanted.still() && layers.add(points, wide, high));
+                } catch (IOException gone) {
+                    Log.i("SDU", "Clearer picture: " + gone);
+                }
+                if (!wanted.still()) {
+                    return null;
+                }
+                Log.i("SDU", "Clearer picture: " + layers.count + " pictures" + (chip ? "" : " without the video chip"));
+                // Fewer than that and the chip was busy, or gives nobody what it decodes.
+                if (layers.count >= 4) {
+                    return packed(layers);
+                }
+            }
+            return null;
         } finally {
             Process.setThreadPriority(before);
         }
     }
 
-    private static String made(Stills stills, double x, double y, double times) throws IOException {
-        long until = SystemClock.elapsedRealtime() + LONGEST_MS;
-        Rect part = null;
-        byte[] first = null;
-        long[] sums = null;
-        int[] points = null;
-        int high = 0;
-        FutureTask<byte[]> coming = ask(stills);
-        for (int count = 1; coming != null; count++) {
-            byte[] jpeg = got(coming);
-            // The next still is on its way while this one is worked on.
-            coming = jpeg != null && count < PICTURES && SystemClock.elapsedRealtime() < until ? ask(stills) : null;
-            if (jpeg == null) {
-                break;
+    /** Pictures of the same place over each other. */
+    static final class Layers {
+        int wide;
+        int high;
+        int count;
+        private int most;
+        private byte[] first;
+        /** Red, green, blue, and how much of it: for each point one after the other. */
+        private float[] sums;
+        private final float[] weights = new float[256];
+
+        Layers() {
+            for (int apart = 0; apart < 256; apart++) {
+                weights[apart] = (float) Math.exp(-(apart * apart) / (double) (MOVED * MOVED));
             }
-            part = part == null ? part(jpeg, x, y, times) : part;
-            Bitmap one = part == null ? null : cut(jpeg, part);
-            if (one == null) {
-                break;
-            }
-            points = points == null ? new int[one.getWidth() * one.getHeight()] : points;
-            one.getPixels(points, 0, one.getWidth(), 0, 0, one.getWidth(), one.getHeight());
-            high = one.getHeight();
-            one.recycle();
-            byte[] light = lightAround(points, points.length / high, high);
+        }
+
+        /** False once there are enough. */
+        boolean add(int[] points, int wideNow, int highNow) {
             if (first == null) {
-                first = light;
-                sums = new long[points.length];
+                if (plain(points)) {
+                    // One colour from side to side: no camera sends that, a chip that shows nobody its pictures does.
+                    return false;
+                }
+                wide = wideNow;
+                high = highNow;
+                most = pictures(points.length);
+                sums = new float[points.length * 4];
             }
-            add(first, light, points, sums);
+            byte[] light = lightAround(points, wide, high);
+            first = first == null ? light : first;
+            for (int at = 0, sum = 0; at < points.length; at++, sum += 4) {
+                int point = points[at];
+                float weight = weights[Math.abs((light[at] & 255) - (first[at] & 255))];
+                sums[sum] += weight * (point >> 16 & 255);
+                sums[sum + 1] += weight * (point >> 8 & 255);
+                sums[sum + 2] += weight * (point & 255);
+                sums[sum + 3] += weight;
+            }
+            return ++count < most;
         }
-        if (sums == null) {
-            return null;
+
+        /** The light of each point, finer than any single picture knows it. */
+        float[] light() {
+            float[] light = new float[wide * high];
+            for (int at = 0, sum = 0; at < light.length; at++, sum += 4) {
+                light[at] = (.299f * sums[sum] + .587f * sums[sum + 1] + .114f * sums[sum + 2]) / sums[sum + 3];
+            }
+            return light;
         }
-        // Into the same memory once more: the sums can go before the large picture is made.
-        merge(sums, points);
-        sums = null;
-        return packed(points, points.length / high, high);
-    }
 
-    private static FutureTask<byte[]> ask(Stills stills) {
-        FutureTask<byte[]> task = new FutureTask<>(stills::next);
-        new Thread(task, "sdu-camera-still").start();
-        return task;
-    }
-
-    private static byte[] got(FutureTask<byte[]> coming) {
-        try {
-            return coming.get();
-        } catch (InterruptedException | ExecutionException none) {
-            return null;
-        }
-    }
-
-    private static Rect part(byte[] jpeg, double x, double y, double times) {
-        BitmapFactory.Options size = new BitmapFactory.Options();
-        size.inJustDecodeBounds = true;
-        BitmapFactory.decodeByteArray(jpeg, 0, jpeg.length, size);
-        int wide = (int) (size.outWidth / times);
-        int high = (int) (size.outHeight / times);
-        if (wide < 16 || high < 16) {
-            return null;
-        }
-        int left = (int) Math.max(0, Math.min(size.outWidth - wide, x * size.outWidth - wide / 2.0));
-        int top = (int) Math.max(0, Math.min(size.outHeight - high, y * size.outHeight - high / 2.0));
-        return new Rect(left, top, left + wide, top + high);
-    }
-
-    @SuppressWarnings("deprecation")
-    private static Bitmap cut(byte[] jpeg, Rect part) throws IOException {
-        BitmapRegionDecoder decoder = BitmapRegionDecoder.newInstance(jpeg, 0, jpeg.length, false);
-        try {
-            BitmapFactory.Options size = new BitmapFactory.Options();
-            // Never more points than the TV shows: without zoom a 4K still would take four times the memory for nothing.
-            size.inSampleSize = Math.max(1, Integer.highestOneBit(part.width() / WIDE));
-            return decoder.decodeRegion(part, size);
-        } finally {
-            decoder.recycle();
+        /** The colours again, with this light instead of their own. */
+        int[] with(float[] light) {
+            int[] points = new int[light.length];
+            for (int at = 0, sum = 0; at < points.length; at++, sum += 4) {
+                float all = sums[sum + 3];
+                float more = light[at] - (.299f * sums[sum] + .587f * sums[sum + 1] + .114f * sums[sum + 2]) / all;
+                points[at] = 0xFF000000 | held(sums[sum] / all + more) << 16 | held(sums[sum + 1] / all + more) << 8
+                        | held(sums[sum + 2] / all + more);
+            }
+            return points;
         }
     }
 
-    /** Eight pictures of 31 parts of 255 stay below 16 bits, so that a point needs no more than one number. */
-    private static final int MOST_WEIGHT = 31;
-    private static final int[] WEIGHTS = new int[256];
-
-    static {
-        for (int apart = 0; apart < 256; apart++) {
-            WEIGHTS[apart] = (int) Math.round(MOST_WEIGHT * Math.exp(-(apart * apart) / (double) (MOVED * MOVED)));
+    private static boolean plain(int[] points) {
+        int least = 255;
+        int most = 0;
+        for (int at = 0; at < points.length; at += 37) {
+            int light = light(points[at]);
+            least = Math.min(least, light);
+            most = Math.max(most, light);
         }
+        return most - least < 8;
     }
 
     /** How light it is around each point: the mean of a square, first along the lines and then down them. */
@@ -177,41 +176,149 @@ final class CamClear {
         return around;
     }
 
-    /** The three colours and the weight of a point in one number, 16 bits each. */
-    static void add(byte[] first, byte[] light, int[] points, long[] sums) {
-        for (int at = 0; at < points.length; at++) {
-            int point = points[at];
-            long weight = WEIGHTS[Math.abs((light[at] & 255) - (first[at] & 255))];
-            sums[at] += weight << 48 | weight * (point >> 16 & 255) << 32 | weight * (point >> 8 & 255) << 16
-                    | weight * (point & 255);
+    private static final float[] SPREAD = spreadOf(SOFT);
+
+    /** How the light of one point lies on those beside it: the middle, then one, two and three away. */
+    private static float[] spreadOf(double soft) {
+        float[] spread = new float[4];
+        double all = 0;
+        for (int away = 0; away < 4; away++) {
+            spread[away] = (float) Math.exp(-(away * away) / (2 * soft * soft));
+            all += away == 0 ? spread[away] : 2 * spread[away];
+        }
+        for (int away = 0; away < 4; away++) {
+            spread[away] /= (float) all;
+        }
+        return spread;
+    }
+
+    /** The same picture as soft as the lens makes it. */
+    private static void soften(float[] from, float[] into, float[] room, int wide, int high) {
+        for (int y = 0; y < high; y++) {
+            int line = y * wide;
+            for (int x = 0; x < wide; x++) {
+                float sum = from[line + x] * SPREAD[0];
+                for (int away = 1; away < 4; away++) {
+                    sum += SPREAD[away] * (from[line + Math.max(0, x - away)] + from[line + Math.min(wide - 1, x + away)]);
+                }
+                room[line + x] = sum;
+            }
+        }
+        for (int y = 0; y < high; y++) {
+            int line = y * wide;
+            for (int x = 0; x < wide; x++) {
+                float sum = room[line + x] * SPREAD[0];
+                for (int away = 1; away < 4; away++) {
+                    sum += SPREAD[away] * (room[Math.max(0, y - away) * wide + x] + room[Math.min(high - 1, y + away) * wide + x]);
+                }
+                into[line + x] = sum;
+            }
         }
     }
 
-    static void merge(long[] sums, int[] points) {
-        for (int at = 0; at < sums.length; at++) {
-            long sum = sums[at];
-            int by = Math.max(1, (int) (sum >>> 48));
-            points[at] = 0xFF000000 | (int) (sum >> 32 & 0xFFFF) / by << 16 | (int) (sum >> 16 & 0xFFFF) / by << 8
-                    | (int) (sum & 0xFFFF) / by;
+    /** Which picture becomes this one when it is as soft as that (Richardson and Lucy): so many steps towards it. */
+    static float[] unsoftened(float[] seen, int wide, int high, int steps) {
+        float[] guess = new float[seen.length];
+        for (int at = 0; at < seen.length; at++) {
+            seen[at] = Math.max(.5f, seen[at]);
+            guess[at] = seen[at];
         }
+        float[] soft = new float[seen.length];
+        float[] room = new float[seen.length];
+        for (int step = 0; step < steps; step++) {
+            soften(guess, soft, room, wide, high);
+            for (int at = 0; at < seen.length; at++) {
+                soft[at] = seen[at] / Math.max(.5f, soft[at]);
+            }
+            soften(soft, soft, room, wide, high);
+            for (int at = 0; at < seen.length; at++) {
+                guess[at] *= soft[at];
+            }
+        }
+        return guess;
     }
 
-    private static String packed(int[] points, int wide, int high) {
+    /** The more pictures lie in it, the less noise there is to be drawn out with the rest. */
+    private static int steps(int count) {
+        return count >= 30 ? 14 : count >= 16 ? 9 : 5;
+    }
+
+    private static String packed(Layers layers) {
+        int[] points = layers.with(unsoftened(layers.light(), layers.wide, layers.high, steps(layers.count)));
         spread(points);
-        Bitmap small = Bitmap.createBitmap(points, wide, high, Bitmap.Config.ARGB_8888);
-        Bitmap large = Bitmap.createScaledBitmap(small, WIDE, HIGH, true);
-        if (small != large) {
-            small.recycle();
-        }
-        int[] all = new int[WIDE * HIGH];
-        large.getPixels(all, 0, WIDE, 0, 0, WIDE, HIGH);
-        large.recycle();
-        Bitmap sharp = Bitmap.createBitmap(sharpened(all, WIDE, HIGH, Math.max(1, WIDE / wide)), WIDE, HIGH,
+        int[] all = layers.wide >= WIDE ? points : enlarged(points, layers.wide, layers.high, WIDE, HIGH);
+        Bitmap large = Bitmap.createBitmap(all, layers.wide >= WIDE ? layers.wide : WIDE, layers.wide >= WIDE ? layers.high : HIGH,
                 Bitmap.Config.ARGB_8888);
         ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
-        sharp.compress(Bitmap.CompressFormat.JPEG, 92, jpeg);
-        sharp.recycle();
+        large.compress(Bitmap.CompressFormat.JPEG, 92, jpeg);
+        large.recycle();
         return "data:image/jpeg;base64," + Base64.encodeToString(jpeg.toByteArray(), Base64.NO_WRAP);
+    }
+
+    private static double lanczos(double away) {
+        double x = Math.abs(away) * Math.PI;
+        return x < 1e-6 ? 1 : x >= 3 * Math.PI ? 0 : 3 * Math.sin(x) * Math.sin(x / 3) / (x * x);
+    }
+
+    /** Larger without steps and without a veil: each point out of the six beside it, first across and then down (Lanczos). */
+    static int[] enlarged(int[] points, int wide, int high, int toWide, int toHigh) {
+        float[] across = new float[toWide * high * 3];
+        int[] places = new int[toWide * 6];
+        float[] parts = new float[toWide * 6];
+        weigh(places, parts, wide, toWide);
+        for (int y = 0; y < high; y++) {
+            for (int x = 0; x < toWide; x++) {
+                float red = 0;
+                float green = 0;
+                float blue = 0;
+                for (int one = x * 6; one < x * 6 + 6; one++) {
+                    int point = points[y * wide + places[one]];
+                    red += parts[one] * (point >> 16 & 255);
+                    green += parts[one] * (point >> 8 & 255);
+                    blue += parts[one] * (point & 255);
+                }
+                int at = (y * toWide + x) * 3;
+                across[at] = red;
+                across[at + 1] = green;
+                across[at + 2] = blue;
+            }
+        }
+        places = new int[toHigh * 6];
+        parts = new float[toHigh * 6];
+        weigh(places, parts, high, toHigh);
+        int[] large = new int[toWide * toHigh];
+        for (int y = 0; y < toHigh; y++) {
+            for (int x = 0; x < toWide; x++) {
+                float red = 0;
+                float green = 0;
+                float blue = 0;
+                for (int one = y * 6; one < y * 6 + 6; one++) {
+                    int at = (places[one] * toWide + x) * 3;
+                    red += parts[one] * across[at];
+                    green += parts[one] * across[at + 1];
+                    blue += parts[one] * across[at + 2];
+                }
+                large[y * toWide + x] = 0xFF000000 | held(red) << 16 | held(green) << 8 | held(blue);
+            }
+        }
+        return large;
+    }
+
+    private static void weigh(int[] places, float[] parts, int from, int to) {
+        for (int one = 0; one < to; one++) {
+            double middle = (one + .5) * from / to - .5;
+            int first = (int) Math.floor(middle) - 2;
+            double all = 0;
+            for (int beside = 0; beside < 6; beside++) {
+                double part = lanczos(middle - first - beside);
+                places[one * 6 + beside] = Math.max(0, Math.min(from - 1, first + beside));
+                parts[one * 6 + beside] = (float) part;
+                all += part;
+            }
+            for (int beside = 0; beside < 6; beside++) {
+                parts[one * 6 + beside] /= (float) all;
+            }
+        }
     }
 
     private static int light(int point) {
@@ -244,28 +351,6 @@ final class CamClear {
     }
 
     private static int held(double value) {
-        return (int) Math.max(0, Math.min(255, value));
-    }
-
-    /** Each point away from the mean of those around it, as far apart as one point of the camera is large here. */
-    static int[] sharpened(int[] points, int wide, int high, int reach) {
-        int[] sharp = new int[points.length];
-        for (int y = 0; y < high; y++) {
-            int above = Math.max(0, y - reach) * wide;
-            int below = Math.min(high - 1, y + reach) * wide;
-            for (int x = 0; x < wide; x++) {
-                int at = y * wide + x;
-                int left = points[y * wide + Math.max(0, x - reach)];
-                int right = points[y * wide + Math.min(wide - 1, x + reach)];
-                int up = points[above + x];
-                int down = points[below + x];
-                int point = points[at];
-                double edge = light(point) - (light(left) + light(right) + light(up) + light(down)) / 4.0;
-                double more = Math.abs(edge) <= WEAK ? 0 : (edge - Math.copySign(WEAK, edge)) * SHARPER;
-                sharp[at] = 0xFF000000 | held((point >> 16 & 255) + more) << 16 | held((point >> 8 & 255) + more) << 8
-                        | held((point & 255) + more);
-            }
-        }
-        return sharp;
+        return (int) Math.max(0, Math.min(255, Math.round(value)));
     }
 }

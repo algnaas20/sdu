@@ -1,12 +1,20 @@
+/* The name of the system; its seen and its dot answer the remote as long as this page is open. */
+.name {
+  display: flex;
+  justify-content: center;
+  padding: 44px 0 26px;
+  font-size: 44px;
+}
+
 .info {
   padding: 22px 18px 0;
-  font-size: 21px;
+  font-size: 24px;
   line-height: 1.4;
 }
 
 .lead {
   margin: 0;
-  font-size: 22px;
+  font-size: 24px;
 }
 
 .facts {

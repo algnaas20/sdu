@@ -208,8 +208,8 @@ final class TvSettings {
         setting.on = on;
         setting.help = help;
         setting.enabled = may;
-        setting.why = say("يحتاج موافقتك مرة وحدة: من الترس في SDU، السكون، اسمح الآن.",
-                "Needs your yes once: the gear in SDU, Idle, Allow now.");
+        setting.why = say("يحتاج موافقتك مرة وحدة: من الترس في سمحان، السكون، اسمح الآن.",
+                "Needs your yes once: the gear in Samhan, Idle, Allow now.");
         setting.writer = writer;
         return setting;
     }
@@ -294,14 +294,6 @@ final class TvSettings {
 
     // ---- The first panel --------------------------------------------------------------------------------------------------
 
-
-    /** Above the panel: Android's settings as they came. The maker's own quick panel is on the maker's Home. */
-    List<Setting> pills() {
-        List<Setting> pills = new ArrayList<>();
-        away(pills, "android", say("إعدادات أندرويد", "Android settings"), "", Settings.ACTION_SETTINGS);
-        return pills;
-    }
-
     private void tile(List<Setting> tiles, Setting tile, String icon) {
         if (tile != null) {
             tile.icon = icon;
@@ -315,30 +307,41 @@ final class TvSettings {
         return found.isEmpty() ? null : found.get(0);
     }
 
+    /**
+     * In the order of the Samsung's (sdu/watcher/menu/Screens.cs), which is the pattern for every TV: what this one does not
+     * have is left out, and what only Android has comes at the end.
+     */
     List<Setting> tiles() {
         List<Setting> tiles = new ArrayList<>();
         tile(tiles, page(ROOT, say("كل الإعدادات", "All settings"), ""), "settings");
-        tile(tiles, pictureMode(), "picturemode");
-        tile(tiles, page("sound", say("الصوت", "Sound"), ""), "sound");
+        Setting mode = pictureMode();
+        tile(tiles, mode, "picturemode");
+        tile(tiles, led("game_mode_auto", say("وضع الألعاب", "Game mode")), "game");
         Setting network = one("network", say("الشبكة", "Network"), "", Settings.ACTION_WIFI_SETTINGS);
         if (network != null) {
             network.shown = network()[0];
         }
         tile(tiles, network, wired() ? "lan" : "connection");
-        tile(tiles, one("bluetooth", say("البلوتوث", "Bluetooth"), "", ACCESSORIES), "bluetooth");
+        // Without modes to go through, the button before is this page already.
+        tile(tiles, mode != null && mode.kind == Kind.CHOICE ? picture(say("السطوع", "Brightness")) : null, "brightness");
+        tile(tiles, led("intelligent_setting", say("الوضع الذكي", "Smart mode")), "ai");
+        tile(tiles, page("sound", say("الصوت", "Sound"), ""), "sound");
         tile(tiles, sleep(), "sleep");
-        List<Setting> game = new ArrayList<>();
-        leads(game, "game_mode_auto", say("الألعاب", "Games"), "");
-        tile(tiles, game.isEmpty() ? null : game.get(0), "game");
-        List<Setting> smart = new ArrayList<>();
-        leads(smart, "intelligent_setting", say("ذكي", "Smart"), "");
-        tile(tiles, smart.isEmpty() ? null : smart.get(0), "smart");
+        tile(tiles, one("bluetooth", say("البلوتوث", "Bluetooth"), "", ACCESSORIES), "bluetooth");
         tile(tiles, captions(), "captions");
+        tile(tiles, one("android", say("إعدادات أندرويد", "Android's settings"), "", Settings.ACTION_SETTINGS), "original");
+        tile(tiles, page("power", say("إطفاء وتشغيل", "Power"), ""), "power");
+        tile(tiles, page("support", say("الدعم", "Support"), ""), "support");
         tile(tiles, page("account", say("الحسابات", "Accounts"), ""), "account");
         tile(tiles, one("apps", say("التطبيقات", "Apps"), "", Settings.ACTION_MANAGE_APPLICATIONS_SETTINGS,
                 Settings.ACTION_APPLICATION_SETTINGS), "apps");
-        tile(tiles, page("power", say("إطفاء وتشغيل", "Power"), ""), "power");
         return tiles;
+    }
+
+    private Setting led(String path, String name) {
+        List<Setting> found = new ArrayList<>();
+        leads(found, path, name, "");
+        return found.isEmpty() ? null : found.get(0);
     }
 
     private static final String[] ACCESSORIES = {"com.android.tv.settings.ACCESSORIES_CONNECTED_DEVICES",
@@ -482,6 +485,7 @@ final class TvSettings {
             case "sound": sound(page); break;
             case "source": inline(page, "channel_inputs"); break;
             case "connection": connection(page); break;
+            case "smartfeature": features(page); break;
             case "account": account(page); break;
             case "apps": apps(page); break;
             case "system": system(page); break;
@@ -494,24 +498,35 @@ final class TvSettings {
         return page;
     }
 
+    /** The six parts of the Samsung's menu in its order and with its names; what only Android has comes under them. */
     private void root(List<List<Setting>> page) {
         List<Setting> group = new ArrayList<>();
         page.add(group);
         group.add(page("picture", say("الصورة", "Picture"), "picture"));
         group.add(page("sound", say("الصوت", "Sound"), "sound"));
+        group.add(page("connection", say("الاتصالات", "Connection"), "connection"));
+        if (has("intelligent_setting") || has("game_mode_auto")) {
+            group.add(page("smartfeature", say("الميزات المتقدمة", "Advanced features"), "smartfeature"));
+        }
+        group.add(page("system", say("عام والخصوصية", "General and privacy"), "system"));
+        group.add(page("support", say("الدعم", "Support"), "support"));
         if (has("channel_inputs")) {
             group.add(page("source", say("المداخل والقنوات", "Inputs and channels"), "source"));
         }
-        group.add(page("connection", say("الشبكة والاتصال", "Network"), "connection"));
-        group.add(page("account", say("الحسابات وتسجيل الدخول", "Accounts and sign-in"), "account"));
         group.add(page("apps", say("التطبيقات", "Apps"), "apps"));
-        group.add(page("system", say("النظام", "System"), "system"));
-        group.add(page("support", say("عن الشاشة والدعم", "About and support"), "support"));
+        group.add(page("account", say("الحسابات وتسجيل الدخول", "Accounts and sign-in"), "account"));
         Setting all = one("android", say("إعدادات أندرويد كاملة", "All of Android's settings"), "", Settings.ACTION_SETTINGS);
         if (all != null) {
             all.icon = "original";
             group.add(all);
         }
+    }
+
+    private void features(List<List<Setting>> page) {
+        inline(page, "intelligent_setting");
+        List<Setting> game = new ArrayList<>();
+        page.add(game);
+        leads(game, "game_mode_auto", say("وضع الألعاب", "Game mode"), "");
     }
 
     private void picture(List<List<Setting>> page) {
@@ -551,24 +566,10 @@ final class TvSettings {
         if (mode != null) {
             group.add(mode);
         }
-        leads(group, "game_mode_auto", say("وضع الألعاب", "Game mode"), "");
-        inline(page, "intelligent_setting/intelligent_picture");
     }
 
     private void sound(List<List<Setting>> page) {
         AudioManager audio = context.getSystemService(AudioManager.class);
-        List<Setting> group = new ArrayList<>();
-        page.add(group);
-        Setting volume = new Setting("volume", say("مستوى الصوت", "Volume"), Kind.SLIDER);
-        volume.max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-        volume.number = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
-        volume.shown = String.valueOf((int) volume.number);
-        volume.enabled = !audio.isVolumeFixed();
-        volume.writer = setting -> audio.setStreamVolume(AudioManager.STREAM_MUSIC, (int) setting.number, 0);
-        group.add(volume);
-        group.add(flip("mute", say("كتم الصوت", "Mute"), "", audio.isStreamMute(AudioManager.STREAM_MUSIC),
-                !audio.isVolumeFixed(), setting -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
-                        setting.on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0)));
         List<Setting> own = new ArrayList<>();
         page.add(own);
         String mode = say("وضع الصوت ومخرجه", "Sound mode and output");
@@ -586,15 +587,18 @@ final class TvSettings {
         } else {
             away(own, "sound-mode", mode, "", "com.android.tv.action.VIEW_SOUND_SETTINGS", Settings.ACTION_SOUND_SETTINGS);
         }
-        inline(page, "intelligent_setting/intelligent_sound");
-        List<Setting> keys = new ArrayList<>();
-        page.add(keys);
-        keys.add(flip("tones", say("نغمة أزرار أندرويد", "Android key tones"),
-                say("نغمة النظام نفسه في صفحاته وفي بعض البرامج. نغمة SDU من الترس.",
-                        "The system's own tone. SDU's sound is chosen from its gear."),
-                Settings.System.getInt(resolver, Settings.System.SOUND_EFFECTS_ENABLED, 0) == 1,
-                Settings.System.canWrite(context), setting -> Settings.System.putInt(resolver,
-                        Settings.System.SOUND_EFFECTS_ENABLED, setting.on ? 1 : 0)));
+        List<Setting> group = new ArrayList<>();
+        page.add(group);
+        Setting volume = new Setting("volume", say("مستوى الصوت", "Volume"), Kind.SLIDER);
+        volume.max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+        volume.number = audio.getStreamVolume(AudioManager.STREAM_MUSIC);
+        volume.shown = String.valueOf((int) volume.number);
+        volume.enabled = !audio.isVolumeFixed();
+        volume.writer = setting -> audio.setStreamVolume(AudioManager.STREAM_MUSIC, (int) setting.number, 0);
+        group.add(volume);
+        group.add(flip("mute", say("كتم الصوت", "Mute"), "", audio.isStreamMute(AudioManager.STREAM_MUSIC),
+                !audio.isVolumeFixed(), setting -> audio.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                        setting.on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0)));
     }
 
     private boolean wired() {
@@ -674,6 +678,18 @@ final class TvSettings {
     }
 
     private void system(List<List<Setting>> page) {
+        List<Setting> access = new ArrayList<>();
+        page.add(access);
+        away(access, "accessibility", say("تسهيلات الاستخدام", "Accessibility"), "", "android.settings.ACCESSIBILITY_TV_OEM_LINK",
+                Settings.ACTION_ACCESSIBILITY_SETTINGS);
+        access.add(captions());
+        away(access, "caption-look", say("شكل الترجمة", "How captions look"), "", Settings.ACTION_CAPTIONING_SETTINGS);
+        List<Setting> privacy = new ArrayList<>();
+        page.add(privacy);
+        away(privacy, "location", say("الموقع", "Location"), "", Settings.ACTION_LOCATION_SOURCE_SETTINGS);
+        away(privacy, "energy", say("الطاقة والإطفاء التلقائي", "Power and energy"), "",
+                "com.google.android.tv.settings.energymodes");
+        away(privacy, "security", say("الأمان والقيود", "Security"), "", Settings.ACTION_SECURITY_SETTINGS);
         List<Setting> time = new ArrayList<>();
         page.add(time);
         time.add(flip("auto-time", say("الوقت من الإنترنت", "Time from the network"), "",
@@ -682,18 +698,15 @@ final class TvSettings {
         away(time, "date", say("التاريخ والوقت", "Date and time"), "", Settings.ACTION_DATE_SETTINGS);
         away(time, "language", say("اللغة", "Language"), "", Settings.ACTION_LOCALE_SETTINGS);
         through(time, TCL_SYSTEM, "system_language");
-        away(time, "keyboard", say("لوحة المفاتيح", "Keyboard"), "", Settings.ACTION_INPUT_METHOD_SETTINGS);
-        List<Setting> access = new ArrayList<>();
-        page.add(access);
-        access.add(captions());
-        away(access, "caption-look", say("شكل الترجمة", "How captions look"), "", Settings.ACTION_CAPTIONING_SETTINGS);
-        away(access, "accessibility", say("تسهيلات الاستخدام", "Accessibility"), "", "android.settings.ACCESSIBILITY_TV_OEM_LINK",
-                Settings.ACTION_ACCESSIBILITY_SETTINGS);
-        List<Setting> more = new ArrayList<>();
-        page.add(more);
-        away(more, "energy", say("الطاقة والإطفاء التلقائي", "Power and energy"), "", "com.google.android.tv.settings.energymodes");
-        away(more, "location", say("الموقع", "Location"), "", Settings.ACTION_LOCATION_SOURCE_SETTINGS);
-        away(more, "security", say("الأمان والقيود", "Security"), "", Settings.ACTION_SECURITY_SETTINGS);
+        List<Setting> input = new ArrayList<>();
+        page.add(input);
+        away(input, "keyboard", say("لوحة المفاتيح", "Keyboard"), "", Settings.ACTION_INPUT_METHOD_SETTINGS);
+        input.add(flip("tones", say("نغمة أزرار أندرويد", "Android key tones"),
+                say("نغمة النظام نفسه في صفحاته وفي بعض البرامج. نغمة سمحان من الترس.",
+                        "The system's own tone. Samhan's sound is chosen from its gear."),
+                Settings.System.getInt(resolver, Settings.System.SOUND_EFFECTS_ENABLED, 0) == 1,
+                Settings.System.canWrite(context), setting -> Settings.System.putInt(resolver,
+                        Settings.System.SOUND_EFFECTS_ENABLED, setting.on ? 1 : 0)));
         inline(page, "advanced_settings");
         List<Setting> last = new ArrayList<>();
         page.add(last);
@@ -730,6 +743,9 @@ final class TvSettings {
     }
 
     private void support(List<List<Setting>> page) {
+        List<Setting> more = new ArrayList<>();
+        page.add(more);
+        away(more, "about", say("عن الشاشة وتحديث النظام", "About and system update"), "", Settings.ACTION_DEVICE_INFO_SETTINGS);
         List<Setting> group = new ArrayList<>();
         page.add(group);
         group.add(facts("model", say("الشاشة", "TV"), Build.MANUFACTURER + " " + Build.MODEL));
@@ -740,10 +756,7 @@ final class TvSettings {
         } catch (PackageManager.NameNotFoundException never) {
             // This app is installed.
         }
-        group.add(facts("sdu", "SDU", version));
+        group.add(facts("sdu", say("سمحان", "Samhan"), version));
         group.add(facts("address", say("عنوان الشاشة في الشبكة", "Address at home"), network()[1]));
-        List<Setting> more = new ArrayList<>();
-        page.add(more);
-        away(more, "about", say("عن الشاشة وتحديث النظام", "About and system update"), "", Settings.ACTION_DEVICE_INFO_SETTINGS);
     }
 }

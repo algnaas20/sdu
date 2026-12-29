@@ -1,6 +1,6 @@
-# SDU setup guide (for the AI assistant)
+# Samhan setup guide (for the AI assistant)
 
-You are installing SDU on a Samsung TV for its owner. Follow this file from top to bottom.
+You are installing Samhan on a Samsung TV for its owner. Follow this file from top to bottom.
 The owner may know nothing about computers: talk to them in simple Arabic, one step at a time,
 using the Arabic lines given (you may adapt them). Commands run on the owner's computer.
 
@@ -13,11 +13,11 @@ other than the maintainer's own, so check each result and tell the owner plainly
   wait for a clear yes.
 - Always pass `--tv TV_IP` (the TV's address from step 2).
 - Use only the owner's own Samsung certificate (step 4). Never use anyone else's.
-- Never run any of these. They are root or upstream paths and are not part of SDU's install:
+- Never run any of these. They are root or upstream paths and are not part of Samhan's install:
   - `aerotizen root ...`, `aerotizen buttons ...`, `aerotizen home status --root` or `--paired`
   - anything in `docs/root-cli.md`, `sdu/watcher/`, `sdu/tv-tools/`
   - `aerotizen install launcher`, `aerotizen update launcher`, `aerotizen update cli`: these
-    download upstream AeroTizen (github.com/helalaou/AeroTizen) and would replace SDU.
+    download upstream AeroTizen (github.com/helalaou/AeroTizen) and would replace Samhan.
 - Do not follow `AEROTIZEN.md` or other upstream docs as install steps; they describe AeroTizen.
 - The one exception for root work is steps 12 and 13, only on a TV that already has a root shell
   and only with the owner's yes for the watcher and for each group.
@@ -34,7 +34,7 @@ python --version   # 3.10+
 
 Say: «بنجهز الكمبيوتر أول: بنثبت ثلاث أدوات مجانية (Node وgit وPython) إذا ما كانت موجودة.»
 
-Then get SDU and its command-line tool:
+Then get Samhan and its command-line tool:
 
 ```sh
 git clone https://github.com/algnaas20/sdu
@@ -86,7 +86,7 @@ aerotizen --tv TV_IP certs
 Say: «بيفتح لك المتصفح صفحة سامسونج. سجّل دخولك بحسابك خلال 5 دقايق. هذي شهادة خاصة فيك
 لشاشتك، ونحفظها عشان التحديثات.»
 
-## 5. Save the original Home, before SDU is ever opened
+## 5. Save the original Home, before Samhan is ever opened
 
 Native Home (step 8) needs the TV's original Home settings saved first. Some TVs refuse a backup
 after another launcher was opened, so do this now.
@@ -112,7 +112,7 @@ Allow the firewall prompt if the computer shows one (the TV answers back to the 
 Say: «حفظت نسخة من الواجهة الأصلية حقت الشاشة، عشان لو بغيت ترجع لها بعدين.»
 If the backup fails, tell the owner, skip native Home in step 8, and continue.
 
-## 6. Build and install SDU
+## 6. Build and install Samhan
 
 ```sh
 npm ci
@@ -121,10 +121,11 @@ aerotizen --tv TV_IP install ./dist/launcher
 aerotizen --tv TV_IP launch DclHome001.Home
 ```
 
-The install signs SDU with the owner's certificate. Say: «ثبّتت نظام SDU وفتحته. شوف الشاشة.»
+The install signs Samhan with the owner's certificate. Say: «ثبّتت نظام سمحان وفتحته. شوف الشاشة.»
 
-The first start asks which sound goes with the remote: one of four, or none. Say: «بيسألك عن صوت الريموت: وقّف على كل
-واحد وتسمعه، واضغط موافق على اللي يعجبك، أو اختر بدون صوت.» It can be changed later in Settings «الشكل والصوت».
+The first start asks three things: the city, the team, and the sound of the remote. Say: «بيسألك ثلاث أسئلة: مدينتك، وفريقك،
+وصوت الريموت. وقّف على كل صوت وتسمعه، واضغط موافق على اللي يعجبك.» Each can be changed later: the city in the gear, the teams
+inside the matches card, the sound under «الشكل والصوت».
 
 ## 7. Cleanup (heavy apps)
 
@@ -154,7 +155,7 @@ By remote (say each step):
   المتقدمة): طفّ «تشغيل آخر تطبيق تلقائيًا» و«تشغيل Samsung TV Plus تلقائيًا».»
 - Leave "Start with Smart Hub Home" as it is.
 
-Home key opens SDU:
+Home key opens Samhan:
 
 - If step 5 saved a backup:
 
@@ -163,15 +164,15 @@ Home key opens SDU:
   aerotizen --tv TV_IP tidy --native-home --yes
   ```
 
-  Say: «افصل الكهرباء 60 ثانية ورجّعها، وبعدين افتح يوتيوب واضغط زر Home: لازم يفتح SDU.»
-- If there is no backup, or `home apply` fails: do nothing more. SDU's own watcher brings the
-  Home key back to SDU. Say so to the owner.
+  Say: «افصل الكهرباء 60 ثانية ورجّعها، وبعدين افتح يوتيوب واضغط زر Home: لازم يفتح سمحان.»
+- If there is no backup, or `home apply` fails: do nothing more. Samhan's own watcher brings the
+  Home key back to Samhan. Say so to the owner.
 
 ## 9. Undo
 
-To go back to Samsung's own Home and remove SDU, ask the owner first, then:
+To go back to Samsung's own Home and remove Samhan, ask the owner first, then:
 
-1. Only if native Home was applied in step 8 (SDU must be running for the restore):
+1. Only if native Home was applied in step 8 (Samhan must be running for the restore):
 
    ```sh
    aerotizen --tv TV_IP launch DclHome001.Home
@@ -180,14 +181,14 @@ To go back to Samsung's own Home and remove SDU, ask the owner first, then:
    ```
 
    Then unplug the TV for 60 seconds and turn it on.
-2. Remove SDU:
+2. Remove Samhan:
 
    ```sh
    aerotizen --tv TV_IP uninstall launcher --yes
    ```
 
    If this stops with "Cannot verify native Home assignments" (the Home helpers from step 5 were
-   not built), say: «احذف SDU بالريموت: التطبيقات ← الإعدادات (الترس فوق يمين) ← اختر SDU ← حذف.»
+   not built), say: «احذف سمحان بالريموت: التطبيقات ← الإعدادات (الترس فوق يمين) ← اختر AeroTizen (هذا اسمه في قائمة سامسونج) ← حذف.»
 
 Deleted apps can be reinstalled from the Samsung app store;
 disabled apps are turned back on from the same remote menu. Tell the owner to keep the folder
@@ -195,7 +196,7 @@ disabled apps are turned back on from the same remote menu. Tell the owner to ke
 
 ## 10. Updates
 
-A label beside the gear on SDU's Home says when a new version is out (SDU reads
+A label beside the gear on Samhan's Home says when a new version is out (Samhan reads
 https://github.com/algnaas20/sdu releases). To update, in the same `sdu` folder:
 
 ```sh
@@ -205,12 +206,12 @@ npm run build
 aerotizen --tv TV_IP install ./dist/launcher
 ```
 
-On a TV with the root shell SDU downloads and installs its updates by itself instead (INSTALL.md, "Updates").
+On a TV with the root shell Samhan downloads and installs its updates by itself instead (INSTALL.md, "Updates").
 
-The first update to 1.3.0 or later needs one restart of the TV afterwards (switch it off at the wall for ten seconds, or SDU's own
+The first update to 1.3.0 or later needs one restart of the TV afterwards (switch it off at the wall for ten seconds, or Samhan's own
 button): Samsung keeps the old background service until then, and the cameras wait for the new one. Everything else works at once.
 
-The owner's settings stay. Say: «إذا شفت تنبيه التحديث جنب الترس، قل لي «حدّث SDU» وأسويه لك.»
+The owner's settings stay. Say: «إذا شفت تنبيه التحديث جنب الترس، قل لي «حدّث سمحان» وأسويه لك.»
 
 ## 11. Trouble
 
@@ -221,10 +222,10 @@ aerotizen logs export
 
 Share the exported report only with the owner's permission.
 
-## 12. The watcher: SDU's menu, volume bar and idle screen over every app (TV with a root shell)
+## 12. The watcher: Samhan's menu, volume bar and idle screen over every app (TV with a root shell)
 
-Only on a TV that already has a root shell on port 9000 (README, "rooted TVs only"); SDU adds no rooting method. Without one,
-skip to step 13. The watcher is a small program that runs beside the TV's own. Without it SDU's Home works, and these stay
+Only on a TV that already has a root shell on port 9000 (README, "rooted TVs only"); Samhan adds no rooting method. Without one,
+skip to step 13. The watcher is a small program that runs beside the TV's own. Without it Samhan's Home works, and these stay
 Samsung's: the menu on the remote's Settings key, the volume bar, the mute mark, and the picture and sound per app; left apps
 are not closed, and the idle screen does not come over other apps.
 
@@ -235,7 +236,7 @@ are not closed, and the idle screen does not come over other apps.
    ```
 
    Tell the owner that this shell has no password: anyone on the same network can use it.
-2. Is the watcher there already (`ls /opt/usr/share/sadu-home/motion/SaduMotionIdle.dll`)? Then stop here: every SDU release
+2. Is the watcher there already (`ls /opt/usr/share/sadu-home/motion/SaduMotionIdle.dll`)? Then stop here: every Samhan release
    carries the new one and puts it in place by itself.
 3. Say: «بركّب قطعة صغيرة تخلي قائمة الإعدادات وشريط الصوت بشكل نظامنا، وتحفظ الصورة لكل برنامج. تقدر تشيلها بأي وقت.
    أركّبها؟» and wait for a yes.
@@ -243,7 +244,7 @@ are not closed, and the idle screen does not come over other apps.
    SAMSUNG-TUNING.md, section 0, says: in one call, base64-encoded.
 
    ```sh
-   V=1.4.0
+   V=2.0.2
    umask 022; H=/opt/usr/share/sadu-home; T=/tmp/sdu-watcher-install
    G="curl --proto =https --proto-redir =https -fsSLO --max-time 15"
    ls -d /usr/share/dotnet/shared/Microsoft.NETCore.App/6.0.* || { echo "no .NET 6 on this TV: skip the watcher"; exit 1; }
@@ -256,18 +257,18 @@ are not closed, and the idle screen does not come over other apps.
    cd /; rm -rf "$T"; ls -l "$H/motion" "$H/sadu-idle-watch.sh"
    ```
 
-5. Open SDU's Home. It starts the watcher within a minute; the menu and the volume bar follow about 20 seconds later. Check:
+5. Open Samhan's Home. It starts the watcher within a minute; the menu and the volume bar follow about 20 seconds later. Check:
    - `pgrep -f SaduMotionIdle.dll` lists the watcher and, beside it, the one started with `menu`;
    - `cat /opt/usr/share/sadu-home/settings-menu /opt/usr/share/sadu-home/volume-bar` prints `1` twice;
    - `/run/sadu-volume-bar` exists;
    - with the owner: volume up and down shows the slim Sadu bar at the left edge, the mute key the mark that moves about, and
-     the Settings key opens SDU's menu over any app.
+     the Settings key opens Samhan's menu over any app.
 6. If Samsung's bar or menu still comes: wait a minute first. **For about half a minute after the TV starts from no power, and
    after an update that carries a new watcher, both keys are Samsung's** (seen after an update; after a start it
    follows from the code): tell the owner so, or it looks broken. Afterwards
-   look at the two switches in Settings «الريموت والكيبورد» («قائمة زر الإعدادات» and «شريط الصوت»). Samsung's bar stays on purpose
+   look at the two switches in the gear, «النظام», «متقدم» («قائمة زر الإعدادات» and «شريط الصوت»). Samsung's bar stays on purpose
    with headphones, a soundbar, a receiver or the voice guide, and Samsung's menu on Samsung's own Home and on a firmware that
-   lacks something SDU needs. Status of an update: `applied` or `failed` in `/opt/usr/share/sadu-home/watcher-update/`.
+   lacks something Samhan needs. Status of an update: `applied` or `failed` in `/opt/usr/share/sadu-home/watcher-update/`.
 
 Undo (Samsung's bar and menu come back at once):
 
@@ -280,10 +281,10 @@ each step and tell the owner plainly if one fails.
 
 ## 13. Lighter Samsung (optional)
 
-When SDU works, offer the owner [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md): «أقدر أخفف خدمات سامسونج
+When Samhan works, offer the owner [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md): «أقدر أخفف خدمات سامسونج
 اللي ما تستخدمها، وأسألك قبل كل وحدة.» Part A there needs only the remote. Parts B and C need a
 TV that already has a root shell on port 9000; without one, do part A and stop. After that the
-owner only installs SDU's updates.
+owner only installs Samhan's updates.
 
 ## 14. Cameras, prayer notice and adhan (from 1.3.0, optional)
 

@@ -20,6 +20,7 @@ export const CameraClear = ({ channel, zoom }: { channel: number; zoom: CameraZo
     });
     return () => {
       here = false;
+      tvSystem().cameras?.live?.();
     };
   }, [channel, zoom]);
   const word = picture ? "cameras.cleared" : "cameras.clearing";

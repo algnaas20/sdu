@@ -59,11 +59,20 @@ const snapshot = (values: SettingsPreferences, previous?: SettingsSnapshot): Set
         ? previous.saduCity
         : values.saduCity && Object.freeze({ ...values.saduCity }),
     saduSourcePins: kept(previous?.saduSourcePins, values.saduSourcePins),
+    saduGuestWifi:
+      previous && sameValue(previous.saduGuestWifi, values.saduGuestWifi)
+        ? previous.saduGuestWifi
+        : values.saduGuestWifi && Object.freeze({ ...values.saduGuestWifi }),
+    saduGoalExcept: kept(previous?.saduGoalExcept, values.saduGoalExcept),
     saduPrayerExcept: kept(previous?.saduPrayerExcept, values.saduPrayerExcept),
     saduCameraCares: kept(previous?.saduCameraCares, values.saduCameraCares),
     saduCameraExcept: kept(previous?.saduCameraExcept, values.saduCameraExcept),
     saduCameraHidden: kept(previous?.saduCameraHidden, values.saduCameraHidden),
     saduCameraNames: kept(previous?.saduCameraNames, values.saduCameraNames),
+    saduCameraOrder:
+      previous && sameValue(previous.saduCameraOrder, values.saduCameraOrder)
+        ? previous.saduCameraOrder
+        : Object.freeze([...values.saduCameraOrder]),
     saduTeams:
       previous && sameValue(previous.saduTeams, values.saduTeams)
         ? previous.saduTeams

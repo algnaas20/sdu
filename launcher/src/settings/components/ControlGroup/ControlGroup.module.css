@@ -37,7 +37,7 @@
   display: grid;
   grid-template-columns: repeat(var(--columns), minmax(0, 1fr));
   box-sizing: border-box;
-  width: calc(var(--columns) * 116px + 8px);
+  width: calc(var(--columns) * 118px + 8px);
   max-width: 100%;
   padding: 4px;
   border-radius: 20px;
@@ -48,15 +48,15 @@
   }
 
   &[data-columns="2"] {
-    width: 330px;
+    width: 340px;
   }
 
   &[data-columns="3"] {
-    width: 480px;
+    width: 500px;
   }
 
   &[data-columns="4"] {
-    width: 610px;
+    width: 600px;
   }
 }
 

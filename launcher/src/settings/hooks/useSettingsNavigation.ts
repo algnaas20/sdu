@@ -1,14 +1,13 @@
 import { flushSync } from "preact/compat";
-import { useLayoutEffect, useMemo, useRef } from "preact/hooks";
+import { useLayoutEffect, useRef } from "preact/hooks";
 
 import { useStore } from "../../shared/hooks/useStore";
 import { useTranslation } from "../../shared/i18n/useTranslation";
-import type { Direction } from "../../shared/navigation/createNavigation";
-import { enterRow } from "../components/ControlGroup/row";
 import { categories } from "../layout/categories";
 import type { SettingsInventorySnapshot } from "../types";
 
 import { useSettingsEnvironment } from "./useSettingsEnvironment";
+import { walkRows } from "./walkRows";
 
 export interface SettingsNavigationLayout extends SettingsInventorySnapshot {
   animated: boolean;
@@ -42,10 +41,6 @@ export const useSettingsNavigation = (
   const { language } = useTranslation();
   const { navigation, bridge, services, settings, root, drawer, categoryMenu, categoryContent, categoryScroll, panes } =
     useSettingsEnvironment();
-  const directions = useMemo<Partial<Record<number, Direction>>>(() => {
-    const { KEY } = services.config;
-    return { [KEY.LEFT]: "left", [KEY.RIGHT]: "right", [KEY.UP]: "up", [KEY.DOWN]: "down" };
-  }, [services.config]);
   const category = useStore(drawer);
   const scopeRevision = useStore(bridge.inputScope);
   const previousDrawer = useRef<typeof category>();
@@ -129,11 +124,8 @@ export const useSettingsNavigation = (
         // Remote input and native focus can arrive before the next render.
         const currentDrawer = drawer.getSnapshot();
         const current = navigation.current();
-        // The sidebar sits on the right in right-to-left languages, so the keys that
-        // open a section and return to the sidebar swap sides with it.
-        const rtl = document.documentElement.dir === "rtl";
-        const into = rtl ? K.LEFT : K.RIGHT;
-        const out = rtl ? K.RIGHT : K.LEFT;
+        // The sidebar sits on the right in right-to-left languages, so the key that opens a section swaps sides with it.
+        const into = document.documentElement.dir === "rtl" ? K.LEFT : K.RIGHT;
         if (!currentDrawer.expanded) {
           event.preventDefault();
           if (code === K.BACK || code === K.ESC) {
@@ -156,49 +148,11 @@ export const useSettingsNavigation = (
           }
           return;
         }
-        if (code === K.BACK || code === K.ESC) {
-          event.preventDefault();
-          if (navigation.leave()) {
-            // From among the choices onto their row, from there to the sections, or back to the card.
-            flushSync(() => navigation.focus());
-          } else if (currentDrawer.alone) {
-            bridge.close();
-          } else {
+        walkRows(navigation, K, code, event, (by) => {
+          if (by !== "up") {
             flushSync(() => drawer.set({ ...currentDrawer, expanded: false }));
           }
-          return;
-        }
-        const role = current?.getAttribute("role");
-        const acceptsSpace = role === "button" || role === "switch";
-        if (code === K.ENTER || (code === SPACE_KEY && acceptsSpace)) {
-          event.preventDefault();
-          current?.click();
-          return;
-        }
-        const direction = directions[code];
-        if (direction) {
-          event.preventDefault();
-          flushSync(() => {
-            const row = current?.dataset.rowOf;
-            if (code === into && row !== undefined && enterRow(navigation, row)) {
-              navigation.focus();
-              return;
-            }
-            const inside = current?.dataset.inside !== undefined;
-            if (inside && (direction === "up" || direction === "down")) {
-              navigation.leave();
-            }
-            navigation.move(direction);
-            // Nothing further that way: out of the choices onto their row, or from the row back to the sections.
-            if (code === out && navigation.current() === current) {
-              if (navigation.leave()) {
-                navigation.focus();
-              } else if (!currentDrawer.alone) {
-                drawer.set({ ...currentDrawer, expanded: false });
-              }
-            }
-          });
-        }
+        });
       },
     });
     return () => {
@@ -206,5 +160,5 @@ export const useSettingsNavigation = (
       window.removeEventListener("resize", resize);
       navigation.clear();
     };
-  }, [active, bridge, navigation, root, services, drawer, categoryContent, directions, panes]);
+  }, [active, bridge, navigation, root, services, drawer, categoryContent, panes]);
 };

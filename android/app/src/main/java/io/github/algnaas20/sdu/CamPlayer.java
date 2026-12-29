@@ -133,7 +133,7 @@ final class CamPlayer implements AutoCloseable {
         int tries = 0;
         while (!closed) {
             long since = SystemClock.elapsedRealtime();
-            try (CamStream live = from > 0 ? CamStream.kept(recorder, channel, from, to) : CamStream.live(recorder, channel, sharp)) {
+            try (CamStream live = from > 0 ? CamStream.kept(recorder, channel, from) : CamStream.live(recorder, channel, sharp)) {
                 stream = live;
                 if (closed) {
                     return;
@@ -176,7 +176,7 @@ final class CamPlayer implements AutoCloseable {
      * side the second stayed black (Realtek, Android 14), and an app that waits behind Home may still hold it. The small
      * streams ask little of the processor; the large one goes to the hardware.
      */
-    private static String plain(String kind) {
+    static String plain(String kind) {
         for (MediaCodecInfo one : new MediaCodecList(MediaCodecList.REGULAR_CODECS).getCodecInfos()) {
             String name = one.getName();
             if (!one.isEncoder() && (name.startsWith("c2.android.") || name.startsWith("OMX.google."))) {
@@ -264,6 +264,14 @@ final class CamPlayer implements AutoCloseable {
 
         @Override
         public void picture(byte[] data, int length, long timeUs, boolean key) {
+            if (from > 0 && timeUs > (to - from) * 1000) {
+                // The part he wanted is over; the recorder would go on with what came after it.
+                CamStream kept = stream;
+                if (kept != null) {
+                    kept.close();
+                }
+                return;
+            }
             if (waitForKey && !key) {
                 return;
             }

@@ -179,7 +179,7 @@ public static class SaduMotionIdle {
  // SDU's own menu on the remote's Settings key and its volume bar, unless he chose Samsung's in Settings.
  static readonly SaduMenuHost menu=new(SaduMenuHost.StartOnTv,()=>Environment.TickCount64,15000,()=>Shell(SaduVolumeApp.Show));
  // What his cameras saw; words for the menu's process wait for the loop, which alone talks to it.
- static readonly SaduCameras cameras=new();static readonly System.Collections.Concurrent.ConcurrentQueue<string> cameraWords=new();
+ static readonly SaduCameras cameras=new();static readonly SaduGoals goals=new();static readonly System.Collections.Concurrent.ConcurrentQueue<string> cameraWords=new();
  // The adhan over an app is Home's, brought to the front as for the idle screen; the app comes back when it is over.
  static readonly SaduPrayers prayers=new(Root);static string beforeAdhan="";static double adhanSince=0;
  static readonly SaduIdleHost adhan=new(Root.TrimEnd('/'),"/tmp",command=>Shell(command),Thread.Sleep,()=>DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(),"prayer");
@@ -204,7 +204,7 @@ public static class SaduMotionIdle {
   bool soon=away.Counting||away.Near(Clock.Elapsed.TotalSeconds,activity,awayHours);
   // And once more after he turned the hours off, to give Samsung's own switch-off its hours back.
   bool owes=awayHours==0&&File.Exists(AutoPowerOff.Before);
-  menu.Keep(settings||volume||soon||owes||cameras.On||prayers.On,SaduMenuHost.TvLanguage()+(settings?"":" no-menu")+(volume?"":" no-volume")+(awayHours>0?" away":""));}
+  menu.Keep(settings||volume||soon||owes||cameras.On||prayers.On||goals.On,SaduMenuHost.TvLanguage()+(settings?"":" no-menu")+(volume?"":" no-volume")+(awayHours>0?" away":""));}
  public static int Main(string[] words){
   if(words.Length>0&&words[0]=="menu")return SettingsMenu.Run(words);
   IntPtr request=Marshal.AllocHGlobal(512),y=Marshal.AllocHGlobal(960*540),uv=Marshal.AllocHGlobal(960*540);
@@ -216,7 +216,7 @@ public static class SaduMotionIdle {
   try {
    // A watcher that was ended the hard way may have left Samsung's volume bar asked away.
    if(File.Exists(SaduVolumeApp.Mark))Shell(SaduVolumeApp.Show);
-   cameras.Start(OnScreen,cameraWords.Enqueue);
+   cameras.Start(OnScreen,cameraWords.Enqueue);goals.Start(OnScreen,cameraWords.Enqueue);
    OpenInputs();idlePid=IdlePid();active=IdleRunning();
    while(true){
     // One failed step never ends the watcher: the next pass starts again.

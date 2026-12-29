@@ -45,8 +45,8 @@ final class WebEngine {
         page.setGravity(Gravity.CENTER);
         page.setBackgroundColor(0xFF1B100B);
         words(page, arabic ? "باقي خطوة وحدة" : "One step left", 30, 0xFFFFF1DC);
-        words(page, arabic ? "حدّث «Android System WebView» من متجر Google Play، وارجع هنا وتفتح واجهة SDU."
-                : "Update “Android System WebView” from Google Play, then come back and SDU opens.", 18, 0xFFE9CEB5);
+        words(page, arabic ? "حدّث «Android System WebView» من متجر Google Play، وارجع هنا وتفتح واجهة سمحان."
+                : "Update “Android System WebView” from Google Play, then come back and Samhan opens.", 18, 0xFFE9CEB5);
         words(page, engine == null ? "" : engine.packageName + " " + engine.versionName, 12, 0x99E9CEB5);
         button(page, arabic ? "افتح المتجر" : "Open the store", new Intent(Intent.ACTION_VIEW,
                 Uri.parse("market://details?id=" + name))).requestFocus();

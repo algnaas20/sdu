@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { createAbout, readDisks, readSegments, withCentre, withMotion } from "./about";
+import { createAbout, readDisks, readLog, readSegments, visitsOf, withCentre, withMotion } from "./about";
 
 const MOTION =
   "<MotionDetection><enabled>false</enabled><enableHighlight>false</enableHighlight><Grid><rowGranularity>18</rowGranularity>" +
@@ -81,7 +81,8 @@ describe("what the recorder keeps and watches for", () => {
     ["regular movement", everyTwenty, 216],
     ["a windy evening", windy, 200],
   ])("gives the newest, and reaches back, with %s", async (_name, there, least) => {
-    const stamp = (at: number) => new Date(at - new Date(at).getTimezoneOffset() * 60_000).toISOString().slice(0, 19) + "Z";
+    const stamp = (at: number) =>
+      new Date(at - new Date(at).getTimezoneOffset() * 60_000).toISOString().slice(0, 19) + "Z";
     const read = (written: string) => new Date(written.slice(0, 19)).getTime();
     const about = createAbout((path, _, body = "") => {
       if (!path.endsWith("/search")) {
@@ -119,5 +120,47 @@ describe("what the recorder keeps and watches for", () => {
     expect(sent).toEqual([]);
     expect(await answers(MOTION, TRIGGER).watch(3)).toBe(true);
     expect(sent).toHaveLength(2);
+  });
+
+  // As a recorder writes it: one line for the beginning, one for the end, the oldest first.
+  const logged = (name: string, at: string) =>
+    `<searchMatchItem><logDescriptor><metaId>log.hikvision.com/Alarm/${name}</metaId><StartDateTime>${at}</StartDateTime>` +
+    "<localID>D3</localID></logDescriptor></searchMatchItem>";
+  const NIGHT =
+    logged("motionStart/3", "2026-03-04T10:10:17") +
+    logged("motionStart/4", "2026-03-04T10:10:17") +
+    logged("motionStop/3", "2026-03-04T10:10:23") +
+    logged("motionStop/4", "2026-03-04T10:10:29") +
+    logged("motionStart/3", "2026-03-04T10:10:50") +
+    logged("motionStop/3", "2026-03-04T10:11:05") +
+    logged("videoLostStart/3", "2026-03-04T10:25:00") +
+    logged("motionStart/3", "2026-03-04T11:20:39");
+  const clock = (hour: number, minute: number, second: number) => new Date(2026, 2, 4, hour, minute, second).getTime();
+
+  it("reads who moved out of the recorder's own log, and takes what follows at once for one visit", () => {
+    const visits = visitsOf([3, 4], readLog(NIGHT));
+    expect(visits).toEqual([
+      { channel: 3, kind: "motion", from: clock(11, 20, 39), to: clock(11, 20, 49) },
+      { channel: 4, kind: "motion", from: clock(10, 10, 17), to: clock(10, 10, 29) },
+      { channel: 3, kind: "motion", from: clock(10, 10, 17), to: clock(10, 11, 5) },
+    ]);
+    expect(visitsOf([4], readLog(NIGHT))).toHaveLength(1);
+  });
+  it("prefers that log to the recordings, which run all day and say nothing of a movement", async () => {
+    const asked: string[] = [];
+    const about = createAbout((path, _, body = "") => {
+      asked.push(path);
+      const text = path.endsWith("/logSearch") && body.includes("<searchResultPostion>0<") ? NIGHT : "";
+      return Promise.resolve({ status: 200, text: `<r><responseStatusStrg>OK</responseStatusStrg>${text}</r>` });
+    });
+    const clips = await about.clips([3, 4], clock(8, 0, 0), clock(14, 0, 0));
+    expect(clips.map((clip) => clip.channel)).toEqual([3, 4, 3]);
+    expect(asked.filter((path) => path.endsWith("ContentMgmt/search"))).toEqual([]);
+  });
+  it("says that a page is missing instead of calling it empty", async () => {
+    const about = createAbout((path) =>
+      Promise.resolve(path.endsWith("/Storage") ? { status: 403, text: "" } : { status: 200, text: "<r></r>" }),
+    );
+    expect(await about.about([3])).not.toHaveProperty("disks");
   });
 });

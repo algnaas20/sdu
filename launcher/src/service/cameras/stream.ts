@@ -36,9 +36,12 @@ const recorderTime = (time: number) => {
 };
 
 export const livePath = (channel: number, sharp: boolean) => "/Streaming/Channels/" + channel + (sharp ? "01" : "02");
-/** What the recorder kept between these two moments, in its own time, which is the TV's. */
-export const keptPath = (channel: number, from: number, to: number) =>
-  `/Streaming/tracks/${channel}01?starttime=${recorderTime(from)}&endtime=${recorderTime(to)}`;
+/**
+ * What the recorder kept from this moment on, in its own time, which is the TV's. Without an end: a Hikvision that is told
+ * one inside the file it would play says yes and sends nothing. Whoever asks stops it.
+ */
+export const keptPath = (channel: number, from: number) =>
+  `/Streaming/tracks/${channel}01?starttime=${recorderTime(from)}`;
 
 /**
  * One stream of the recorder: RTSP with the pictures on the same connection (RFC 2326, interleaved); the same talk as

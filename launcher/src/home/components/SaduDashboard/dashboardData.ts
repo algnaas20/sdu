@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "preact/hooks";
 
 import type { SaduTeam, WeatherLocation } from "../../../contracts/preferences";
+import { calmAt } from "../../../shared/nightCalm";
 
 import { isMatch, isWeather } from "./answers";
 import { nextFasting } from "./fasting";
@@ -20,7 +21,7 @@ import {
   withScores,
 } from "./matchFeed";
 import { teamName } from "./names";
-import { createPrayer, localDay, type PrayerPlace, RIYADH } from "./prayer";
+import { createPrayer, localDay, type PrayerPlace, RIYADH, zoneOffset } from "./prayer";
 import { byLanguage, PRAYER_NAMES, saduLanguage, type SaduTextLanguage, setSaduTextLanguage } from "./saduLanguage";
 
 type Place = PrayerPlace & { readonly name: string };
@@ -128,6 +129,9 @@ const CITIES_IN_ENGLISH: Readonly<Record<string, string>> = {
   المنامة: "Manama",
   مسقط: "Muscat",
 };
+/** One of the listed cities in the language he reads. */
+export const cityIn = (language: string, name: string) =>
+  language === "ar" ? name : (CITIES_IN_ENGLISH[name] ?? name);
 export const saduCityName = () =>
   place === RIYADH
     ? byLanguage(RIYADH.name, "Riyadh")
@@ -464,6 +468,19 @@ export const useDashboardData = (
 };
 
 export const getPrayers = (now: number) => formats.prayer.day(...formats.prayer.today(now));
+
+/** The quiet hours of the night in the chosen city. */
+export const calmNow = (now: number) => {
+  const zone = saduZone();
+  return calmAt(
+    now,
+    (at) => {
+      const utc = localDay(at, zone) * DAY_MS;
+      return utc - zoneOffset(zone, utc);
+    },
+    (at) => getPrayers(at)[0].at,
+  );
+};
 
 /** Imsak or iftar while it is Ramadan in the chosen city. */
 export const fastingNow = (now: number) =>

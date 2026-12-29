@@ -3,6 +3,7 @@ package io.github.algnaas20.sdu;
 import android.content.Context;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.util.Log;
 
 import org.json.JSONArray;
@@ -14,6 +15,7 @@ import java.io.InputStream;
 import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -46,8 +48,11 @@ final class CamWatch {
     private final Handler main = new Handler(Looper.getMainLooper());
     private final Map<String, Long> told = new HashMap<>();
     private Thread thread;
+    private Thread reader;
     private volatile Socket line;
     private volatile int turn;
+    /** What was seen, kept once for both threads. */
+    private volatile CamEvents events;
     private JSONObject choice = new JSONObject();
 
     CamWatch(Context context, Seer seer) {
@@ -63,6 +68,8 @@ final class CamWatch {
             int mine = turn;
             thread = new Thread(() -> run(mine), "sdu-camera-events");
             thread.start();
+            reader = new Thread(() -> read(mine), "sdu-camera-log");
+            reader.start();
         }
     }
 
@@ -80,6 +87,10 @@ final class CamWatch {
             thread.interrupt();
             thread = null;
         }
+        if (reader != null) {
+            reader.interrupt();
+            reader = null;
+        }
     }
 
     private void run(int mine) {
@@ -88,6 +99,7 @@ final class CamWatch {
             return;
         }
         CamEvents events = new CamEvents(context);
+        this.events = events;
         for (int tries = 0; mine == turn; tries++) {
             CamRecorder asks = new CamRecorder(recorder);
             long since = android.os.SystemClock.elapsedRealtime();
@@ -158,6 +170,68 @@ final class CamWatch {
         }
     }
 
+    private static final long LOOK_MS = 12_000;
+    private static final long ASLEEP_MS = 30_000;
+    private static final long TELLS_MS = 30 * 60_000;
+
+    /**
+     * A recorder may notice every movement and only write it down: nobody is told unless "Notify Surveillance Center" is set for
+     * it, and that is the owner's to change. Then its log is read, a short question every few seconds while the TV is on.
+     */
+    private void read(int mine) {
+        PowerManager power = context.getSystemService(PowerManager.class);
+        long since = 0;
+        long lookedAt = 0;
+        boolean tells = false;
+        while (mine == turn) {
+            long wait = LOOK_MS;
+            long now = android.os.SystemClock.elapsedRealtime();
+            CamStore.Recorder recorder = power.isInteractive() ? CamStore.recorder(context) : null;
+            if (recorder == null || CamLink.barred(context)) {
+                since = 0;
+                wait = ASLEEP_MS;
+            } else {
+                try {
+                    CamRecorder asks = new CamRecorder(recorder);
+                    asks.check();
+                    CamAbout about = new CamAbout(asks);
+                    if (lookedAt == 0 || now - lookedAt > TELLS_MS) {
+                        tells = about.tells(CamStore.online(context));
+                        lookedAt = now;
+                    }
+                    if (tells) {
+                        wait = TELLS_MS;
+                    } else {
+                        since = since == 0 ? System.currentTimeMillis() + about.ahead() : since;
+                        List<CamAbout.Line> lines = about.movedSince(since + 1000);
+                        if (lines == null) {
+                            // It keeps no log for this user: nothing to be read.
+                            return;
+                        }
+                        CamEvents events = this.events;
+                        for (CamAbout.Line line : lines) {
+                            since = Math.max(since, line.at);
+                            if (events != null && mine == turn) {
+                                heard(new CamEvents.Seen(line.channel, line.kind), asks, events);
+                            }
+                        }
+                    }
+                } catch (CamStream.Refused no) {
+                    CamLink.sentAway(context, "refused");
+                    return;
+                } catch (IOException | RuntimeException gone) {
+                    Log.i("SDU", "Camera log: " + gone);
+                    wait = ASLEEP_MS;
+                }
+            }
+            try {
+                Thread.sleep(wait);
+            } catch (InterruptedException end) {
+                return;
+            }
+        }
+    }
+
     /** Whether he wants to be told of it: this kind at this camera, and over the app that is in front now. */
     private boolean wanted(CamEvents.Seen seen) {
         JSONObject cares = choice.optJSONObject("cares");
@@ -184,7 +258,7 @@ final class CamWatch {
         }
     }
 
-    private void heard(CamEvents.Seen seen, CamRecorder asks, CamEvents events) {
+    private synchronized void heard(CamEvents.Seen seen, CamRecorder asks, CamEvents events) {
         long now = System.currentTimeMillis();
         JSONObject hidden = choice.optJSONObject("hidden");
         if (seen == null || hidden != null && hidden.optBoolean(String.valueOf(seen.channel))) {

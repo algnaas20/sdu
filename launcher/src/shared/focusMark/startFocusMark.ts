@@ -305,7 +305,7 @@ export const startFocusMark = (document: Document, onMove?: (move: FocusMove) =>
       return;
     }
     const panel = control.closest(PANELS);
-    const gap = ground || control.closest("[data-settings-drawer]") ? 0 : GAP;
+    const gap = ground || control.closest("[data-settings-drawer], [data-card-settings]") ? 0 : GAP;
     let pace: Pace = way > STEP_PX * 2 ? "far" : "step";
     if (!old || !shown || (byScroll && old.control === control)) {
       pace = "still";

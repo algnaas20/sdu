@@ -1,5 +1,4 @@
 import type { AppCloseResult } from "../../contracts/apps";
-import { pauseSamsungHomeCleanup } from "../../platform/tizen/saduSystem";
 import { getHomeLayout } from "../../shared/homeLayout";
 import type { MessageKey } from "../../shared/i18n/catalogues";
 import { createInputScope } from "../../shared/input/createInputScope";
@@ -24,7 +23,7 @@ import type { HomeEnvironment, HomeMenuChoice, HomeState, Page } from "../types"
 
 import { revealHorizontalItem } from "./horizontalScroll";
 
-const HEADER_KEYS = ["gear", "samsung-home-shortcut"] as const;
+const HEADER_KEYS = ["gear"] as const;
 // The update label sits between the gear and the Samsung button and joins the row only while it can be pressed.
 const UPDATE_KEY = "sdu-update";
 // Reserve 16px for the focus outline beyond the 112px top and 80px bottom fades.
@@ -389,14 +388,6 @@ export const createHomeController = (
       runtime.settingsUi?.open();
     } else if (key === UPDATE_KEY) {
       window.dispatchEvent(new CustomEvent("sdu-update-install"));
-    } else if (key === "samsung-home-shortcut") {
-      void pauseSamsungHomeCleanup().then(() => {
-        if (runtime.homewatch.openSamsungHome) {
-          runtime.homewatch.openSamsungHome();
-        } else {
-          runtime.homewatch.useSamsungHome();
-        }
-      });
     } else if (key === "back-to-top") {
       select(ADD_APPS_KEY);
     } else if (key === ADD_APPS_KEY) {
@@ -518,9 +509,7 @@ export const createHomeController = (
       aside,
     );
     if (found !== undefined) {
-      const { key } = among[found];
-      // The gear and the way to the maker's Home stand above the weather alike: the gear is the one that is meant.
-      return arrow === "up" && key === "samsung-home-shortcut" ? "gear" : key;
+      return among[found].key;
     }
     // Nothing stands above the cameras and the prayer card; the gear is the way out at the top, and down leads back.
     return arrow === "up" && state.getSnapshot().page === "home" && !all[0].includes(selected) ? "gear" : undefined;

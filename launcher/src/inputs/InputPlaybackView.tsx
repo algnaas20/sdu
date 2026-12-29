@@ -19,19 +19,24 @@ export const InputPlaybackView = ({ inputs, document }: InputPlaybackViewProps) 
     const html = document.documentElement;
     body.classList.toggle("tv", playback === "playing");
     if (playback === "playing") {
+      body.setAttribute("data-input-playing", "");
       if (background.current === null) {
         background.current = html.style.background;
       }
       html.style.background = "transparent";
-    } else if (background.current !== null) {
-      html.style.background = background.current;
-      background.current = null;
+    } else {
+      body.removeAttribute("data-input-playing");
+      if (background.current !== null) {
+        html.style.background = background.current;
+        background.current = null;
+      }
     }
   }, [playback, document]);
   useLayoutEffect(
     () => () => {
       const html = document.documentElement;
       document.body.classList.remove("tv");
+      document.body.removeAttribute("data-input-playing");
       if (background.current !== null) {
         html.style.background = background.current;
       }

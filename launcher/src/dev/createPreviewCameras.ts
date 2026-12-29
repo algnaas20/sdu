@@ -22,20 +22,37 @@ export const createPreviewCameras = (): TvCameras => {
     turned: false,
   };
   let watched = [3];
+  let film = { quality: 60, rate: 6144 };
   return {
     about: () =>
       Promise.resolve({
         app: { on: false, online: false },
         disks: [{ capacity: 1_907_729, free: 214_000, good: true }],
+        films: CAMERAS.map(({ channel }) => ({
+          channel,
+          mostRate: 16_384,
+          qualities: [20, 30, 45, 60, 75, 90],
+          ...film,
+        })),
         motions: CAMERAS.map(({ channel }) => ({ channel, detects: watched.includes(channel), tells: true })),
         oldest: Date.now() - 19 * 24 * 60 * MINUTE_MS,
         serial: "A00000000",
       }),
     clear: (channel, zoom) =>
-      clearPicture(async () => (stills[channel] ? (await fetch(stills[channel])).blob() : undefined), zoom),
+      clearPicture(async (take) => {
+        const image = stills[channel] && (await createImageBitmap(await (await fetch(stills[channel])).blob()));
+        while (image && take({ height: image.height, image, width: image.width })) {
+          // The same one again, until it is enough.
+        }
+      }, zoom),
     clips: () =>
       Promise.resolve([
-        { channel: 4, kind: "motion", from: Date.now() - 5 * SEEN_AGO_MS, to: Date.now() - 5 * SEEN_AGO_MS + MINUTE_MS },
+        {
+          channel: 4,
+          kind: "motion",
+          from: Date.now() - 5 * SEEN_AGO_MS,
+          to: Date.now() - 5 * SEEN_AGO_MS + MINUTE_MS,
+        },
       ]),
     outside: false,
     configure: () => undefined,
@@ -43,13 +60,18 @@ export const createPreviewCameras = (): TvCameras => {
       { channel: 3, kind: "person", from: Date.now() - SEEN_AGO_MS, to: Date.now() - SEEN_AGO_MS + SEEN_FOR_MS },
       { channel: 4, kind: "car", from: Date.now() - 3 * SEEN_AGO_MS, to: Date.now() - 3 * SEEN_AGO_MS + SEEN_FOR_MS },
     ],
+    film(_, quality, rate) {
+      film = { quality, rate };
+      return Promise.resolve(true);
+    },
     link: () => undefined,
     mount(box, { channel, onState }) {
       const picture = document.createElement(stills[channel] ? "img" : "div");
       if (picture instanceof HTMLImageElement) {
         picture.src = stills[channel];
       } else {
-        picture.style.background = channel % 2 ? "linear-gradient(#9fb6c4, #a99a86)" : "linear-gradient(#1a2027, #57534a)";
+        picture.style.background =
+          channel % 2 ? "linear-gradient(#9fb6c4, #a99a86)" : "linear-gradient(#1a2027, #57534a)";
       }
       const timer = window.setTimeout(() => {
         box.append(picture);

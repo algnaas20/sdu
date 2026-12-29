@@ -1,6 +1,9 @@
 import type { SduReleaseSource, SduUpdateInstaller } from "../contracts/updates";
 
 import type { TvCameras } from "./cameras/cameras";
+import type { TvCopy } from "./copySettings/copySettings";
+import type { TvGoals } from "./goals/goals";
+import type { TvRadio } from "./ownTiles/radioPlayer";
 import type { TvPrayers } from "./prayer/prayerCall";
 
 // What differs between the TVs SDU runs on: the maker's name in the interface, the app store, the settings only the
@@ -59,8 +62,12 @@ export interface TvSystem {
   readonly configureIdle?: (enabled: boolean, minutes: number) => void;
   /** Hands over what the remote's keys do over other apps, where the app itself hears them (Android). */
   readonly configureRemote?: (choice: RemoteChoice) => void;
+  /** The way to his other TVs, for the settings. */
+  readonly copy?: TvCopy;
   /** Closes the given background apps; resolves to how many closed. Missing where the TV does not allow it. */
   freeMemory?(apps: readonly string[]): Promise<number>;
+  /** The way to tell of a goal over other apps, where the TV has one. */
+  readonly goals?: TvGoals;
   /** Back on Home: out to the maker's own Home, where SDU is an app among the others (LG). */
   leave?(): void;
   /** Whether the owner has allowed SDU what needs it once (Android's ADB service), and the way to ask him. */
@@ -69,6 +76,8 @@ export interface TvSystem {
   readonly pointer?: boolean;
   /** The way to call to prayer over other apps, where the TV has one. */
   readonly prayers?: TvPrayers;
+  /** Plays a stream itself, where the page would fall silent under the idle card. */
+  readonly radio?: TvRadio;
   readHealth?(): Promise<TvHealth | undefined>;
   /** True while the TV's own idle screen lies over Home: the page is hidden, yet nobody watches anything else. */
   readonly resting?: () => boolean;

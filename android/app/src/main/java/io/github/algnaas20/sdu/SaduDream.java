@@ -79,7 +79,9 @@ public final class SaduDream extends DreamService {
 
     private void refresh() {
         shown = getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(FEED, "{}");
-        card.show(new IdleFeed(shown));
+        IdleFeed feed = new IdleFeed(shown);
+        card.setAlpha(feed.calm(System.currentTimeMillis()) ? IdleCard.CALM : IdleCard.LIGHT);
+        card.show(feed);
     }
 
     @Override

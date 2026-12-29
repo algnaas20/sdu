@@ -1,0 +1,47 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  padding: 18px 14px 0;
+  border-radius: 34px;
+  background: var(--sadu-glass-plate);
+  color: var(--settings-text);
+  font-family: var(--font-ui);
+  text-align: start;
+}
+
+.panel .title {
+  flex: none;
+  margin: 0 18px 10px;
+  color: var(--sadu-gold);
+  font:
+    600 28px "Sadu Kufi",
+    sans-serif;
+}
+
+.scroll {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 6px 0 16px;
+  overflow-x: hidden;
+  overflow-y: scroll;
+
+  &::-webkit-scrollbar {
+    width: 0;
+  }
+
+  /* Room to bring the last field above SDU's keyboard. */
+  &[data-over-keyboard] {
+    padding-bottom: 460px;
+  }
+}
+
+.pane {
+  --settings-control-focus-z-index: 2;
+
+  /* It slides as one piece when the list scrolls (shared/navigation/glideScroll.ts). */
+  will-change: transform;
+}

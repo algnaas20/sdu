@@ -80,7 +80,7 @@ jobs:
           dotnet build sdu/watcher/tests/ProfileChecks.csproj -c Release -o dist/watcher-tests -p:DebugType=none
           dotnet dist/watcher-tests/ProfileChecks.dll | tee dist/watcher-tests/result.txt
           passed=$(grep -c '^PASS ' dist/watcher-tests/result.txt)
-          if [ "$passed" -ne 30 ]; then echo "::error::Watcher checks: $passed of 30 passed"; exit 1; fi
+          if [ "$passed" -ne 31 ]; then echo "::error::Watcher checks: $passed of 31 passed"; exit 1; fi
           dotnet build sdu/watcher/SaduMotionIdle.csproj -c Release -o dist/watcher -p:ContinuousIntegrationBuild=true -p:DebugType=none
           test -f dist/watcher/SaduMotionIdle.dll
 
@@ -98,12 +98,13 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --verify-tag \
             --draft \
-            --title "SDU $version" \
+            --title "Samhan $version" \
             --notes "One version for every TV.
 
           | TV | File |
           |---|---|
           | Samsung (Tizen) | \`sdu-$version.wgt\` |
           | Android TV (TCL and others) | \`sdu-android-$version.apk\` |
+          | Sony with Android TV or Google TV | \`sdu-sony-$version.apk\` |
 
-          TVs that run SDU find it by themselves. First install: INSTALL.md (Samsung), ANDROID.md (Android TV)."
+          TVs that run Samhan (SDU until 1.4.0) find it by themselves. First install: INSTALL.md (Samsung), ANDROID.md (Android TV)."

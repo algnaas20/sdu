@@ -37,12 +37,18 @@ const boardDay = new Intl.DateTimeFormat("en-CA", {
 /** The day a game is filed under, as the scoreboards want it. */
 export const boardDayOf = (date: string) => boardDay.format(Date.parse(date)).replace(/\D/g, "");
 
+/** The scoreboard a game is on; empty when its league has no usable name. */
+export const boardOf = (match: Match) =>
+  /^[a-z0-9._-]+$/.test(match.league?.slug ?? "")
+    ? match.league?.slug + "/scoreboard?dates=" + boardDayOf(match.date)
+    : "";
+
 /** One path per league and day for the games now on; games already over are not asked about again. */
 export const scoreboards = (events: readonly Match[], now: number): string[] => {
   const paths = events
     .filter((match) => hasStarted(match, now) && stateOf(match) !== "post")
-    .filter((match) => /^[a-z0-9._-]+$/.test(match.league?.slug ?? ""))
-    .map((match) => match.league?.slug + "/scoreboard?dates=" + boardDayOf(match.date));
+    .map(boardOf)
+    .filter((path) => path !== "");
   return [...new Set(paths)];
 };
 

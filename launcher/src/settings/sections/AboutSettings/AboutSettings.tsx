@@ -5,6 +5,7 @@ import type { LauncherUpdateCheck, LauncherUpdateInstall } from "../../../contra
 import { useStore } from "../../../shared/hooks/useStore";
 import type { MessageKey } from "../../../shared/i18n/catalogues";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
+import { Name } from "../../../shared/mark/Name";
 import { SDU_REPOSITORY } from "../../../shared/sduVersion";
 import { tvSystem } from "../../../shared/tvSystem";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
@@ -61,6 +62,9 @@ export const AboutSettings = ({ active }: { active: boolean }) => {
   }, [active, drawer, state, unread, updates]);
   return (
     <>
+      <div class={styles.name}>
+        <Name alive={active} label={t("sadu.brand")} />
+      </div>
       <SettingsGroup>
         <SettingsField
           title={t("sadu.aboutVersion") + " " + installedVersion}

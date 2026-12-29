@@ -1,22 +1,23 @@
-import type {
-  CameraEvent,
-  CameraState,
-  CameraTune,
-  RecorderAbout,
-  TvCameras,
+import {
+  type CameraEvent,
+  CAMERAS_SPEAK,
+  type CameraState,
+  type CameraTune,
+  type RecorderAbout,
+  type TvCameras,
 } from "../../shared/cameras/cameras";
 import { clearPicture } from "../../shared/cameras/clearPicture";
 
+import { grabCamera } from "./grabCamera";
 import { playCamera } from "./playCamera";
 import type { ReadonlyTizenFilesystem } from "./readonlyFilesystem";
 import { requestSaduSystem } from "./saduSystem";
+import { createServiceLine } from "./serviceLine";
 
-const SERVICE = "http://127.0.0.1:47790/cameras/";
-/** Written by the service in the folder only this app can read (service/cameras/index.ts). */
-const KEY_FILE = "wgt-private/sdu-cameras-key.txt";
 const AGAIN_MS = 3000;
 const OLD_MS = 60_000;
 const CAME_UP_MS = 8000;
+const CLIP_END_MS = 3_600_000;
 
 /** The parts of the TV's own API this needs. */
 export interface CameraTizen {
@@ -31,32 +32,11 @@ interface Said extends CameraState {
   /** A notice was answered: the camera to open, and which notice it was. */
   readonly open?: { readonly channel: number; readonly id: number };
   readonly revision?: number;
+  /** What the service can be asked (CAMERAS_SPEAK); the one of before 2.0.0 does not say. */
+  readonly speaks?: number;
 }
 
 const NOTHING: Said = { status: "none", cameras: [] };
-
-const readFile = (files: ReadonlyTizenFilesystem | undefined) =>
-  new Promise<string>((resolve) => {
-    if (!files) {
-      resolve("");
-      return;
-    }
-    try {
-      files.resolve(
-        KEY_FILE,
-        (file) =>
-          file.readAsText(
-            (text) => resolve(text.trim()),
-            () => resolve(""),
-            "UTF-8",
-          ),
-        () => resolve(""),
-        "r",
-      );
-    } catch {
-      resolve("");
-    }
-  });
 
 /**
  * The owner's recorder on a Samsung: SDU's own service talks to it, and the browser's decoder shows it. Undefined where
@@ -64,7 +44,7 @@ const readFile = (files: ReadonlyTizenFilesystem | undefined) =>
  */
 export const createTizenCameras = ({
   files,
-  key: known,
+  key,
   hide,
 }: {
   files: ReadonlyTizenFilesystem | undefined;
@@ -76,7 +56,7 @@ export const createTizenCameras = ({
   if (typeof MediaSource !== "function" || typeof ReadableStream !== "function") {
     return undefined;
   }
-  let key = known ?? "";
+  const { address, forget, isOpen, open, send } = createServiceLine({ files, key });
   let said = NOTHING;
   let choice = "";
   let opened = 0;
@@ -84,24 +64,10 @@ export const createTizenCameras = ({
   let fromNotice = false;
   let listening = false;
   let cameUp = 0;
+  /** The clearer picture that is being made now. */
+  let clearing: AbortController | undefined;
   const heard = new Set<() => void>();
 
-  const address = (name: string, query: Record<string, number | string> = {}) =>
-    SERVICE + name + "?" + new URLSearchParams({ ...query, key }).toString();
-  const send = async (name: string, body: object): Promise<unknown> => {
-    key = key || (await readFile(files));
-    try {
-      const reply = await fetch(address(name), { method: "POST", body: JSON.stringify(body) });
-      if (reply.status === 403) {
-        // The service started anew, and with it the key.
-        key = known ?? "";
-        return undefined;
-      }
-      return reply.ok ? ((await reply.json()) as unknown) : undefined;
-    } catch {
-      return undefined;
-    }
-  };
   const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
   /** Asks what is new as long as somebody wants to know and Home is on the screen. */
   const listen = async () => {
@@ -111,11 +77,11 @@ export const createTizenCameras = ({
     listening = true;
     let first = true;
     while (heard.size && !document.hidden) {
-      key = key || (await readFile(files));
+      await open();
       try {
         const reply = await fetch(address("state", first ? {} : { since: said.revision ?? 0 }));
         if (reply.status === 403) {
-          key = known ?? "";
+          forget();
           throw new Error("Another key");
         }
         const next = (await reply.json()) as Said;
@@ -131,7 +97,7 @@ export const createTizenCameras = ({
           await send("choice", JSON.parse(choice) as object);
         }
         first = false;
-        said = next;
+        said = { ...next, old: (next.speaks ?? 1) < CAMERAS_SPEAK };
         heard.forEach((changed) => changed());
         if (next.home && next.home > homeAsked) {
           homeAsked = next.home;
@@ -158,16 +124,21 @@ export const createTizenCameras = ({
   return {
     about: () =>
       send("about", {}).then((answer) =>
-        Array.isArray((answer as RecorderAbout | undefined)?.disks) ? (answer as RecorderAbout) : undefined,
+        Array.isArray((answer as RecorderAbout | undefined)?.motions) ? (answer as RecorderAbout) : undefined,
       ),
-    clear: (channel, zoom) =>
-      clearPicture(async () => {
-        const reply = await fetch(address("still", { channel, large: 1 }));
-        return reply.ok ? reply.blob() : undefined;
-      }, zoom).catch((error: unknown) => {
-        console.warn("Clearer picture", error);
-        return undefined;
-      }),
+    clear(channel, zoom) {
+      clearing?.abort();
+      // eslint-disable-next-line compat/compat -- as old as reading an answer piece by piece, which is asked for above
+      const now = new AbortController();
+      clearing = now;
+      return clearPicture(grabCamera(address("live", { channel, sharp: 1 }), now.signal), zoom).then(
+        (picture) => (now.signal.aborted ? undefined : picture),
+        (error: unknown) => {
+          console.warn("Clearer picture", error);
+          return undefined;
+        },
+      );
+    },
     clips: (from, to) =>
       send("clips", { from, to }).then((answer) => (answer as { clips?: CameraEvent[] } | undefined)?.clips ?? []),
     outside: false,
@@ -182,17 +153,24 @@ export const createTizenCameras = ({
       void send("choice", next);
     },
     events: () => said.events ?? [],
+    film: (channel, quality, rate) =>
+      send("film", { channel, quality, rate }).then(
+        (answer) => (answer as { taken?: unknown } | undefined)?.taken === true,
+      ),
     link: (recorder) => void send("link", recorder),
     mount: (box, look) =>
       playCamera(box, look, (name, sharp) =>
-        key
+        isOpen()
           ? address(name, {
               channel: look.channel,
               sharp: sharp ? 1 : 0,
-              ...(look.clip ? { from: look.clip.from, to: look.clip.to } : {}),
+              // The service of before 2.0.2 runs until the TV restarts and tells the recorder this end: one inside the file
+              // that would play leaves a Hikvision silent, one that is still to come does not.
+              ...(look.clip ? { from: look.clip.from, to: Date.now() + CLIP_END_MS } : {}),
             })
           : undefined,
       ),
+    live: () => clearing?.abort(),
     phone: (on) => void send("phone", { on }),
     read: () => said,
     sample: () => void send("sample", {}),

@@ -1,0 +1,22 @@
+/* One flat colour, there or not: nothing of it moves, and the TV keeps no picture for it (docs/notes/tv-motion.md). */
+.calm {
+  position: fixed;
+  z-index: 5000;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  background: rgb(26 10 0 / 38%);
+  pointer-events: none;
+  will-change: transform;
+}
+
+.calm[hidden] {
+  display: none;
+}
+
+/* What he looks at closely keeps its light: a film on a plug, and the cameras. */
+[data-input-playing] .calm,
+[data-cameras] .calm {
+  display: none;
+}

@@ -15,6 +15,15 @@
     sans-serif;
   outline: none;
 
+  &[aria-expanded="true"] {
+    color: #2a1510;
+    background: linear-gradient(160deg, #ffe2b0, #d99a5a);
+
+    svg {
+      color: #2a1510;
+    }
+  }
+
   span {
     margin: 0 12px;
   }

@@ -16,10 +16,8 @@ export interface CamerasView {
   readonly line: number;
   /** What is played out of the log. */
   readonly play?: CameraEvent;
-  /** He asked for the settings of the cameras. */
-  readonly settings?: boolean;
   /** What is open at the side; its own keys are its own business. */
-  readonly side?: "log" | "tune";
+  readonly side?: "log" | "settings" | "tune";
   readonly zoom?: CameraZoom;
 }
 
@@ -51,8 +49,6 @@ const pressed = (view: CamerasView, button: Button): CamerasView => {
       return { ...view, bar: undefined, clear: true };
     case "all":
       return { ...view, all: !view.all, zoom: undefined, bar: undefined };
-    case "settings":
-      return { ...view, settings: true };
     default:
       return { ...view, side: button, line: 0 };
   }

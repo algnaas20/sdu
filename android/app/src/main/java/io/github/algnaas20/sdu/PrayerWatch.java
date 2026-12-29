@@ -41,6 +41,8 @@ final class PrayerWatch {
         /** Null: without a voice. */
         String sound;
         float volume;
+        /** Not a prayer: a team of his scored (GoalWatch). */
+        boolean goal;
     }
 
     static final String PLAN = "prayer-plan.json";

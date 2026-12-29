@@ -93,6 +93,72 @@ public final class MainActivity extends Activity {
         }
     };
 
+    /** The TV was switched on so long ago at most, or Home is only what he came back to. */
+    private static final long JUST_ON_MS = 15000;
+    private boolean wentOff;
+    /** When the screen came on again; 0 once Home knows. */
+    private long onAt;
+    private final android.content.BroadcastReceiver screen = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(android.content.Context context, Intent intent) {
+            if (Intent.ACTION_SCREEN_OFF.equals(intent.getAction())) {
+                wentOff = true;
+                radio.stop();
+                if (web != null) {
+                    web.evaluateJavascript("window.dispatchEvent(new Event('samhan:tv-dark'))", null);
+                }
+                if (web != null && wasOnScreen()) {
+                    // The ground of the greeting is laid now: he would see Home for a moment when the screen comes on.
+                    cover();
+                    web.evaluateJavascript("window.dispatchEvent(new Event('samhan:tv-off'))", null);
+                }
+            } else if (wentOff) {
+                wentOff = false;
+                onAt = android.os.SystemClock.elapsedRealtime();
+                welcome();
+            }
+        }
+    };
+
+    /** The TV was switched on and Home is what it shows: the page greets (mountWelcome.tsx). */
+    private void welcome() {
+        if (onAt == 0 || !resumed || web == null) {
+            return;
+        }
+        boolean now = android.os.SystemClock.elapsedRealtime() - onAt < JUST_ON_MS;
+        onAt = 0;
+        root.postDelayed(uncover, COVERED_MS);
+        WebView page = web;
+        page.evaluateJavascript(now ? "window.dispatchEvent(new Event('samhan:tv-on'))" : "0",
+                done -> page.postVisualStateCallback(1, new WebView.VisualStateCallback() {
+                    @Override
+                    public void onComplete(long request) {
+                        // Ready to be drawn with the next frame, so one more.
+                        root.postOnAnimation(() -> root.postOnAnimation(uncover));
+                    }
+                }));
+    }
+
+    /** A page that does not answer may not keep Home from him. */
+    private static final long COVERED_MS = 4000;
+    private WelcomeGround ground;
+    private final Runnable uncover = this::uncover;
+
+    private void uncover() {
+        if (ground != null) {
+            root.removeView(ground);
+            ground = null;
+        }
+    }
+
+    private void cover() {
+        root.removeCallbacks(uncover);
+        if (ground == null) {
+            ground = new WelcomeGround(this);
+            root.addView(ground);
+        }
+    }
+
     /** The Home key, where KeyService answers it. */
     static final String HOME_KEY = "home-key";
     /** The camera a notice was answered for (CamNotice). */
@@ -100,6 +166,8 @@ public final class MainActivity extends Activity {
 
     private android.widget.FrameLayout root;
     private CamPage cameras;
+    private Radio radio;
+    private Share share;
 
     private WebView web;
     private boolean resumed;
@@ -157,6 +225,11 @@ public final class MainActivity extends Activity {
         root.setBackgroundColor(Color.BLACK);
         setContentView(root);
         cameras = new CamPage(this, root);
+        radio = new Radio(this, word -> {
+            if (web != null) {
+                web.evaluateJavascript("window.dispatchEvent(new CustomEvent('sdu-radio',{detail:'" + word + "'}))", null);
+            }
+        });
         adb = new LocalAdb(this);
         screensaver = new Screensaver(this, adb);
         android.content.IntentFilter packages = new android.content.IntentFilter(Intent.ACTION_PACKAGE_ADDED);
@@ -164,6 +237,9 @@ public final class MainActivity extends Activity {
         packages.addAction(Intent.ACTION_PACKAGE_CHANGED);
         packages.addDataScheme("package");
         registerReceiver(packageChanges, packages);
+        android.content.IntentFilter power = new android.content.IntentFilter(Intent.ACTION_SCREEN_ON);
+        power.addAction(Intent.ACTION_SCREEN_OFF);
+        registerReceiver(screen, power);
         forgetFinishedUpdate();
         setUpAfterUpdate();
         createWebView();
@@ -270,6 +346,12 @@ public final class MainActivity extends Activity {
         if (web != null) {
             web.onResume();
         }
+        if (wentOff) {
+            // Android tells a busy TV more than a second late that its screen came on.
+            wentOff = false;
+            onAt = android.os.SystemClock.elapsedRealtime();
+        }
+        welcome();
         cameras.resumed();
         adbWorker.execute(() -> {
             adb.renew();
@@ -283,7 +365,7 @@ public final class MainActivity extends Activity {
         resumed = false;
         leftAt = android.os.SystemClock.elapsedRealtime();
         // The page sees document.hidden, like Home on the Samsung TV when an app is in front.
-        cameras.hideAll();
+        cameras.left();
         if (web != null) {
             web.onPause();
         }
@@ -293,9 +375,11 @@ public final class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         cameras.close();
+        radio.stop();
         healthReader.shutdownNow();
         adbWorker.shutdownNow();
         unregisterReceiver(packageChanges);
+        unregisterReceiver(screen);
         if (current == this) {
             current = null;
         }
@@ -345,6 +429,7 @@ public final class MainActivity extends Activity {
 
     /** Out of the window first: a page destroyed while the window draws it can end the app. */
     private void dropWebView(WebView view) {
+        radio.stop();
         ViewGroup parent = (ViewGroup) view.getParent();
         if (parent != null) {
             parent.removeView(view);
@@ -1044,6 +1129,53 @@ public final class MainActivity extends Activity {
         public void cameraChoice(String choice) {
             cameras.choose(choice);
             adbWorker.execute(MainActivity.this::applyKeys);
+        }
+
+        /** Gives these settings to his other TVs for some minutes, or stops with an empty text: the code for them, or "". */
+        @JavascriptInterface
+        public synchronized String give(String settings) {
+            if (share != null) {
+                share.close();
+                share = null;
+            }
+            if (!settings.isEmpty() && settings.length() < 60_000) {
+                share = Share.open(settings);
+            }
+            return share == null ? "" : share.code();
+        }
+
+        /** Asks the TV with this code; the page hears "sdu-taken". */
+        @JavascriptInterface
+        public void take(String code) {
+            new Thread(() -> {
+                String taken = Share.take(code);
+                runOnUiThread(() -> {
+                    if (web != null) {
+                        web.evaluateJavascript("window.dispatchEvent(new CustomEvent('sdu-taken',{detail:"
+                                + org.json.JSONObject.quote(taken) + "}))", null);
+                    }
+                });
+            }, "sdu-take").start();
+        }
+
+        /** Plays this stream (Radio), or stops with an empty address. */
+        @JavascriptInterface
+        public void radio(String url) {
+            runOnUiThread(() -> radio.play(url));
+        }
+
+        @JavascriptInterface
+        public void radioMute(boolean on) {
+            runOnUiThread(() -> radio.mute(on));
+        }
+
+        /** The games of his teams to come: JSON of shared/goals/goals.ts, GoalPlan. */
+        @JavascriptInterface
+        public void goalPlan(String plan) {
+            if (plan.length() < 50_000 && !plan.equals(CamStore.read(MainActivity.this, GoalWatch.PLAN))) {
+                CamStore.write(MainActivity.this, GoalWatch.PLAN, plan);
+                adbWorker.execute(MainActivity.this::applyKeys);
+            }
         }
 
         /** When to call to prayer, and how: JSON of shared/prayer/prayerCall.ts, PrayerPlan. */

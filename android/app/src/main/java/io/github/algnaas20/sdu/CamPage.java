@@ -28,6 +28,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.FutureTask;
 
 /**
  * Draws the cameras where the page wants them. On Home they lie over the page, in a card that keeps clear of them; a
@@ -65,6 +66,8 @@ final class CamPage {
         final long to;
         final SurfaceView view;
         CamPlayer player;
+        /** Its last picture stays; nothing is decoded for it. */
+        boolean held;
 
         Screen(String id, JSONObject at) {
             this.id = id;
@@ -109,7 +112,7 @@ final class CamPage {
         void start() {
             CamStore.Recorder at = recorder;
             SurfaceHolder holder = view.getHolder();
-            if (at != null && player == null && !barred && holder.getSurface() != null && holder.getSurface().isValid()) {
+            if (at != null && player == null && !held && !barred && holder.getSurface() != null && holder.getSurface().isValid()) {
                 player = new CamPlayer(at, channel, sharp, from, to, holder.getSurface(),
                         below ? 0 : ROUND * root.getWidth() / 1920f, state -> main.post(() -> {
                     if (state == CamPlayer.State.REFUSED) {
@@ -246,11 +249,15 @@ final class CamPage {
         });
     }
 
-    /** JSON { what: "tunes" | "tune" | "about" | "clips" | "watch", … }; the answer comes as an event with this number. */
+    /** JSON { what: "tunes" | "tune" | "about" | "clips" | "watch" | "film" | "clear", … }; the answer comes as an event with this number. */
     void ask(int id, String question) {
         JSONObject asked = CamStore.object(question);
         if (asked.optString("what").equals("clear")) {
             clearing = id;
+        } else if (asked.optString("what").equals("live")) {
+            // He looks at the live picture again: the clearer one is no longer wanted.
+            clearing = 0;
+            return;
         }
         worker.execute(() -> {
             String answer = "null";
@@ -280,9 +287,10 @@ final class CamPage {
             case "about":
                 return new CamAbout(asks).about(online()).toString();
             case "clear":
-                String picture = CamClear.of(() -> clearing == id ? asks.largeStill(channel) : null, asked.optDouble("x", .5), asked.optDouble("y", .5),
-                        Math.max(1, asked.optDouble("times", 1)));
+                String picture = clear(channel, asked, id);
                 return picture == null ? "null" : JSONObject.quote(picture);
+            case "film":
+                return "{\"taken\":" + asks.film(channel, asked.optInt("quality"), asked.optInt("rate")) + "}";
             case "clips":
                 return new CamAbout(asks).clips(online(), asked.optLong("from"), asked.optLong("to")).toString();
             default:
@@ -290,22 +298,62 @@ final class CamPage {
         }
     }
 
-    private List<Integer> online() {
-        List<Integer> channels = new ArrayList<>();
-        JSONArray cameras = CamStore.object(CamStore.read(home, CamStore.FACTS)).optJSONArray("cameras");
-        for (int index = 0; cameras != null && index < cameras.length(); index++) {
-            JSONObject camera = cameras.optJSONObject(index);
-            if (camera != null && camera.optBoolean("online")) {
-                channels.add(camera.optInt("channel"));
-            }
+    /** The live picture stands still meanwhile: a video chip has no room for two streams of this size. */
+    private String clear(int channel, JSONObject asked, int id) {
+        CamStore.Recorder at = recorder;
+        List<Screen> held = hold(true, null);
+        try {
+            return CamClear.of(at, channel, asked.optDouble("x", .5), asked.optDouble("y", .5), Math.max(2, asked.optDouble("times", 2)),
+                    () -> clearing == id);
+        } finally {
+            hold(false, held);
         }
-        return channels;
     }
+
+    private List<Screen> hold(boolean on, List<Screen> those) {
+        List<Screen> large = new ArrayList<>();
+        List<CamPlayer> players = new ArrayList<>();
+        FutureTask<Void> turn = new FutureTask<>(() -> {
+            for (Screen screen : on ? new ArrayList<>(screens.values()) : those) {
+                screen.held = on;
+                if (on && screen.player != null) {
+                    players.add(screen.player);
+                    screen.player = null;
+                } else if (!on && screens.get(screen.id) == screen) {
+                    screen.start();
+                }
+                large.add(screen);
+            }
+            return null;
+        });
+        main.post(turn);
+        try {
+            turn.get();
+        } catch (InterruptedException | java.util.concurrent.ExecutionException closing) {
+            return large;
+        }
+        for (CamPlayer player : players) {
+            player.close();
+        }
+        return large;
+    }
+
+    private List<Integer> online() {
+        return CamStore.online(home);
+    }
+
+    /** Home is not in front. */
+    private boolean away;
 
     /** JSON [{ id, channel, sharp, behind, x, y, w, h }], in pixels of a page 1920 wide: these and no others. */
     void show(String views) {
         JSONArray list = CamStore.list(views);
         main.post(() -> {
+            if (away) {
+                // Asked for before the page knew that Home had been left. It asks again when it is back; what is hung up now
+                // would stand over the greeting when the TV is switched on.
+                return;
+            }
             Set<String> stay = new HashSet<>();
             boolean below = false;
             for (int index = 0; index < list.length(); index++) {
@@ -359,7 +407,14 @@ final class CamPage {
         tell("sdu-camera-open", String.valueOf(channel), "");
     }
 
+    /** Home is not in front: nothing of the cameras stays on the screen, and nothing new comes. */
+    void left() {
+        away = true;
+        hideAll();
+    }
+
     void resumed() {
+        away = false;
         CamPlayer.chip(Settings.Global.getInt(home.getContentResolver(), "sdu_camera_chip", -1));
         worker.execute(this::refresh);
     }

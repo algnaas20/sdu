@@ -35,8 +35,8 @@ static class CameraNotice {
   view.Write(what,SettingsMenu.Say(person?"شخص":car?"سيارة":"حركة",person?"Person":car?"Car":"Motion")+" · "+name,end-88,Room+52,room);
   view.Write(when,SettingsMenu.Say("الحين. OK يفتح الكاميرا","Now. OK opens the camera"),end-88,Room+94,room);
   Drop();
-  // Under the others when they are there.
-  Efl.evas_object_move(view.Window,1920-Edge-Width-Room,Edge-Room+((AwayNotice.Shown?1:0)+(PrayerNotice.Shown?1:0))*(Height+24));
+  // The first place the others leave free.
+  Row=PrayerNotice.Free(AwayNotice.Shown?0:-1,PrayerNotice.Shown?PrayerNotice.Row:-1);Efl.evas_object_move(view.Window,1920-Edge-Width-Room,Edge-Room+Row*(Height+24));
   shown=true;Efl.evas_object_show(view.Window);Efl.efl_util_set_notification_window_level(view.Window,VolumeBar.Topmost);
   double from=view.Stage.Light;Motion.Run("camera",.3,part=>view.Stage.Light=from+(1-from)*part);
   // An OK that was already on its way belongs to the film; SDU's open menu keeps its keys.
@@ -52,7 +52,7 @@ static class CameraNotice {
    });
   });
  }
- public static bool Shown=>shown;
+ public static bool Shown=>shown;public static int Row{get;private set;}
  static void Drop(){if(picture==null)return;mask.Show(false);picture.Delete();picture=null;}
  /** at once: the menu opens, or the key is meant for something else. */
  public static void Hide(){

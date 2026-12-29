@@ -8,8 +8,6 @@ import { SettingsToggle } from "../components/SettingsToggle/SettingsToggle";
 import { useSettingsEnvironment } from "../hooks/useSettingsEnvironment";
 import type { SettingsSectionProps } from "../types";
 
-import { IdlePermission } from "./IdlePermission";
-
 /** What the remote's keys bring up in SDU's look, over any app. */
 export const RemoteSettings = ({ settings }: Pick<SettingsSectionProps, "settings">) => {
   const { t } = useTranslation();
@@ -17,7 +15,7 @@ export const RemoteSettings = ({ settings }: Pick<SettingsSectionProps, "setting
   const samsung = tvSystem().samsungFeatures;
   return (
     <>
-      <SettingsGroup>
+      <SettingsGroup label={t("gear.remote")}>
         {(samsung || tvSystem().configureRemote) && (
           <>
             <SettingsField
@@ -78,8 +76,6 @@ export const RemoteSettings = ({ settings }: Pick<SettingsSectionProps, "setting
           </SettingsField>
         )}
       </SettingsGroup>
-      {/* Android lets SDU hear these keys only once the owner has allowed it. */}
-      {!samsung && tvSystem().configureRemote && <IdlePermission titleKey="sadu.keysAllow" />}
     </>
   );
 };

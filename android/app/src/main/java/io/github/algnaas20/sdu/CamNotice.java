@@ -45,15 +45,15 @@ final class CamNotice {
         bodyTint = argb;
     }
 
-    /** below: another notice stands at the corner already. Gives back the number of this showing, for its picture. */
-    int show(int camera, String name, String kind, boolean below) {
+    /** row: its place at the corner, 0 the uppermost. Gives back the number of this showing, for its picture. */
+    int show(int camera, String name, String kind, int row) {
         hide();
         android.content.res.Configuration tv = context.getResources().getConfiguration();
         boolean arabic = "ar".equals(tv.getLocales().get(0).getLanguage());
         boolean rightToLeft = tv.getLayoutDirection() == android.view.View.LAYOUT_DIRECTION_RTL;
         channel = camera;
         glass = new GlassStage(context, "SDU camera", rightToLeft, 1920 - EDGE - WIDTH - ROOM,
-                EDGE - ROOM + (below ? HEIGHT + 24 : 0), WIDTH + ROOM * 2, HEIGHT + ROOM * 2);
+                EDGE - ROOM + row * (HEIGHT + 24), WIDTH + ROOM * 2, HEIGHT + ROOM * 2);
         GlassStage.Sheet stage = glass.stage;
         stage.light(0);
         double end = ROOM + WIDTH - 28;
@@ -96,6 +96,10 @@ final class CamNotice {
             glass.still(sheet, still, ROOM + 20, ROOM + 19, PICTURE, PICTURE * 9 / 16.0);
             Motion.run(glass.fade + "picture", .25, sheet::light);
         }
+    }
+
+    boolean shown() {
+        return glass != null;
     }
 
     boolean takes(int code) {

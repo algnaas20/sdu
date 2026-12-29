@@ -16,19 +16,6 @@
   }
 }
 
-/* The settings of one card: the same panel without the list beside it. */
-.frame[data-alone] {
-  width: 948px;
-
-  .sidebar {
-    display: none;
-  }
-
-  .main {
-    border-radius: var(--settings-radius);
-  }
-}
-
 .sidebar {
   display: flex;
   flex: 0 0 362px;
@@ -121,7 +108,7 @@
 .hint {
   margin: 0 20px;
   color: var(--settings-muted);
-  font-size: 21px;
+  font-size: 24px;
 }
 
 .scroll {
@@ -177,39 +164,4 @@
     opacity: 1;
     transform: translate3d(0, 0, 0);
   }
-}
-
-/* The panel's glass is GlassSurface, painted once; here are only the colours of what lies on it. */
-.frame[data-settings-drawer="frame"] {
-  --font-ui: "Sadu Plex", sans-serif;
-  --settings-surface: transparent;
-  --settings-border: transparent;
-  --settings-shadow: none;
-  --settings-radius: 44px;
-  --settings-main-surface: var(--sadu-glass-plate);
-  --settings-text: var(--sadu-cream);
-  --settings-muted: var(--sadu-cream-2);
-  --settings-subtitle: var(--sadu-cream-2);
-  --settings-kicker: var(--sadu-gold);
-  --settings-category-text: var(--sadu-cream-2);
-  --settings-divider: #e9d6bf1f;
-  --settings-card: #fff1dc0f;
-  --settings-focused-surface: #ffffff26;
-  --selection-surface: linear-gradient(160deg, #ffe2b0, #d99a5a);
-  --selection-text: #2a1510;
-  --settings-toggle-off-surface: #f4ecdc10;
-  --settings-toggle-off-border: #d9c2a8a6;
-  --settings-toggle-off-thumb: #d9c2a8;
-  --settings-toggle-on-surface: linear-gradient(160deg, #ffe2b0, #e0a965);
-  --settings-toggle-on-thumb: #2a1510;
-  --settings-toggle-thumb-shadow: 0 2px 4px #0000004d;
-  --choice-selected-surface: linear-gradient(160deg, #ffe2b0, #d99a5a);
-  --choice-selected-border: var(--sadu-focus);
-  --choice-selected-text: #2a1510;
-  --choice-focused-surface: #ffffff29;
-  --surface-control: #ffffff17;
-  --border-control: #ffffff38;
-  --control-text: var(--sadu-cream);
-  --control-focused-text: #fff8ee;
-  --control-radius: 18px;
 }

@@ -25,7 +25,8 @@ export const CameraTuning = ({
 }) => {
   const { t } = useTranslation();
   const [at, setAt] = useState(0);
-  const [tune, setTune] = useState<CameraTune>();
+  /** Null: it has nothing that can be changed from here, or did not answer. */
+  const [tune, setTune] = useState<CameraTune | null>();
   const [refused, setRefused] = useState(false);
   const waiting = useRef<{ change: CameraTune; timer: number }>();
   const { channel } = camera;
@@ -37,7 +38,7 @@ export const CameraTuning = ({
       .cameras?.tunes(channel)
       .then((now) => {
         if (here) {
-          setTune(now);
+          setTune(now ?? null);
         }
       });
     return () => {
@@ -64,7 +65,8 @@ export const CameraTuning = ({
       }, SEND_MS),
     };
   };
-  const rows = tuneRows(tune);
+  const rows = tuneRows(tune ?? undefined);
+  const silent = tune === undefined ? "cameras.asking" : "cameras.tuneNone";
   const press = (row: TuneRow, step: -1 | 1) => {
     send(row.change(step));
   };
@@ -89,7 +91,7 @@ export const CameraTuning = ({
           </li>
         ))}
       </ul>
-      {(refused || !tune) && <p>{t(refused ? "cameras.tuneRefused" : "cameras.tuneLocked")}</p>}
+      {(refused || !tune) && <p>{t(refused ? "cameras.tuneRefused" : silent)}</p>}
     </aside>
   );
 };

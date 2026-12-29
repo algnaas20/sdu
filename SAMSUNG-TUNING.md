@@ -1,12 +1,12 @@
 # Samsung tuning guide (for the AI assistant)
 
-You are making a Samsung TV that already runs SDU lighter and quieter, the way SDU's maintainer
+You are making a Samsung TV that already runs Samhan lighter and quieter, the way Samhan's maintainer
 did on his own S90C (Tizen, 2023 model) in October to December 2026. Follow this file from top to
 bottom, talking to the owner in simple Arabic. After this one-time setup the owner only follows
-SDU's releases: everything SDU does by itself (listed in part D) arrives with updates.
+Samhan's releases: everything Samhan does by itself (listed in part D) arrives with updates.
 
 Every change here is optional. Part A needs only the remote. Parts B and C need a TV that already
-has a root shell on port 9000 (see README, "rooted TVs only"); SDU adds no rooting method. Without
+has a root shell on port 9000 (see README, "rooted TVs only"); Samhan adds no rooting method. Without
 that shell, do part A only and stop.
 
 ## 0. Rules (read first)
@@ -18,7 +18,7 @@ that shell, do part A only and stop.
 - Model years differ. Before a group, check that each app id or unit exists on this TV
   (section B2) and leave out the ones that do not. Never guess a name.
 - Never touch the keyboard, `com.samsung.tv.sboard-app` (S-Board, not "Daily Board" as this guide
-  said until SDU 1.2.0): without it nothing can be typed in any app. If it was turned off, SDU 1.2.0
+  said until Samhan 1.2.0): without it nothing can be typed in any app. If it was turned off, Samhan 1.2.0
   puts it back by itself; restart the TV once.
 - Never touch: picture, sound, HDMI and its control (CEC), network, Bluetooth, the remote,
   Samsung account and store login, DRM, the TV's own menus, or any app the owner opens.
@@ -34,7 +34,7 @@ that shell, do part A only and stop.
 ## A. By remote (any TV)
 
 1. **AI mode off.** Samsung's «وضع AI» changes the picture mode by itself about a second after
-   an app opens, which undoes the owner's picture choices and SDU's per-app picture profiles.
+   an app opens, which undoes the owner's picture choices and Samhan's per-app picture profiles.
    Say: «الإعدادات ← كل الإعدادات ← الميزات المتقدمة ← إعدادات وضع AI: طفّه.» Menu names
    differ by model year: ask what the owner sees. Setting `db/aitech/enable` with vconftool does
    nothing on its own; only the menu works.
@@ -54,7 +54,7 @@ that shell, do part A only and stop.
 `com.samsung.tizen.ssoservice` (Samsung account), `welcome-mode` (power-on and standby),
 `comss` (account and store login), `nagsam-daemon` (DRM for streaming apps),
 `com.samsung.tv.passthru-service`, `function-osd`, `volume-app`, system daemons
-(`avocd`, `sensord`, `enlightenment`, `sfpmd`, `audio-share`, `boot-helper-dyboost-tv`), SDU itself
+(`avocd`, `sensord`, `enlightenment`, `sfpmd`, `audio-share`, `boot-helper-dyboost-tv`), Samhan itself
 (`DclHome001.*`, `SaduIdle01.*`) and every app the owner uses.
 
 ### B2. Check that it exists, and save the state first
@@ -108,9 +108,9 @@ for u in UNIT1 UNIT2; do [ -e /run/systemd/system/$u ] || ln -s /dev/null /run/s
 systemctl daemon-reload; systemctl stop UNIT1 UNIT2) >/dev/null 2>&1 &
 ```
 
-Then `printf 'enabled\n' > /opt/usr/share/sadu-home/samsung-tuning-enabled`. SDU's watcher
+Then `printf 'enabled\n' > /opt/usr/share/sadu-home/samsung-tuning-enabled`. Samhan's watcher
 script (`sdu/watcher/sadu-idle-watch.sh`, installed with the watcher) runs this hook whenever the
-watcher starts, and SDU keeps these files writable by root only.
+watcher starts, and Samhan keeps these files writable by root only.
 
 ### B4. Health check after each restart
 
@@ -204,22 +204,22 @@ Present them in this order. The words in brackets say why the maintainer turned 
    `screen-analysis-service-manager` and `contents-cognition-service-manager` (subtitles and game type),
    `swu-auto-upgrade` (updates).
 
-## D. What SDU does by itself (no setup; arrives with releases)
+## D. What Samhan does by itself (no setup; arrives with releases)
 
 With the root shell and the watcher installed (SDU-SETUP.md, step 12: install it first if
-`/opt/usr/share/sadu-home/motion/SaduMotionIdle.dll` is not there), SDU itself:
+`/opt/usr/share/sadu-home/motion/SaduMotionIdle.dll` is not there), Samhan itself:
 
-- stops Samsung's own Home helpers whenever SDU's Home is shown (they start again with Samsung's
+- stops Samsung's own Home helpers whenever Samhan's Home is shown (they start again with Samsung's
   Home), and closes the old Vetro dashboard app (`vetrotvapp.app`, 30-60 MB) when it is not on
   screen (Vetro's service and root shell stay);
-- closes apps left in the background longer than the owner's limit, standby included (Settings «النظام والتحديث»,
+- closes apps left in the background longer than the owner's limit, standby included (Settings «النظام»,
   12 hours by default; one that has been running for more than a day goes two hours after it was left, and opens fresh; never the app on screen, Home, the idle screen or services), and has a
   «حرّر الذاكرة الآن» button;
 - keeps picture and sound per app (SDR and HDR apart) from the owner's edits in Samsung's menus;
 - shows the idle screen and protects the panel, wakes straight back to the last app, and keeps
   Samsung's protection over HDMI unless the owner turns on «السكون فوق مداخل HDMI»;
 - opens its own menu on the remote's Settings key over any app, with Samsung's own settings in it (switch «قائمة زر
-  الإعدادات» in «الريموت والكيبورد»; on Samsung's own Home the key stays Samsung's);
+  الإعدادات» in the gear, «النظام», «متقدم»; on Samsung's own Home the key stays Samsung's);
 - draws the volume bar and the mute mark in its own look (switch «شريط الصوت», same page). Samsung's `volume-app` still does the
   work and is only asked to hide its bar: never turn it off. With headphones, a soundbar, a receiver or the voice guide
   Samsung's bar stays. For half a minute after a start from no power or an update, both keys are Samsung's;

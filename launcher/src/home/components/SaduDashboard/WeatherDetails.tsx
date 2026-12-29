@@ -65,7 +65,7 @@ export const WeatherDetails = ({ alert, weather, now }: { alert?: string; now: n
           ))}
       </div>
       <div class={styles.forecastColumns}>
-        <section class={styles.hourSection} aria-label={t("sadu.upcomingHours")}>
+        <section class={styles.hourSection + " " + styles.hourly} aria-label={t("sadu.upcomingHours")}>
           <h3>{t("sadu.upcomingHours")}</h3>
           {hours.map((hour) => {
             const localHour = hour.localHour;

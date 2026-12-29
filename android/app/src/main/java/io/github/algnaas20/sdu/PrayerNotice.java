@@ -14,7 +14,8 @@ import java.io.IOException;
 
 /**
  * A prayer begins: the same drop of glass at the corner as the other notices, over any app and over the idle card, and
- * the adhan with it. The film is asked to pause and goes on afterwards. Any key ends it. Main thread only.
+ * the adhan with it. The film is asked to pause and goes on afterwards. Any key ends it. A goal comes in the same drop,
+ * without a voice, and takes no key (GoalWatch). Main thread only.
  */
 final class PrayerNotice {
     private static final int ROOM = 36;
@@ -23,6 +24,7 @@ final class PrayerNotice {
     private static final int EDGE = 60;
     private static final int BAND = 544;
     private static final int STAY_MS = 20_000;
+    private static final int GOAL_MS = 12_000;
     private static final int WORDS_MS = 7_000;
     /** A key that was already on its way belongs to the film. */
     private static final int NOT_YET_MS = 900;
@@ -37,6 +39,7 @@ final class PrayerNotice {
     private String[] said;
     private int bodyTint = 0xE6FFFFFF;
     private long since;
+    private boolean goal;
     private MediaPlayer player;
     private boolean plays;
     private AudioFocusRequest focus;
@@ -55,7 +58,12 @@ final class PrayerNotice {
 
     /** row: how many other notices stand at the corner already. */
     void show(PrayerWatch.Moment moment, int row) {
+        if (moment.goal && glass != null && !goal) {
+            // A goal does not take the place of a prayer.
+            return;
+        }
         hide();
+        goal = moment.goal;
         boolean rightToLeft = context.getResources().getConfiguration().getLayoutDirection()
                 == android.view.View.LAYOUT_DIRECTION_RTL;
         glass = new GlassStage(context, "SDU prayer", rightToLeft, 1920 - EDGE - WIDTH - ROOM,
@@ -66,8 +74,8 @@ final class PrayerNotice {
         glass.picture(stage, "away-body", 0, 0, WIDTH + ROOM * 2, HEIGHT + ROOM * 2).tint(bodyTint);
         glass.picture(stage, "away-light", ROOM, ROOM, WIDTH, HEIGHT);
         glass.picture(stage, "tile", end - 68, ROOM + 22, 68, 68);
-        glass.picture(stage, "icon-prayer", end - 52, ROOM + 38, 36, 36);
-        glass.line(stage, moment.title + " " + moment.name, end - 88, ROOM + 40, 30, GlassStage.CREAM, 340, true,
+        glass.picture(stage, goal ? "icon-trophy" : "icon-prayer", end - 52, ROOM + 38, 36, 36);
+        glass.line(stage, goal ? moment.title : moment.title + " " + moment.name, end - 88, ROOM + 40, 30, GlassStage.CREAM, 340, true,
                 GlassStage.Side.START);
         words = glass.line(stage, moment.by.isEmpty() ? moment.stop : moment.by, end - 88, ROOM + 80, 21, GlassStage.SOFT, 340);
         said = new String[] {moment.stop, moment.by};
@@ -76,13 +84,13 @@ final class PrayerNotice {
         glass.picture(stage, "away-weave-dim", ROOM + 28, ROOM + 110, BAND, 20);
         woven = glass.sheet(stage);
         glass.picture(woven, "away-weave", ROOM + 28, ROOM + 110, BAND, 20);
-        weave(0);
+        weave(goal ? 1 : 0);
         since = SystemClock.uptimeMillis();
         if (glass.show()) {
             GlassStage shown = glass;
             Motion.run(shown.fade, .3, shown.stage::light);
         }
-        main.postDelayed(leave, STAY_MS);
+        main.postDelayed(leave, goal ? GOAL_MS : STAY_MS);
         if (moment.sound != null) {
             play(moment.sound, moment.volume);
         }
@@ -175,7 +183,7 @@ final class PrayerNotice {
     // ---- The remote -------------------------------------------------------------------------------------------------------
 
     boolean takes(int code) {
-        if (glass == null || SystemClock.uptimeMillis() - since < NOT_YET_MS) {
+        if (glass == null || goal || SystemClock.uptimeMillis() - since < NOT_YET_MS) {
             return false;
         }
         switch (code) {

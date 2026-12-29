@@ -1,6 +1,7 @@
 import { useLayoutEffect } from "preact/hooks";
 
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
+import { Wait } from "../../../../shared/mark/Wait";
 import type { Match } from "../dashboardData";
 import { teamName } from "../names";
 import { TeamBadge } from "../TeamBadge";
@@ -61,11 +62,12 @@ export const TeamGames = ({
         {games.map((match) => (
           <GameRow key={match.id} match={match} own={team.id} onOpen={onOpen} />
         ))}
-        {!games.length && (
-          <p class={styles.note}>
-            {t((answer?.value && "sadu.noGames") || (answer?.failed ? "sadu.matchesOffline" : "sadu.centerLoading"))}
-          </p>
-        )}
+        {!games.length &&
+          (answer?.value || answer?.failed ? (
+            <p class={styles.note}>{t(answer.value ? "sadu.noGames" : "sadu.matchesOffline")}</p>
+          ) : (
+            <Wait class={styles.note}>{t("sadu.centerLoading")}</Wait>
+          ))}
       </Lines>
     </>
   );

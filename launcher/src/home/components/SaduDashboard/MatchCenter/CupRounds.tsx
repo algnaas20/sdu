@@ -1,4 +1,5 @@
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
+import { Wait } from "../../../../shared/mark/Wait";
 import type { Match } from "../dashboardData";
 import { teamName } from "../names";
 
@@ -18,7 +19,7 @@ const ROUND_NAMES: readonly (readonly [RegExp, Parameters<ReturnType<typeof useT
   [/^final/, "sadu.roundFinal"],
   [/play-?off/, "sadu.roundPlayoff"],
 ];
-const NOTES = { failed: "sadu.centerFailed", loading: "sadu.centerLoading", ready: "sadu.roundsNotDrawn" } as const;
+const NOTES = { failed: "sadu.centerFailed", ready: "sadu.roundsNotDrawn" } as const;
 
 /** The knock-out rounds, one at a time, opened at the one being played. Whoever went out is dimmed. */
 export const CupRounds = ({
@@ -38,6 +39,9 @@ export const CupRounds = ({
   const [picked, setPicked] = useChoice<string>(choices, "cup", "");
   const { earlier, road } = cupRoad(rounds);
   const all = [...earlier.map((round) => ({ ...round, open: 0 })), ...road];
+  if (state === "loading") {
+    return <Wait class={styles.note}>{t("sadu.centerLoading")}</Wait>;
+  }
   if (state !== "ready" || !all.length) {
     return <p class={styles.note}>{t(NOTES[state])}</p>;
   }

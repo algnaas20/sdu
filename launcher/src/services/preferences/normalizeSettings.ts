@@ -81,6 +81,14 @@ export const SADU_AWAY_HOURS = [0, 2, 4, 6] as const;
 /** Sleep timer lengths offered in Settings (minutes). */
 export const SADU_SLEEP_MINUTES = [30, 60, 90, 120] as const;
 
+/** A network has a name of 32 signs at most; without a password it is an open one. */
+const guestWifi = (value: unknown): { name: string; password: string } | null => {
+  const wifi = record(value);
+  return typeof wifi.name === "string" && wifi.name.trim()
+    ? { name: wifi.name.slice(0, 32), password: typeof wifi.password === "string" ? wifi.password.slice(0, 63) : "" }
+    : null;
+};
+
 const normalizeSleep = (value: unknown): { at: number; minutes: number } | null => {
   const sleep = record(value);
   return typeof sleep.at === "number" &&
@@ -149,7 +157,9 @@ export const normalizeSettings = (
     showContinueWatchingHeading: boolean(data.showContinueWatchingHeading, defaults.showContinueWatchingHeading),
     showInputsHeading: boolean(data.showInputsHeading, defaults.showInputsHeading),
     showLiveTv: boolean(data.showLiveTv, defaults.showLiveTv),
-    hideDisconnectedHdmi: boolean(data.hideDisconnectedHdmi, defaults.hideDisconnectedHdmi),
+    // Until 2.0.0 plugs with nothing in them were shown unless he had said otherwise; from there on he says it.
+    hideDisconnectedHdmi: saved.saduTidied === true ? boolean(data.hideDisconnectedHdmi, true) : true,
+    saduTidied: true,
     hdmiKeepVisible: dictionary<boolean>(data.hdmiKeepVisible, "boolean"),
     inputNames: dictionary<string>(data.inputNames, "string"),
     saduIdleEnabled: boolean(data.saduIdleEnabled, defaults.saduIdleEnabled),
@@ -166,6 +176,8 @@ export const normalizeSettings = (
         : defaults.saduBackgroundCloseHours,
     saduCameras: boolean(data.saduCameras, defaults.saduCameras),
     saduAdhan: choice(data.saduAdhan, ADHANS, defaults.saduAdhan),
+    saduGoalAlerts: choice(data.saduGoalAlerts, ALERTS, defaults.saduGoalAlerts),
+    saduGoalExcept: dictionary<boolean>(data.saduGoalExcept, "boolean"),
     saduPrayerAlerts: choice(data.saduPrayerAlerts, ALERTS, defaults.saduPrayerAlerts),
     saduPrayerExcept: dictionary<boolean>(data.saduPrayerExcept, "boolean"),
     saduCameraAlerts: choice(data.saduCameraAlerts, ALERTS, defaults.saduCameraAlerts),
@@ -175,6 +187,13 @@ export const normalizeSettings = (
     saduCameraExcept: dictionary<boolean>(data.saduCameraExcept, "boolean"),
     saduCameraHidden: dictionary<boolean>(data.saduCameraHidden, "boolean"),
     saduCameraNames: dictionary<string>(data.saduCameraNames, "string"),
+    saduCameraOrder: Array.isArray(data.saduCameraOrder)
+      ? [
+          ...new Set(
+            data.saduCameraOrder.filter((channel): channel is number => Number.isInteger(channel) && channel > 0),
+          ),
+        ]
+      : defaults.saduCameraOrder,
     saduCameraPlace: choice(data.saduCameraPlace, CAMERA_PLACES, defaults.saduCameraPlace),
     saduIdleOverHdmi: boolean(data.saduIdleOverHdmi, defaults.saduIdleOverHdmi),
     saduRemoteRemap: boolean(data.saduRemoteRemap, defaults.saduRemoteRemap),
@@ -191,6 +210,9 @@ export const normalizeSettings = (
     saduSound: SOUND_CHOICES.find((sound) => sound === data.saduSound) ?? defaults.saduSound,
     saduSourcePins: dictionary<boolean>(data.saduSourcePins, "boolean"),
     saduCity: normalizeWeatherLocation(data.saduCity),
+    saduGuestWifi: guestWifi(data.saduGuestWifi),
+    saduQuranRadio: boolean(data.saduQuranRadio, defaults.saduQuranRadio),
+    saduNightCalm: boolean(data.saduNightCalm, defaults.saduNightCalm),
     saduShowMatches: boolean(data.saduShowMatches, defaults.saduShowMatches),
     saduShowPrayer: boolean(data.saduShowPrayer, defaults.saduShowPrayer),
     saduUpdateMode: choice(data.saduUpdateMode, ["manual", "auto"], defaults.saduUpdateMode),

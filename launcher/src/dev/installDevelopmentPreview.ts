@@ -43,6 +43,17 @@ if (!("tizen" in window) && !runtime.platforms) {
   const key = (window as { cameraKey?: string }).cameraKey;
   setTvSystem({
     ...tvSystem(),
+    copy: {
+      give: () => Promise.resolve("150 4821"),
+      stop: () => undefined,
+      take: (code) =>
+        Promise.resolve(
+          code.endsWith("4821")
+            ? '{"is":"samhan-settings","family":"samsung","values":{"saduGlassClarity":100,"saduShowPrayer":false}}'
+            : undefined,
+        ),
+    },
+    goals: { configure: () => undefined },
     cameras: (key ? createTizenCameras({ files: undefined, key }) : undefined) ?? createPreviewCameras(),
   });
 }

@@ -3,7 +3,7 @@ import * as http from "http";
 import * as net from "net";
 import * as os from "os";
 
-import type { CameraTune } from "../../shared/cameras/cameras";
+import type { CameraTune, RecorderFilm } from "../../shared/cameras/cameras";
 
 import { type Digest, isStale, readDigest } from "./digest";
 
@@ -31,8 +31,6 @@ export class RecorderError extends Error {
 
 const ANSWER_MS = 9000;
 const LARGEST = 512 * 1024;
-/** A still of a camera with 8 million points. */
-const LARGEST_STILL = 8 * 1024 * 1024;
 const RTSP_PORT = 554;
 const LOOK_MS = 400;
 const LOOK_TOGETHER = 24;
@@ -53,6 +51,12 @@ interface Answer {
   readonly body: Buffer;
   readonly status: number;
 }
+
+/** The same page with another value in this place; undefined when it has no such place. */
+const withValue = (xml: string, name: string, value: string) => {
+  const place = new RegExp("(<" + name + "(?:\\s[^>]*)?>)[^<]*(</" + name + ">)");
+  return place.test(xml) ? xml.replace(place, "$1" + value + "$2") : undefined;
+};
 
 const SHARES = [
   ["brightness", "color", "brightnessLevel"],
@@ -106,7 +110,7 @@ export const createRecorder = (at: Recorder) => {
       attempt(0);
     });
 
-  const ask = async (path: string, method = "GET", body = "", most = LARGEST): Promise<Answer> => {
+  const ask = async (path: string, method = "GET", body = ""): Promise<Answer> => {
     const { reply, close } = await open(method, path, body, ANSWER_MS);
     const whole = await new Promise<Buffer>((resolve, reject) => {
       const parts: Buffer[] = [];
@@ -114,7 +118,7 @@ export const createRecorder = (at: Recorder) => {
       reply.on("data", (part: Buffer) => {
         size += part.length;
         parts.push(part);
-        if (size > most) {
+        if (size > LARGEST) {
           close();
         }
       });
@@ -131,11 +135,52 @@ export const createRecorder = (at: Recorder) => {
     const answer = await ask(path);
     return answer.status === 200 ? answer.body.toString("utf8") : "";
   };
+  const put = async (path: string, body: string) => (await ask(path, "PUT", body)).status === 200;
   const turn = async (channel: number, block: string, name: string, value: string) => {
     const path = `/ISAPI/Image/channels/${channel}/${block}`;
-    const xml = await text(path);
-    const place = new RegExp("(<" + name + "(?:\\s[^>]*)?>)[^<]*(</" + name + ">)");
-    return place.test(xml) && (await ask(path, "PUT", xml.replace(place, "$1" + value + "$2"))).status === 200;
+    const next = withValue(await text(path), name, value);
+    return next !== undefined && put(path, next);
+  };
+  /** A recorder may know the picture of its cameras only as one piece, and refuse the blocks of it ("notSupport"). */
+  const turnWhole = async (channel: number, values: Record<string, string>) => {
+    for (const path of ["Image", "ContentMgmt/ImageProxy"].map((way) => `/ISAPI/${way}/channels/${channel}`)) {
+      const xml = await text(path);
+      const next = Object.keys(values).reduce((whole, name) => withValue(whole, name, values[name]) ?? whole, xml);
+      if (next !== xml && (await put(path, next))) {
+        return;
+      }
+    }
+  };
+  const tunes = async (channel: number) => {
+    const xml = await text("/ISAPI/Image/channels/" + channel);
+    const tune = SHARES.reduce<Record<string, unknown>>((found, [part, , name]) => {
+      const value = tagOf(xml, name);
+      return /^\d{1,3}$/.test(value) ? { ...found, [part]: Number(value) } : found;
+    }, {});
+    const light = tagOf(xml, "IrcutFilterType").toLowerCase();
+    if (["auto", "day", "night"].indexOf(light) >= 0) {
+      tune.light = light;
+    }
+    const flip = blocks(xml, "ImageFlip")[0];
+    if (flip) {
+      tune.turned = tagOf(flip, "enabled").toLowerCase() === "true";
+    }
+    return tune;
+  };
+  const filmPath = (channel: number) => `/ISAPI/Streaming/channels/${channel}01`;
+  /** How well the recorder keeps what a camera sees; undefined when it does not say. */
+  const film = async (channel: number): Promise<RecorderFilm | undefined> => {
+    const now = await text(filmPath(channel));
+    const can = await text(filmPath(channel) + "/capabilities");
+    const rate = Number(tagOf(now, "vbrUpperCap"));
+    const mostRate = Number(/<vbrUpperCap[^>]*\smax="(\d+)"/.exec(can)?.[1]);
+    const qualities = (/<fixedQuality[^>]*\sopt="([\d,\s]+)"/.exec(can)?.[1] ?? "")
+      .split(",")
+      .map(Number)
+      .filter(Boolean);
+    return rate && mostRate && qualities.length
+      ? { channel, mostRate, qualities, quality: Number(tagOf(now, "fixedQuality")), rate }
+      : undefined;
   };
 
   return {
@@ -176,7 +221,9 @@ export const createRecorder = (at: Recorder) => {
         model,
         cameras: streams.reduce<{ channel: number; name: string; online: boolean }[]>((all, block) => {
           const channel = /^(\d+)01$/.exec(tagOf(block, "id"))?.[1];
-          return channel ? [...all, { channel: Number(channel), name: tagOf(block, "channelName"), online: true }] : all;
+          return channel
+            ? [...all, { channel: Number(channel), name: tagOf(block, "channelName"), online: true }]
+            : all;
         }, []),
       };
     },
@@ -209,23 +256,6 @@ export const createRecorder = (at: Recorder) => {
         reply.on("aborted", resolve);
       });
     },
-    /** A still as large as the camera makes it. Which of the two ways gives the larger is asked once: `from`. */
-    async largeStill(channel: number, from?: number) {
-      let best: { readonly body: Buffer; readonly from: number } | undefined;
-      const paths = ["ContentMgmt/StreamingProxy", "Streaming"];
-      for (let way = from ?? 0; way < (from === undefined ? paths.length : from + 1); way++) {
-        const { status, body } = await ask(
-          `/ISAPI/${paths[way]}/channels/${channel}01/picture`,
-          "GET",
-          "",
-          LARGEST_STILL,
-        );
-        if (status === 200 && body[0] === 0xff && body.length > (best?.body.length ?? 1000)) {
-          best = { body, from: way };
-        }
-      }
-      return best;
-    },
     realm: () => digest?.realm || at.realm,
     /** A still of a camera now, as JPEG; undefined when it gives none. */
     async still(channel: number) {
@@ -240,38 +270,48 @@ export const createRecorder = (at: Recorder) => {
       }
       return undefined;
     },
+    film,
+    /** Only when the owner chooses it himself: the disk is full sooner. */
+    async setFilm(channel: number, quality: number, rate: number) {
+      const next = withValue(await text(filmPath(channel)), "fixedQuality", String(quality));
+      const both = next && withValue(next, "vbrUpperCap", String(rate));
+      if (!both || !(await put(filmPath(channel), both))) {
+        return false;
+      }
+      const now = await film(channel);
+      return now?.quality === quality && now.rate === rate;
+    },
+    /** Changes the named things and looks whether they are so now; false when one of them is not. */
     async tune(channel: number, change: CameraTune) {
-      let taken = true;
+      const whole: Record<string, string> = {};
+      const wanted: Record<string, unknown> = {};
       for (const [part, block, name] of SHARES) {
         const share = change[part];
         if (typeof share === "number") {
-          taken = (await turn(channel, block, name, String(Math.max(0, Math.min(100, Math.round(share)))))) && taken;
+          const value = Math.max(0, Math.min(100, Math.round(share)));
+          wanted[part] = value;
+          if (!(await turn(channel, block, name, String(value)))) {
+            whole[name] = String(value);
+          }
         }
       }
       if (change.light && ["auto", "day", "night"].indexOf(change.light) >= 0) {
-        taken = (await turn(channel, "ircutFilter", "IrcutFilterType", change.light)) && taken;
+        wanted.light = change.light;
+        if (!(await turn(channel, "ircutFilter", "IrcutFilterType", change.light))) {
+          whole.IrcutFilterType = change.light;
+        }
       }
       if (typeof change.turned === "boolean") {
-        taken = (await turn(channel, "imageFlip", "enabled", String(change.turned))) && taken;
+        wanted.turned = change.turned;
+        await turn(channel, "imageFlip", "enabled", String(change.turned));
       }
-      return taken;
+      if (Object.keys(whole).length) {
+        await turnWhole(channel, whole);
+      }
+      const now = await tunes(channel);
+      return Object.keys(wanted).every((name) => now[name] === wanted[name]);
     },
-    async tunes(channel: number) {
-      const xml = await text("/ISAPI/Image/channels/" + channel);
-      const tune = SHARES.reduce<Record<string, unknown>>((found, [part, , name]) => {
-        const value = tagOf(xml, name);
-        return /^\d{1,3}$/.test(value) ? { ...found, [part]: Number(value) } : found;
-      }, {});
-      const light = tagOf(xml, "IrcutFilterType").toLowerCase();
-      if (["auto", "day", "night"].indexOf(light) >= 0) {
-        tune.light = light;
-      }
-      const flip = blocks(xml, "ImageFlip")[0];
-      if (flip) {
-        tune.turned = tagOf(flip, "enabled").toLowerCase() === "true";
-      }
-      return tune;
-    },
+    tunes,
   };
 };
 

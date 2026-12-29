@@ -87,7 +87,7 @@
   right: 18px;
   height: 48px;
   padding: 0 18px;
-  font-size: 23px;
+  font-size: 24px;
 }
 
 .name small {
@@ -130,7 +130,7 @@
   align-items: center;
   white-space: nowrap;
   color: #e9ceb5;
-  font-size: 23px;
+  font-size: 24px;
   transform: translateX(-50%);
 }
 
@@ -146,6 +146,22 @@
   min-height: 220px;
   box-sizing: border-box;
   padding: 22px 18px 18px;
+}
+
+/* The settings of the cameras beside the picture they are about. */
+.settings {
+  position: absolute;
+  top: 40px;
+  bottom: 40px;
+  left: 44px;
+  width: 940px;
+  border-radius: 34px;
+  background: linear-gradient(160deg, #6b4129e0, #2f1a10e6 70%);
+  box-shadow:
+    inset 0 2px 1px -1px #fff3e0b3,
+    inset 2px 0 2px -1px #ffe9cf4d,
+    inset -2px -2px 3px -1px #ffe9cf66,
+    0 12px 28px #00000066;
 }
 
 .side h2 {
@@ -191,7 +207,7 @@
 
 .side small {
   color: #e9ceb5;
-  font-size: 21px;
+  font-size: 24px;
 }
 
 /* A clearer still over the live picture, and the word that says so. */
@@ -232,7 +248,7 @@
   flex-direction: column;
   align-items: center;
   color: #fff1dc;
-  font-size: 22px;
+  font-size: 24px;
 }
 
 .button i {
@@ -282,6 +298,6 @@
 
 .side ul + p {
   margin-top: 12px;
-  font-size: 21px;
+  font-size: 24px;
   line-height: 1.5;
 }

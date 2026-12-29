@@ -81,20 +81,26 @@ final class CamAbout {
         return answer.status == 200 ? answer.text() : "";
     }
 
-    /** JSON { disks, motions, oldest?, app?, serial? }, as RecorderAbout in shared/cameras/cameras.ts. */
+    /** JSON { disks?, motions, films, oldest?, app?, serial? }, as RecorderAbout in shared/cameras/cameras.ts. */
     JSONObject about(List<Integer> channels) throws IOException, JSONException {
         JSONArray disks = new JSONArray();
-        for (String disk : blocks(text("/ISAPI/ContentMgmt/Storage"), "hdd")) {
+        String storage = text("/ISAPI/ContentMgmt/Storage");
+        for (String disk : blocks(storage, "hdd")) {
             disks.put(new JSONObject().put("capacity", size(CamRecorder.tag(disk, "capacity")))
                     .put("free", size(CamRecorder.tag(disk, "freeSpace")))
                     .put("good", CamRecorder.tag(disk, "status").toLowerCase(Locale.ROOT).matches("ok|idle|sleeping|")));
         }
         JSONArray motions = new JSONArray();
+        JSONArray films = new JSONArray();
         long oldest = 0;
         for (int channel : channels) {
             motions.put(new JSONObject().put("channel", channel)
                     .put("detects", "true".equalsIgnoreCase(CamRecorder.tag(text(motion(channel)), "enabled")))
                     .put("tells", TELLS.matcher(text(trigger(channel))).find()));
+            JSONObject film = asks.film(channel);
+            if (film.length() > 0) {
+                films.put(film.put("channel", channel));
+            }
             for (String first : blocks(search(channel, new GregorianCalendar(2015, 0, 1).getTimeInMillis(),
                     System.currentTimeMillis(), 0, 1), "searchMatchItem")) {
                 long began = moment(CamRecorder.tag(first, "startTime"));
@@ -102,7 +108,10 @@ final class CamAbout {
                 break;
             }
         }
-        JSONObject about = new JSONObject().put("disks", disks).put("motions", motions);
+        JSONObject about = new JSONObject().put("motions", motions).put("films", films);
+        if (!storage.isEmpty()) {
+            about.put("disks", disks);
+        }
         if (oldest > 0) {
             about.put("oldest", oldest);
         }
@@ -140,11 +149,143 @@ final class CamAbout {
         return false;
     }
 
-    /** What was kept because something moved, the newest first: [{ channel, kind, from, to }]. */
+    // ---- The recorder's own log -------------------------------------------------------------------------------------------
+
+    /** One line of it: something began or stopped to move at a camera. */
+    static final class Line {
+        final int channel;
+        final String kind;
+        final boolean begins;
+        final long at;
+
+        Line(int channel, String kind, boolean begins, long at) {
+            this.channel = channel;
+            this.kind = kind;
+            this.begins = begins;
+            this.at = at;
+        }
+    }
+
+    private static final Pattern MOVES = Pattern.compile("(?i)motion|vmd|line|field|region|loiter|pir|human|people|person|face|vehicle");
+    /** So close after each other it is still the same visit. */
+    static final long SAME_MS = 45_000;
+    private static final long USUAL_MS = 10_000;
+
+    static List<Line> lines(String xml) {
+        List<Line> lines = new ArrayList<>();
+        for (String item : blocks(xml, "searchMatchItem")) {
+            Matcher name = Pattern.compile("/Alarm/(\\w+?)(Start|Stop)(?:ed)?/[A-Za-z]*(\\d+)").matcher(CamRecorder.tag(item, "metaId"));
+            long at = moment(CamRecorder.tag(item, "StartDateTime"));
+            if (at > 0 && name.find() && MOVES.matcher(name.group(1)).find()) {
+                String what = name.group(1).toLowerCase(Locale.ROOT);
+                String kind = what.matches(".*(human|people|person|face).*") ? CamEvents.PERSON
+                        : what.contains("vehicle") ? CamEvents.CAR : CamEvents.MOTION;
+                int channel = number(name, 3);
+                lines.add(new Line(channel > 32 ? channel - 32 : channel, kind, name.group(2).equals("Start"), at));
+            }
+        }
+        return lines;
+    }
+
+    /** Null when this recorder keeps no such log, or does not show it to this user. */
+    private String log(String what, long from, long to, int position) throws IOException {
+        CamRecorder.Answer answer = asks.ask("POST", "/ISAPI/ContentMgmt/logSearch",
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?><CMSearchDescription><searchID>C5D2A7E0-0000-0001-0000-"
+                + String.format(Locale.ROOT, "%012d", from % 1_000_000_000_000L) + "</searchID><metaId>log.std-cgi.com/" + what
+                + "</metaId><timeSpanList><timeSpan><startTime>" + written(from) + "</startTime><endTime>" + written(to)
+                + "</endTime></timeSpan></timeSpanList><maxResults>" + LOG_PAGE + "</maxResults><searchResultPostion>" + position
+                + "</searchResultPostion></CMSearchDescription>");
+        return answer.status == 200 ? answer.text() : null;
+    }
+
+    private static final int LOG_PAGE = 100;
+    private static final int LOG_PAGES = 8;
+
+    /** What began to move after this moment of the recorder's clock; null as above. */
+    List<Line> movedSince(long since) throws IOException {
+        String found = log("Alarm/motionStart", since, since + 86_400_000, 0);
+        return found == null ? null : lines(found);
+    }
+
+    /** How far the recorder's clock is ahead of the TV's. */
+    long ahead() throws IOException {
+        long there = moment(CamRecorder.tag(text("/ISAPI/System/time"), "localTime"));
+        return there == 0 ? 0 : there - System.currentTimeMillis();
+    }
+
+    /** Whether the recorder tells whoever listens of every movement at these cameras. */
+    boolean tells(List<Integer> channels) throws IOException {
+        for (int channel : channels) {
+            if (!TELLS.matcher(text(trigger(channel))).find()) {
+                return false;
+            }
+        }
+        return true;
+    }
+
+    /** The visits in it, the newest first; null as above. */
+    private List<JSONObject> visits(List<Integer> channels, long from, long to) throws IOException, JSONException {
+        List<JSONObject> all = new ArrayList<>();
+        long end = to;
+        long span = Math.min(to - from, 12 * 3_600_000L);
+        for (int asked = 0; end > from && all.size() < MOST && asked < MOST_ASKS; asked++) {
+            // It begins with the oldest, and the newest are wanted: from the end back, a shorter time where much happened.
+            long start = Math.max(from, end - span);
+            List<Line> lines = new ArrayList<>();
+            boolean whole = false;
+            for (int page = 0, seen = 0; page < LOG_PAGES && !whole; page++) {
+                String found = log("Alarm", start, end, seen);
+                if (found == null) {
+                    return null;
+                }
+                int more = blocks(found, "searchMatchItem").size();
+                seen += more;
+                lines.addAll(lines(found));
+                whole = more == 0 || !"MORE".equalsIgnoreCase(CamRecorder.tag(found, "responseStatusStrg"));
+            }
+            if (!whole && span > SHORTEST_MS) {
+                span /= 4;
+                continue;
+            }
+            all.addAll(paired(channels, lines));
+            end = start;
+            span *= lines.size() <= LOG_PAGE ? 2 : 1;
+        }
+        return all;
+    }
+
+    /** Beginnings and ends put together to visits: [{ channel, kind, from, to }], the newest first. */
+    static List<JSONObject> paired(List<Integer> channels, List<Line> lines) throws JSONException {
+        List<JSONObject> visits = new ArrayList<>();
+        java.util.Map<String, JSONObject> last = new java.util.HashMap<>();
+        for (Line line : lines) {
+            if (!channels.contains(line.channel)) {
+                continue;
+            }
+            String key = line.channel + line.kind;
+            JSONObject visit = last.get(key);
+            boolean same = visit != null && line.at - visit.getLong("to") < SAME_MS;
+            if (line.begins && !same) {
+                visit = new JSONObject().put("channel", line.channel).put("kind", line.kind).put("from", line.at)
+                        .put("to", line.at + USUAL_MS);
+                last.put(key, visit);
+                visits.add(0, visit);
+            } else if (visit != null && (same || !line.begins)) {
+                visit.put("to", Math.max(line.at + (line.begins ? USUAL_MS : 0), visit.getLong("from") + 1000));
+            }
+        }
+        return visits;
+    }
+
+    /** What moved, the newest first: [{ channel, kind, from, to }]. Out of the recorder's log, or of what it kept for it. */
     JSONArray clips(List<Integer> channels, long from, long to) throws IOException, JSONException {
         List<JSONObject> all = new ArrayList<>();
         // The password is settled by a question without a body: some recorders lose the line over one they did not expect.
         asks.check();
+        List<JSONObject> logged = visits(channels, from, to);
+        if (logged != null && !logged.isEmpty()) {
+            return new JSONArray(logged.subList(0, Math.min(MOST, logged.size())));
+        }
         for (int channel : channels) {
             // The recorder begins with the oldest. Where it has more than fits, a shorter time is asked for, from the end back.
             Set<Long> kept = new HashSet<>();

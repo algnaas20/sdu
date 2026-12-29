@@ -1,3 +1,5 @@
+import { BellRing, Eye, Tag } from "lucide-preact";
+
 import { type Camera, CAMERA_CARES, type CameraCares, cameraName } from "../../../shared/cameras/cameras";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { ChoiceGroup } from "../../components/ChoiceGroup";
@@ -32,7 +34,7 @@ export const CameraRow = ({
   const shown = cameraName(camera, { [String(camera.channel)]: name });
   return (
     <>
-      <SettingsField title={shown} on={!hidden}>
+      <SettingsField title={t("cameras.shown")} icon={Eye} on={!hidden}>
         <SettingsToggle
           focusKey={"camera-shown-" + camera.channel}
           label={t("cameras.showOne", { name: shown })}
@@ -40,17 +42,19 @@ export const CameraRow = ({
           onChange={(on) => onHide(!on)}
         />
       </SettingsField>
-      <div class={styles.name}>
-        <SettingsTextInput
-          focusKey={"camera-name-" + camera.channel}
-          label={t("cameras.nameHint")}
-          placeholder={t("cameras.nameHint")}
-          maxLength={LONGEST}
-          value={name}
-          onCommit={onName}
-        />
-      </div>
-      <SettingsField title={t("cameras.tuneCares")} description={t("cameras.caresHint")}>
+      <SettingsField title={t("cameras.nameHint")} icon={Tag}>
+        <div class={styles.name}>
+          <SettingsTextInput
+            focusKey={"camera-name-" + camera.channel}
+            label={t("cameras.nameHint")}
+            placeholder={cameraName(camera, {})}
+            maxLength={LONGEST}
+            value={name}
+            onCommit={onName}
+          />
+        </div>
+      </SettingsField>
+      <SettingsField title={t("cameras.tuneCares")} description={t("cameras.caresHint")} icon={BellRing}>
         <ChoiceGroup<CameraCares>
           id={"camera-cares-" + camera.channel}
           label={t("cameras.tuneCares")}

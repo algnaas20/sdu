@@ -13,6 +13,8 @@ const manualIcon = dockIcon("manual-mark.webp");
 const netflixIcon = dockIcon("netflix-mark.webp");
 const vetroIcon = dockIcon("vetro.png");
 const youtubeIcon = dockIcon("youtube-mark.webp");
+const quranIcon = dockIcon("quran-mark.svg");
+const guestsIcon = dockIcon("guests-mark.svg");
 // TizenTube (YouTube without ads) on both TVs: the red logo, so it is not confused with the official YouTube.
 const tizenTubeIcon = dockIcon("tizentube.png");
 
@@ -35,6 +37,9 @@ const homeLogos: Record<string, string> = {
   netflix: netflixIcon,
   "youtube.leanback.v4": youtubeIcon,
   "com.webos.app.browser": browserIcon,
+  // SDU's own buttons (shared/ownTiles/ownTiles.ts).
+  "sdu:quran": quranIcon,
+  "sdu:guests": guestsIcon,
 };
 
 export const knownAppLogo = (id: string) => homeLogos[id];
@@ -47,6 +52,8 @@ const markTints: Readonly<Record<string, string>> = {
   [manualIcon]: "#ff8233",
   [netflixIcon]: "#c40812",
   [youtubeIcon]: "#ff3b3b",
+  [quranIcon]: "#2f8f5f",
+  [guestsIcon]: "#c98a4b",
 };
 export const knownAppTint = (logo: string) => markTints[logo];
 const samsungHome = [
@@ -79,6 +86,17 @@ export const saduAppOrder = (settings: SettingsSnapshot): readonly string[] =>
   settings.saduDockCustomized ? settings.home : defaultHome;
 export const LIBRARY_COLUMNS = 6;
 export const SADU_HOME_LIMIT = 8;
+/**
+ * One of SDU's own buttons turned on stands at the end of the row, and he moves it from there; turned off, it is gone.
+ * A full row stays as it is (`used`: how many places are taken), and the button is among all apps.
+ */
+export const rowWith = (settings: SettingsSnapshot, id: string, on: boolean, used: number) => {
+  const row = saduAppOrder(settings);
+  if (on ? used >= SADU_HOME_LIMIT || row.includes(id) : !row.includes(id)) {
+    return {};
+  }
+  return { home: on ? [...row, id] : row.filter((app) => app !== id), saduDockCustomized: true };
+};
 
 export const pinnedApps = (
   apps: readonly InstalledApp[],

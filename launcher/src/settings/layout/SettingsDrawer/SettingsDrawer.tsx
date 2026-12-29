@@ -7,7 +7,8 @@ import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { warmGlass } from "../../../shared/turaif/turaifPainter";
 import { SettingsPanel } from "../../components/SettingsPanel/SettingsPanel";
 import { useSettingsEnvironment } from "../../hooks/useSettingsEnvironment";
-import { allSections, categories, SECTION_TEXTS, sectionText, type VisibleCategory } from "../categories";
+import { categories, SECTION_TEXTS, type VisibleCategory } from "../categories";
+import ground from "../ground.module.css";
 import { SettingsCategory } from "../SettingsCategory/SettingsCategory";
 import { SettingsHelp } from "../SettingsHelp/SettingsHelp";
 
@@ -21,21 +22,18 @@ const SHOW_AFTER_MS = 90;
 
 export type SettingsPanes = Record<VisibleCategory, (active: boolean) => ComponentChildren>;
 
-/**
- * The rail with the sections, and beside it the one the remote stands on: seen at once, entered with OK. What belongs to a
- * card of Home opens by itself, without the rail.
- */
+/** The rail with the sections, and beside it the one the remote stands on: seen at once, entered with OK. */
 export const SettingsDrawer = ({ active, panes }: { active: boolean; panes: SettingsPanes }) => {
   const { drawer, categoryMenu, categoryContent, categoryScroll, panes: paneRefs, root } = useSettingsEnvironment();
   const state = useStore(drawer);
   const { t } = useTranslation();
   const [resting, setResting] = useState(state.category);
   const shown = state.expanded ? state.category : resting;
-  const section = allSections.find((category) => category.id === shown);
+  const section = categories.find((category) => category.id === shown);
   const visited = useRef(new Set<VisibleCategory>());
   const before = useRef({ shown, up: false });
   if (before.current.shown !== shown) {
-    const place = (id: string) => allSections.findIndex((category) => category.id === id);
+    const place = (id: string) => categories.findIndex((category) => category.id === id);
     before.current = { shown, up: place(shown) < place(before.current.shown) };
   }
   useEffect(() => {
@@ -61,7 +59,7 @@ export const SettingsDrawer = ({ active, panes }: { active: boolean; panes: Sett
   const [, prepare] = useState(0);
   useEffect(() => {
     // The other sections are built one by one while nothing else happens, so that the first look at each is at once.
-    const next = allSections.find((category) => !visited.current.has(category.id));
+    const next = categories.find((category) => !visited.current.has(category.id));
     if (!next || typeof window.requestIdleCallback !== "function") {
       return;
     }
@@ -73,14 +71,19 @@ export const SettingsDrawer = ({ active, panes }: { active: boolean; panes: Sett
   });
   return (
     <SettingsPanel
-      class={styles.frame}
+      class={ground.ground + " " + styles.frame}
       data-settings-drawer="frame"
       data-expanded={state.expanded ? "true" : "false"}
-      data-alone={state.alone ? "" : undefined}
       expandFrom={document.getElementById("gear")}
     >
       <aside class={styles.sidebar} data-settings-drawer="sidebar">
-        <div class={styles.menu} data-settings-drawer="menu" data-focus-ground aria-label={t("common.settings")} ref={categoryMenu}>
+        <div
+          class={styles.menu}
+          data-settings-drawer="menu"
+          data-focus-ground
+          aria-label={t("common.settings")}
+          ref={categoryMenu}
+        >
           <i class={styles.plate} data-focus-drop aria-hidden="true" />
           {categories.map((category) => (
             <SettingsCategory
@@ -106,12 +109,12 @@ export const SettingsDrawer = ({ active, panes }: { active: boolean; panes: Sett
       <div class={styles.main} data-settings-drawer="main" ref={categoryContent}>
         <header class={styles.head}>
           <h2 class={styles.title} data-settings-title>
-            {section ? t(sectionText(section.id).title) : ""}
+            {section ? t(SECTION_TEXTS[section.id].title) : ""}
           </h2>
-          <span class={styles.hint}>{section ? t(sectionText(section.id).hint) : ""}</span>
+          <span class={styles.hint}>{section ? t(SECTION_TEXTS[section.id].hint) : ""}</span>
         </header>
         <div class={styles.scroll} data-settings-drawer="scroll" ref={categoryScroll}>
-          {allSections.map((category) => (
+          {categories.map((category) => (
             <section
               key={category.id}
               class={styles.pane}

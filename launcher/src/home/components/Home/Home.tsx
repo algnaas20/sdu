@@ -1,4 +1,4 @@
-import { ArrowUp } from "lucide-preact";
+import { ArrowUp, ChevronDown } from "lucide-preact";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/hooks";
 
 import { getHomeLayout } from "../../../shared/homeLayout";
@@ -201,6 +201,10 @@ export const Home = ({ env }: Props) => {
             active={active}
             label={t("home.homeApps")}
           />
+          <span class={sadu.below} aria-hidden="true">
+            <Icon icon={ChevronDown} />
+            {t("home.allAppsBelow")}
+          </span>
         </div>
       ),
     },

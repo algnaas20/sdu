@@ -5,8 +5,12 @@ import { bindLauncherKeys } from "./app/bindLauncherKeys";
 import { createLauncherApp } from "./app/createLauncherApp";
 import { createLauncherInputScopes } from "./app/createLauncherInputScopes";
 import { launcherRuntime as runtime } from "./app/initializeLauncherRuntime";
+import { mountNightCalm } from "./app/mountNightCalm";
+import { mountOwnButtons } from "./app/mountOwnButtons";
 import { mountSoundQuestion } from "./app/mountSoundQuestion";
 import { mountToast } from "./app/mountToast";
+import { mountWelcome } from "./app/mountWelcome";
+import { isNewTv } from "./app/Question/firstQuestions";
 import { startLauncherBoot } from "./app/startLauncherBoot";
 import type { AppsService } from "./contracts/apps";
 import type { ContinueWatchingService } from "./contracts/continueWatching";
@@ -34,6 +38,8 @@ import { createStremioContinueWatchingProvider } from "./platform/tizen/createSt
 import { type CameraTizen, createTizenCameras } from "./platform/tizen/createTizenCameras";
 import { createWeatherPlatform } from "./platform/tizen/createWeatherPlatform";
 import { defaultTemperatureUnit } from "./platform/tizen/defaultTemperatureUnit";
+import { createTizenCopy } from "./platform/tizen/createTizenCopy";
+import { createTizenGoals } from "./platform/tizen/createTizenGoals";
 import { createTizenPrayers } from "./platform/tizen/createTizenPrayers";
 import { createSaduUpdateInstaller } from "./platform/tizen/saduUpdate";
 import { createCinemetaArtworkLookup } from "./services/continueWatching/createCinemetaArtworkLookup";
@@ -51,6 +57,7 @@ import { appCatalog } from "./shared/apps/appCatalog";
 import { startFocusMark } from "./shared/focusMark/startFocusMark";
 import { isMediaPlaying } from "./shared/mediaPlaying";
 import { createNavigationSound } from "./shared/navigationSound/createNavigationSound";
+import { withOwnTiles } from "./shared/ownTiles/ownTiles";
 import { SDU_VERSION } from "./shared/sduVersion";
 import { setTvSystem, tvSystem } from "./shared/tvSystem";
 
@@ -122,6 +129,7 @@ const settings =
     },
   });
 runtime.settings = settings;
+const newTv = isNewTv(localStorage, runtime.config.STORAGE_KEY);
 if (!hotData?.preferences) {
   settings.load();
 }
@@ -130,7 +138,14 @@ const apps =
   createAppsService({
     catalog: appCatalog,
     config: runtime.config,
-    platform: createPlatform(() => createAppsPlatform(window), runtime.platforms?.apps),
+    platform: withOwnTiles(
+      createPlatform(() => createAppsPlatform(window), runtime.platforms?.apps),
+      settings,
+      {
+        open: (id) => ownButtons.open(id),
+        translate: (key, values) => runtime.translate(key, values),
+      },
+    ),
     storage: {
       getItem: (key) => localStorage.getItem(key),
       setItem: (key, value) => localStorage.setItem(key, value),
@@ -221,14 +236,27 @@ const navigationSound = createNavigationSound(window, runtime.config.KEY, () => 
 const stopFocusMark = startFocusMark(document, navigationSound.moved);
 const soundQuestion = mountSoundQuestion(document, {
   focusHome: () => runtime.homeScreen?.focus(),
+  fresh: newTv,
   keys: runtime.config.KEY,
   play: navigationSound.play,
   settings,
   toast: (message) => runtime.toast(message),
   translate: (key, values) => runtime.translate(key, values),
 });
+const ownButtons = mountOwnButtons(document, {
+  focusHome: () => runtime.homeScreen?.focus(),
+  keys: runtime.config.KEY,
+  refresh: () => runtime.apps.load(),
+  resting: () => tvSystem().resting?.() ?? false,
+  settings,
+  toast: (message) => runtime.toast(message),
+  translate: (key, values) => runtime.translate(key, values),
+});
+const disposeNightCalm = mountNightCalm(document, settings);
 const dispose = () => {
   soundQuestion.dispose();
+  disposeNightCalm();
+  ownButtons.dispose();
   stopFocusMark();
   navigationSound.dispose();
   disposeInputPlayback();
@@ -248,6 +276,8 @@ if (runtime.tizen && !tvSystem().cameras) {
       files: filesystem,
       hide: () => application?.getCurrentApplication?.().hide?.(),
     }),
+    copy: createTizenCopy(filesystem),
+    goals: createTizenGoals(filesystem),
     prayers: createTizenPrayers(),
   });
 }
@@ -264,48 +294,65 @@ const updates = createLauncherUpdates(
 );
 let disposeApp: (() => void) | undefined;
 let unbindKeys: (() => void) | undefined;
-try {
-  const app = createLauncherApp(
-    runtime,
-    { home, settings: settingsHost },
-    { home: mountHome, settings: mountSettings },
-    updates,
-    settings,
-  );
-  disposeApp = app.dispose;
-  const inputScopes = createLauncherInputScopes({
-    fireplace: createFireplaceKeyHandler(runtime.config.KEY, fireplace.bridge),
-    home: app.home,
-    inputs: createInputPlaybackKeyHandler(runtime.config.KEY, inputs),
-    question: soundQuestion.handler,
-    settings: app.settings,
-  });
-  unbindKeys = bindLauncherKeys(document, runtime.config.KEY, inputScopes);
-  // Home is up: a running update install keeps these files (platform/tizen/saduUpdate.ts).
-  updates.confirmStarted();
-  const stopBoot = hotData?.stopBoot ?? startLauncherBoot(window, runtime, window.AeroStartup);
-  if (import.meta.hot && hotData) {
-    import.meta.hot.accept();
-    import.meta.hot.prune(stopBoot);
-    import.meta.hot.dispose(() => {
-      hotData.apps = apps;
-      hotData.inputs = inputs;
-      hotData.homewatch = homewatch;
-      hotData.nativeNavigation = nativeNavigation;
-      hotData.clock = clock;
-      hotData.preferences = settings;
-      hotData.network = network;
-      hotData.weather = weather;
-      hotData.continueWatching = continueWatching;
-      hotData.stopBoot = stopBoot;
-      unbindKeys?.();
-      app.dispose();
-      dispose();
+// Home can fail while the greeting is still being mounted.
+let disposeWelcome = () => {};
+const startLauncher = () => {
+  try {
+    const app = createLauncherApp(
+      runtime,
+      { home, settings: settingsHost },
+      { home: mountHome, settings: mountSettings },
+      updates,
+      settings,
+    );
+    disposeApp = app.dispose;
+    const inputScopes = createLauncherInputScopes({
+      fireplace: createFireplaceKeyHandler(runtime.config.KEY, fireplace.bridge),
+      home: app.home,
+      inputs: createInputPlaybackKeyHandler(runtime.config.KEY, inputs),
+      own: ownButtons.handler,
+      question: soundQuestion.handler,
+      settings: app.settings,
     });
+    unbindKeys = bindLauncherKeys(document, runtime.config.KEY, inputScopes);
+    // Home is up: a running update install keeps these files (platform/tizen/saduUpdate.ts).
+    updates.confirmStarted();
+    const stopBoot = hotData?.stopBoot ?? startLauncherBoot(window, runtime, window.AeroStartup);
+    if (import.meta.hot && hotData) {
+      import.meta.hot.accept();
+      import.meta.hot.prune(stopBoot);
+      import.meta.hot.dispose(() => {
+        hotData.apps = apps;
+        hotData.inputs = inputs;
+        hotData.homewatch = homewatch;
+        hotData.nativeNavigation = nativeNavigation;
+        hotData.clock = clock;
+        hotData.preferences = settings;
+        hotData.network = network;
+        hotData.weather = weather;
+        hotData.continueWatching = continueWatching;
+        hotData.stopBoot = stopBoot;
+        disposeWelcome();
+        unbindKeys?.();
+        app.dispose();
+        dispose();
+      });
+    }
+  } catch (error) {
+    disposeWelcome();
+    unbindKeys?.();
+    disposeApp?.();
+    dispose();
+    throw error;
   }
-} catch (error) {
-  unbindKeys?.();
-  disposeApp?.();
-  dispose();
-  throw error;
-}
+};
+// Building Home stops a modest TV for seconds: the greeting moves before that, never meanwhile (mountWelcome.tsx).
+disposeWelcome = mountWelcome(document, {
+  place: () => {
+    const stand = document.querySelector('[data-home] [data-focused="true"]')?.getBoundingClientRect();
+    return stand && stand.width > 0 ? [stand.left + stand.width / 2, stand.top + stand.height / 2] : undefined;
+  },
+  start: startLauncher,
+  version: SDU_VERSION,
+  wanted: () => !document.querySelector('#fireplace, body.tv, body.editing, [role="dialog"]'),
+});

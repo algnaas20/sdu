@@ -2,6 +2,7 @@ import { MapPin } from "lucide-preact";
 import { useLayoutEffect, useMemo } from "preact/hooks";
 
 import type { SettingsSnapshot, WeatherLocation } from "../../../contracts/preferences";
+import { cityIn } from "../../../home/components/SaduDashboard/dashboardData";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { InputScopeContext } from "../../../shared/input/context";
 import { ChoiceOption } from "../../components/ChoiceOption/ChoiceOption";
@@ -28,7 +29,7 @@ export const SaduCityField = ({
   actions: SettingsActions;
   active: boolean;
 }) => {
-  const { t } = useTranslation();
+  const { language, t } = useTranslation();
   const { services } = useSettingsEnvironment();
   const editor = usePickerEditor("sadu-city", active);
   const search = useWeatherSearch(services.searchLocations, editor.editing);
@@ -56,7 +57,7 @@ export const SaduCityField = ({
       <SettingsField
         title={t("sadu.city")}
         icon={MapPin}
-        status={current ? current.name : t("sadu.riyadh")}
+        status={current ? cityIn(language, current.name) : t("sadu.riyadh")}
         detailsHidden={!editor.editing}
         details={
           <div id="sadu-city-editor" class={styles.editor} hidden={!editor.editing}>
@@ -90,7 +91,7 @@ export const SaduCityField = ({
                   selected={city ? current?.name === city.name : !current}
                   onSelect={() => choose(city)}
                 >
-                  {city ? city.name : t("sadu.riyadh")}
+                  {city ? cityIn(language, city.name) : t("sadu.riyadh")}
                 </ChoiceOption>
               ))}
             </div>

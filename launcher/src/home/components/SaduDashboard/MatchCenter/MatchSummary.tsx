@@ -1,4 +1,5 @@
 import { useTranslation } from "../../../../shared/i18n/useTranslation";
+import { Wait } from "../../../../shared/mark/Wait";
 import type { Team } from "../dashboardData";
 import { teamName } from "../names";
 import { TeamBadge } from "../TeamBadge";
@@ -76,7 +77,12 @@ export const MatchSummary = ({
                   <b dir="ltr">{game.score}</b>
                 </div>
               ))}
-              {!form.length && <p class={styles.note}>{report ? "—" : t("sadu.centerLoading")}</p>}
+              {!form.length &&
+                (report ? (
+                  <p class={styles.note}>—</p>
+                ) : (
+                  <Wait class={styles.note}>{t("sadu.centerLoading")}</Wait>
+                ))}
             </section>
           );
         })}
@@ -101,7 +107,12 @@ export const MatchSummary = ({
             <i data-kind={moment.kind} />
           </Stop>
         ))}
-        {!moments.length && <p class={styles.note}>{t(report ? "sadu.noMoments" : "sadu.centerLoading")}</p>}
+        {!moments.length &&
+          (report ? (
+            <p class={styles.note}>{t("sadu.noMoments")}</p>
+          ) : (
+            <Wait class={styles.note}>{t("sadu.centerLoading")}</Wait>
+          ))}
       </Lines>
       <section class={styles.panel}>
         {stats.map((row) => {

@@ -1,21 +1,31 @@
 import type { CameraZoom } from "./cameras";
 
-const PICTURES = 8;
-const LONGEST_MS = 6000;
 const WIDE = 1920;
 const HIGH = 1080;
 /** Of a difference this large (0 to 255) only a third still counts: something moved. */
 const MOVED = 10;
 const AROUND = 2;
-const SHARPER = 1.4;
-/** An edge weaker than this is what is left of the noise and is not drawn tighter. */
-const WEAK = 5;
+/** How soft the picture of such a camera is, in its own points. */
+const SOFT = 0.9;
+/** Fewer than that and it is not worth showing. */
+const LEAST = 4;
 /** Red, green, blue and how opaque: four numbers for each point of a canvas. */
 const STEP = 4;
+const RED = 0.299;
+const GREEN = 0.587;
+const BLUE = 0.114;
 
 const lightAt = (points: Uint8ClampedArray, at: number) =>
   (77 * points[at] + 150 * points[at + 1] + 29 * points[at + 2]) >> 8;
 const within = (value: number, size: number) => Math.max(0, Math.min(size - 1, value));
+
+/** More pictures of a small part, which cost little; fewer of a large one. */
+export const picturesFor = (points: number) => {
+  if (points <= 260_000) {
+    return 40;
+  }
+  return points <= 1_000_000 ? 24 : 12;
+};
 
 /** How light it is around each point: the mean of a square, first along the lines and then down them. */
 export const lightAround = (points: Uint8ClampedArray, wide: number, high: number) => {
@@ -58,6 +68,7 @@ export const layPictures = (wide: number, high: number) => {
   const sums = new Float32Array(wide * high * STEP);
   const weights = Float32Array.from({ length: 256 }, (_, apart) => Math.exp(-(apart * apart) / (MOVED * MOVED)));
   let first: Uint8Array | undefined;
+  const lightOf = (at: number) => (RED * sums[at] + GREEN * sums[at + 1] + BLUE * sums[at + 2]) / (sums[at + 3] || 1);
   return {
     add(points: Uint8ClampedArray) {
       const light = lightAround(points, wide, high);
@@ -71,18 +82,88 @@ export const layPictures = (wide: number, high: number) => {
         sums[point + 3] += weight;
       }
     },
-    merged() {
+    /** The light of each point, finer than any single picture knows it. */
+    light: () => Float32Array.from({ length: wide * high }, (_, at) => lightOf(at * STEP)),
+    /** The colours, with this light instead of their own where it is given. */
+    merged(light?: Float32Array) {
       const points = new Uint8ClampedArray(sums.length);
       for (let at = 0; at < sums.length; at += STEP) {
         const all = sums[at + 3] || 1;
-        points[at] = sums[at] / all;
-        points[at + 1] = sums[at + 1] / all;
-        points[at + 2] = sums[at + 2] / all;
+        const more = light ? light[at / STEP] - lightOf(at) : 0;
+        points[at] = sums[at] / all + more;
+        points[at + 1] = sums[at + 1] / all + more;
+        points[at + 2] = sums[at + 2] / all + more;
         points[at + 3] = 255;
       }
       return points;
     },
   };
+};
+
+/** How the light of one point lies on those beside it: the middle, then one, two and three away. */
+const SPREAD = (() => {
+  const parts = [0, 1, 2, 3].map((away) => Math.exp(-(away * away) / (2 * SOFT * SOFT)));
+  const all = parts[0] + 2 * (parts[1] + parts[2] + parts[3]);
+  return parts.map((part) => part / all);
+})();
+
+/** The same picture as soft as the lens makes it. What it gives back is written over by the next one. */
+const createSoftener = (wide: number, high: number) => {
+  const [middle, one, two, three] = SPREAD;
+  const room = new Float32Array(wide * high);
+  const soft = new Float32Array(wide * high);
+  return (from: Float32Array) => {
+    for (let y = 0; y < high; y++) {
+      const line = y * wide;
+      for (let x = 0; x < wide; x++) {
+        room[line + x] =
+          middle * from[line + x] +
+          one * (from[line + within(x - 1, wide)] + from[line + within(x + 1, wide)]) +
+          two * (from[line + within(x - 2, wide)] + from[line + within(x + 2, wide)]) +
+          three * (from[line + within(x - 3, wide)] + from[line + within(x + 3, wide)]);
+      }
+    }
+    for (let y = 0; y < high; y++) {
+      const line = y * wide;
+      const [up1, up2, up3] = [1, 2, 3].map((away) => within(y - away, high) * wide);
+      const [down1, down2, down3] = [1, 2, 3].map((away) => within(y + away, high) * wide);
+      for (let x = 0; x < wide; x++) {
+        soft[line + x] =
+          middle * room[line + x] +
+          one * (room[up1 + x] + room[down1 + x]) +
+          two * (room[up2 + x] + room[down2 + x]) +
+          three * (room[up3 + x] + room[down3 + x]);
+      }
+    }
+    return soft;
+  };
+};
+
+/** Which picture becomes this one when it is as soft as that (Richardson and Lucy): so many steps towards it. */
+export const unsoftened = (light: Float32Array, wide: number, high: number, steps: number) => {
+  const seen = light.map((value) => Math.max(0.5, value));
+  const guess = seen.slice();
+  const soften = createSoftener(wide, high);
+  const apart = new Float32Array(seen.length);
+  for (let step = 0; step < steps; step++) {
+    const soft = soften(guess);
+    for (let at = 0; at < seen.length; at++) {
+      apart[at] = seen[at] / Math.max(0.5, soft[at]);
+    }
+    const back = soften(apart);
+    for (let at = 0; at < seen.length; at++) {
+      guess[at] *= back[at];
+    }
+  }
+  return guess;
+};
+
+/** The more pictures lie in it, the less noise there is to be drawn out with the rest. */
+const stepsFor = (count: number) => {
+  if (count >= 30) {
+    return 14;
+  }
+  return count >= 16 ? 9 : 5;
 };
 
 /** The darkest hundredth becomes dark and the lightest light, but never more than twice as strong. */
@@ -106,33 +187,7 @@ export const spreadLight = (points: Uint8ClampedArray) => {
   return points.map((value, at) => (at % STEP === STEP - 1 ? value : value * gain + more));
 };
 
-/** Each point away from the mean of those around it, as far apart as one point of the camera is large here. */
-export const sharpen = (points: Uint8ClampedArray, wide: number, high: number, reach: number) => {
-  const sharp = points.slice();
-  const light = new Uint8Array(wide * high);
-  for (let at = 0; at < light.length; at++) {
-    light[at] = lightAt(points, at * STEP);
-  }
-  for (let y = 0; y < high; y++) {
-    const above = within(y - reach, high) * wide;
-    const below = within(y + reach, high) * wide;
-    const line = y * wide;
-    for (let x = 0; x < wide; x++) {
-      const beside = light[line + within(x - reach, wide)] + light[line + within(x + reach, wide)];
-      const edge = light[line + x] - (beside + light[above + x] + light[below + x]) / 4;
-      if (Math.abs(edge) > WEAK) {
-        const more = (edge - Math.sign(edge) * WEAK) * SHARPER;
-        const at = (line + x) * STEP;
-        sharp[at] += more;
-        sharp[at + 1] += more;
-        sharp[at + 2] += more;
-      }
-    }
-  }
-  return sharp;
-};
-
-/** The part of a still that is looked at, never more points than the TV shows. */
+/** The part of a picture that is looked at, never more points than the TV shows. */
 export const partOf = (still: { height: number; width: number }, { times, x, y }: CameraZoom) => {
   const wide = Math.floor(still.width / times);
   const high = Math.floor(still.height / times);
@@ -159,41 +214,41 @@ const canvasOf = (wide: number, high: number) => {
   return { canvas, paint };
 };
 
+export interface ClearFrame {
+  readonly height: number;
+  readonly image: CanvasImageSource;
+  readonly width: number;
+}
+/** Hands over pictures of one camera, as large as the camera makes them, until it is told false or has no more. */
+export type ClearFrames = (take: (frame: ClearFrame) => boolean) => Promise<void>;
+
 /**
- * Makes a part of a camera's picture clearer: a few stills of full size from the recorder, one after the other, laid over
- * each other. The camera stands still, so what is really there adds up while noise and blocks go; where something moved
- * the first still alone counts. Then its light is spread and its edges are drawn tighter. Nothing is guessed. The same as
- * android/.../CamClear.java. The answer is an address for an image; undefined when there is no still.
+ * Makes a part of a camera's picture clearer: some pictures of the camera's own stream, laid over each other. The camera
+ * stands still, so what is really there adds up while noise and blocks go; where something moved the first picture alone
+ * counts. Then the softness of the lens is taken back as far as that can be done without making anything up, and the light is
+ * spread. What the camera never saw stays unreadable. The same as android/.../CamClear.java. The answer is an address for an
+ * image; undefined when there are no pictures to make it of.
  */
-export const clearPicture = async (next: () => Promise<Blob | undefined>, zoom: CameraZoom) => {
-  const until = Date.now() + LONGEST_MS;
+export const clearPicture = async (frames: ClearFrames, zoom: CameraZoom) => {
   let part: ReturnType<typeof partOf> | undefined;
   let laid: ReturnType<typeof layPictures> | undefined;
   let small: ReturnType<typeof canvasOf> | undefined;
-  // The next still is on its way while this one is worked on.
-  let coming: Promise<Blob | undefined> | undefined = next();
-  for (let count = 1; coming; count++) {
-    const blob: Blob | undefined = await coming;
-    coming = count < PICTURES && Date.now() < until ? next() : undefined;
-    if (!blob) {
-      break;
-    }
-    const still = await createImageBitmap(blob);
-    part = part ?? partOf(still, zoom);
+  let count = 0;
+  await frames((frame) => {
+    part = part ?? partOf(frame, zoom);
     small = small ?? canvasOf(part.outWide, part.outHigh);
     laid = laid ?? layPictures(part.outWide, part.outHigh);
-    small.paint.drawImage(still, part.left, part.top, part.wide, part.high, 0, 0, part.outWide, part.outHigh);
-    still.close();
+    small.paint.drawImage(frame.image, part.left, part.top, part.wide, part.high, 0, 0, part.outWide, part.outHigh);
     laid.add(small.paint.getImageData(0, 0, part.outWide, part.outHigh).data);
-  }
-  if (!laid || !small || !part) {
+    return ++count < picturesFor(part.outWide * part.outHigh);
+  });
+  if (!laid || !small || !part || count < LEAST) {
     return undefined;
   }
-  small.paint.putImageData(new ImageData(spreadLight(laid.merged()), part.outWide, part.outHigh), 0, 0);
+  const { outHigh, outWide } = part;
+  const clear = spreadLight(laid.merged(unsoftened(laid.light(), outWide, outHigh, stepsFor(count))));
+  small.paint.putImageData(new ImageData(clear, outWide, outHigh), 0, 0);
   const large = canvasOf(WIDE, HIGH);
   large.paint.drawImage(small.canvas, 0, 0, WIDE, HIGH);
-  const { data } = large.paint.getImageData(0, 0, WIDE, HIGH);
-  const reach = Math.max(1, Math.floor(WIDE / part.outWide));
-  large.paint.putImageData(new ImageData(sharpen(data, WIDE, HIGH, reach), WIDE, HIGH), 0, 0);
   return large.canvas.toDataURL("image/jpeg", 0.92);
 };

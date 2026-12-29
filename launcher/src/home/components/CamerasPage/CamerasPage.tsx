@@ -4,8 +4,12 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "preact/ho
 import { CameraPicture } from "../../../shared/cameras/CameraPicture/CameraPicture";
 import { type Camera, type CameraEvent, cameraName } from "../../../shared/cameras/cameras";
 import { mergeEvents } from "../../../shared/cameras/recorderText";
+import { inCardSettings } from "../../../shared/cardSettings";
+import { useSoon } from "../../../shared/hooks/useSoon";
+import type { MessageKey } from "../../../shared/i18n/catalogues";
 import { useTranslation } from "../../../shared/i18n/useTranslation";
 import { tvSystem } from "../../../shared/tvSystem";
+import { CardSettingsPlace } from "../SaduDashboard/CardSettingsPlace";
 import { formatTime } from "../SaduDashboard/dashboardData";
 
 import { CameraBar } from "./CameraBar";
@@ -20,12 +24,17 @@ const WORDS_MS = 5000;
 /** A recording begins a little before the recorder noticed anything, and ends a little after. */
 const BEFORE_MS = 5000;
 const AFTER_MS = 10_000;
+/** The buttons are there, and the settings are one of them. */
+const SETTINGS_SOON_MS = 250;
 /** So far back the list of what happened reaches. */
 const KEPT_MS = 3 * 86_400_000;
 
-const hintsOf = (view: CamerasView, several: boolean) => {
+const hintsOf = (view: CamerasView, several: boolean): readonly MessageKey[] => {
   if (view.clear) {
     return ["cameras.hintLive"] as const;
+  }
+  if (view.side === "settings") {
+    return [];
   }
   if (view.side === "log") {
     return ["cameras.hintPlay", "cameras.hintBack"] as const;
@@ -51,7 +60,7 @@ export const CamerasPage = ({
   first,
   now,
   onClose,
-  onSettings,
+  onSetting,
 }: {
   cameras: readonly Camera[];
   first: number;
@@ -59,8 +68,8 @@ export const CamerasPage = ({
   names: Readonly<Record<string, string>>;
   now: number;
   onClose(): void;
-  /** To the settings of all cameras, from this one. */
-  onSettings(channel: number): void;
+  /** Whether the settings of the cameras stand open beside the picture. */
+  onSetting(open: boolean): void;
 }) => {
   const { t } = useTranslation();
   const page = useRef<HTMLDivElement>(null);
@@ -88,6 +97,15 @@ export const CamerasPage = ({
     return () => root.removeAttribute("data-cameras");
   }, [outside]);
   const channels = cameras.map((camera) => camera.channel).join();
+  const setting = view.side === "settings";
+  useEffect(() => onSetting(setting), [onSetting, setting]);
+  const settingsSoon = useSoon(view.bar !== undefined, SETTINGS_SOON_MS);
+  // Placed anew or hidden in the settings: the picture he looks at stays, wherever it stands now.
+  const looksAt = useRef<number>();
+  useLayoutEffect(() => {
+    const at = channels.split(",").indexOf(String(looksAt.current));
+    setView((before) => (at >= 0 && at !== before.at ? { ...before, at } : before));
+  }, [channels]);
   useEffect(() => {
     const read = () =>
       setHeard(
@@ -128,6 +146,10 @@ export const CamerasPage = ({
         onClose();
         return;
       }
+      if (inCardSettings()) {
+        // They stand beside the picture and take the keys themselves (settings/CardSettings).
+        return;
+      }
       event.stopImmediatePropagation();
       event.preventDefault();
       setWords(Date.now());
@@ -135,8 +157,6 @@ export const CamerasPage = ({
       const next = turnCameras(before, event, cameras.length, seen);
       if (!next) {
         onClose();
-      } else if (next.settings) {
-        onSettings(cameras[next.at].channel);
       } else if (before.side === "tune" && next.side === "tune") {
         tuneKeys.current?.(event.key);
       } else {
@@ -145,11 +165,11 @@ export const CamerasPage = ({
     };
     window.addEventListener("keydown", handle, true);
     return () => window.removeEventListener("keydown", handle, true);
-  }, [cameras, onClose, onSettings]);
+  }, [cameras, onClose]);
 
   const played = view.play;
-  const one =
-    (played ? cameras.find((camera) => camera.channel === played.channel) : cameras[view.at]) ?? cameras[0];
+  const one = (played ? cameras.find((camera) => camera.channel === played.channel) : cameras[view.at]) ?? cameras[0];
+  looksAt.current = one?.channel;
   const shown = view.all ? cameras : [one];
   const saying = words >= 0 || view.side !== undefined;
   return createPortal(
@@ -189,15 +209,27 @@ export const CamerasPage = ({
         ))}
       </div>
       {view.clear && view.zoom && <CameraClear channel={one.channel} zoom={view.zoom} />}
-      {saying && <time class={styles.clock}>{formatTime(now)}</time>}
+      {saying && !setting && <time class={styles.clock}>{formatTime(now)}</time>}
       {view.side === "log" && <CameraLog events={events} names={names} at={view.line} now={now} />}
-      {view.side === "tune" && (
-        <CameraTuning camera={one} names={names} keys={tuneKeys} />
+      {view.side === "tune" && <CameraTuning camera={one} names={names} keys={tuneKeys} />}
+      {(setting || settingsSoon) && (
+        <CardSettingsPlace
+          section="cameras"
+          class={styles.settings}
+          entered={setting}
+          hidden={!setting}
+          onLeave={(by) => {
+            if (by === "back") {
+              setView((before) => ({ ...before, side: undefined }));
+              page.current?.focus();
+            }
+          }}
+        />
       )}
       {view.bar && !view.side && (
         <CameraBar at={view.bar} times={view.zoom?.times ?? 1} buttons={buttonsOf(view, cameras.length)} />
       )}
-      {saying && !(view.bar && !view.side) && (
+      {saying && !setting && !(view.bar && !view.side) && (
         <p class={styles.hints}>
           {hintsOf(view, cameras.length > 1).map((hint) => (
             <span key={hint}>{t(hint)}</span>
