@@ -56,3 +56,24 @@ test("the packaged launcher starts, moves focus and checks for updates without s
   await expect(about.getByText("You have the latest version.")).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test("a new TV without selected newer APIs goes from its first day to the first question", async ({ page }) => {
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.route("https://**/*", (route) => route.fulfill({ body: "{}" }));
+  await page.route("http://127.0.0.1:47790/**", (route) => route.fulfill({ body: "{}" }));
+  await page.addInitScript(() => {
+    for (const name of ["replaceChildren", "toggleAttribute"]) Reflect.deleteProperty(Element.prototype, name);
+    Reflect.deleteProperty(Array.prototype, "at");
+    Reflect.deleteProperty(String.prototype, "replaceAll");
+  });
+  await page.goto("/");
+  await expect(page.locator("[data-day-clock]")).not.toBeEmpty({ timeout: 10000 });
+  await page.keyboard.press("ArrowDown");
+  await expect(page.locator("[data-day-hail][data-shown]")).toHaveCount(1);
+  await page.waitForTimeout(800);
+  await page.keyboard.press("Enter");
+  await expect(page.locator("[data-day]")).toHaveCount(0, { timeout: 10000 });
+  await expect(page.locator("[data-city-question]")).toBeVisible({ timeout: 10000 });
+  expect(errors).toEqual([]);
+});

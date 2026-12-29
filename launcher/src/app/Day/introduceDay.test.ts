@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 import { greeting } from "../../shared/mark/greeting";
 
-import { introduceDay } from "./introduceDay";
+import { dayIsDue, daySeen, introduceDay } from "./introduceDay";
 
 const pictures = vi.hoisted(() => ({ load: vi.fn() }));
 vi.mock("../../shared/turaif/turaifScene", () => ({ loadImage: pictures.load }));
@@ -21,14 +21,17 @@ const start = async (held = false) => {
 };
 const page = () => document.querySelector("[data-day]");
 const shown = (name: string) => document.querySelector(`[data-day-${name}]`)?.hasAttribute("data-shown");
-const press = (keyCode: number) => {
-  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true });
+const press = (keyCode: number, repeat = false) => {
+  const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, repeat });
   Object.defineProperty(event, "keyCode", { value: keyCode });
   document.body.dispatchEvent(event);
   return event;
 };
 
 beforeEach(() => {
+  // The oldest TVs have neither.
+  Reflect.deleteProperty(Element.prototype, "replaceChildren");
+  Reflect.deleteProperty(Element.prototype, "toggleAttribute");
   vi.useFakeTimers();
   vi.clearAllMocks();
   pictures.load.mockResolvedValue(document.createElement("canvas"));
@@ -56,8 +59,9 @@ test("the day goes by with its hours and its words, and Home is built only behin
   await vi.advanceTimersByTimeAsync(5700);
   expect(shown("hail")).toBe(true);
   expect(shown("word")).toBe(false);
-  expect(seen).toHaveBeenCalledTimes(1);
+  expect(seen).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(600);
+  expect(seen).toHaveBeenCalledTimes(1);
   expect(calls.landed).toHaveBeenCalledTimes(1);
   expect(calls.done).not.toHaveBeenCalled();
 });
@@ -94,13 +98,12 @@ test("two quick keys: Home is built first and only then uncovered", async () => 
   expect(calls.landed).toHaveBeenCalledTimes(1);
 });
 
-test("without its pictures there is Home, and the day another time", async () => {
+test("without its pictures there is Home", async () => {
   pictures.load.mockRejectedValue(new Error("missing"));
   await start();
   await vi.advanceTimersByTimeAsync(6000);
   expect(page()).toBeNull();
   expect(calls.landed).toHaveBeenCalledTimes(1);
-  expect(seen).not.toHaveBeenCalled();
 });
 
 test("nobody there: it leaves by itself", async () => {
@@ -108,4 +111,57 @@ test("nobody there: it leaves by itself", async () => {
   press(13);
   await vi.advanceTimersByTimeAsync(121_000);
   expect(page()).toBeNull();
+});
+
+test("a key held down hurries the film and leaves the welcome alone", async () => {
+  await start();
+  press(13);
+  press(13, true);
+  press(13, true);
+  await vi.advanceTimersByTimeAsync(7000);
+  expect(page()).not.toBeNull();
+  expect(shown("hail")).toBe(true);
+});
+
+test("a key before the pictures are there: the welcome stands as long as after the film", async () => {
+  pictures.load.mockReturnValue(new Promise(() => undefined));
+  await start();
+  press(13);
+  await vi.advanceTimersByTimeAsync(20_000);
+  expect(shown("hail")).toBe(true);
+  expect(calls.landed).toHaveBeenCalledTimes(1);
+  await vi.advanceTimersByTimeAsync(101_000);
+  expect(page()).toBeNull();
+});
+
+test("the day is due on a TV that no Samhan has run on, until it has been seen", () => {
+  const settings = "settings";
+  localStorage.clear();
+  expect(dayIsDue(localStorage, settings)).toBe(true);
+  // The TV was switched off in the middle of it.
+  localStorage.setItem("samhan.greeted", "{}");
+  localStorage.setItem(settings, "{}");
+  expect(dayIsDue(localStorage, settings)).toBe(true);
+  daySeen(localStorage);
+  expect(dayIsDue(localStorage, settings)).toBe(false);
+});
+
+test("whoever comes with an update never sees it, answered or not", () => {
+  const settings = "settings";
+  localStorage.clear();
+  localStorage.setItem("samhan.new-tv", "1");
+  localStorage.setItem("samhan.greeted", "{}");
+  expect(dayIsDue(localStorage, settings)).toBe(false);
+  localStorage.setItem(settings, "{}");
+  expect(dayIsDue(localStorage, settings)).toBe(false);
+  localStorage.clear();
+  localStorage.setItem(settings, "{}");
+  expect(dayIsDue(localStorage, settings)).toBe(false);
+  const broken = {
+    getItem: () => {
+      throw new Error("no storage");
+    },
+    setItem: vi.fn(),
+  };
+  expect(dayIsDue(broken, settings)).toBe(false);
 });

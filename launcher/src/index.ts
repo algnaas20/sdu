@@ -7,7 +7,7 @@ import { createLauncherInputScopes } from "./app/createLauncherInputScopes";
 import { launcherRuntime as runtime } from "./app/initializeLauncherRuntime";
 import { mountNightCalm } from "./app/mountNightCalm";
 import { mountOwnButtons } from "./app/mountOwnButtons";
-import { DAY_SEEN, introduceDay } from "./app/Day/introduceDay";
+import { dayIsDue, daySeen, introduceDay } from "./app/Day/introduceDay";
 import { resolveSaduLanguage } from "./shared/i18n/resolveSaduLanguage";
 import { mountSoundQuestion } from "./app/mountSoundQuestion";
 import { mountToast } from "./app/mountToast";
@@ -143,6 +143,7 @@ const settings =
     },
   });
 runtime.settings = settings;
+const dayDue = dayIsDue(localStorage, runtime.config.STORAGE_KEY);
 const newTv = isNewTv(localStorage, runtime.config.STORAGE_KEY);
 if (!hotData?.preferences) {
   settings.load();
@@ -385,16 +386,15 @@ const startLauncher = () => {
 };
 // Building Home stops a modest TV for seconds: the greeting moves before that, never meanwhile (mountWelcome.tsx).
 disposeWelcome = mountWelcome(document, {
-  introduce:
-    newTv && localStorage.getItem(DAY_SEEN) === null
-      ? introduceDay({
-          language: resolveSaduLanguage(
-            settings.getSnapshot().language,
-            navigator.languages?.length ? navigator.languages : [navigator.language],
-          ),
-          seen: () => localStorage.setItem(DAY_SEEN, "seen"),
-        })
-      : undefined,
+  introduce: dayDue
+    ? introduceDay({
+        language: resolveSaduLanguage(
+          settings.getSnapshot().language,
+          navigator.languages?.length ? navigator.languages : [navigator.language],
+        ),
+        seen: () => daySeen(localStorage),
+      })
+    : undefined,
   place: () => {
     const stand = document.querySelector('[data-home] [data-focused="true"]')?.getBoundingClientRect();
     return stand && stand.width > 0 ? [stand.left + stand.width / 2, stand.top + stand.height / 2] : undefined;

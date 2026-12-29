@@ -11,8 +11,31 @@ import { CALM_AFTER_MS, CALM_BEFORE_MS, FADE_MS, type Greeting, whenCalm } from 
 import styles from "./Day.module.css";
 import { DAY_SECONDS, type DayMoment, dayMoment, hourAt, LANDS, SKIES } from "./dayTimeline";
 
-/** Kept once the day has gone by or he has hurried it: it never comes again on this TV. */
-export const DAY_SEEN = "samhan.day";
+/** "due" from the very first start on, "seen" once Home has been built behind the day. */
+const DAY = "samhan.day";
+/** Written by every version since 2.0.0 whenever it is on the screen (mountWelcome.tsx). */
+const GREETED = "samhan.greeted";
+/**
+ * True on a TV where no Samhan has ever run, until the day has gone by there. Whoever comes with an update has at least been
+ * greeted before; that he counts as new for the questions (isNewTv) says nothing, for that mark is never taken away.
+ */
+export const dayIsDue = (storage: Pick<Storage, "getItem" | "setItem">, settingsKey: string) => {
+  try {
+    if ([DAY, GREETED, settingsKey].every((key) => storage.getItem(key) === null)) {
+      storage.setItem(DAY, "due");
+    }
+    return storage.getItem(DAY) === "due";
+  } catch {
+    return false;
+  }
+};
+export const daySeen = (storage: Pick<Storage, "setItem">) => {
+  try {
+    storage.setItem(DAY, "seen");
+  } catch {
+    // It comes once more then.
+  }
+};
 const DAY_MS = DAY_SECONDS * 1000;
 /** So many places are worked out along the way; between two of them the graphics chip goes on by itself. */
 const PLACES = 96;
@@ -70,6 +93,19 @@ const drawStars = (canvas: HTMLCanvasElement) =>
       context.fill();
     }
   });
+
+/** Neither replaceChildren (Chromium 86) nor toggleAttribute (69): the oldest TVs know both not. */
+const fill = (element: HTMLElement, ...content: (Node | string)[]) => {
+  element.textContent = "";
+  element.append(...content);
+};
+const mark = (element: HTMLElement, shown: boolean) => {
+  if (shown) {
+    element.setAttribute("data-shown", "");
+  } else {
+    element.removeAttribute("data-shown");
+  }
+};
 
 const at = ({ x, y }: { readonly x: number; readonly y: number }) =>
   `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`;
@@ -149,6 +185,7 @@ export const introduceDay =
     const land = () => {
       if (!ready) {
         ready = true;
+        seen();
         landed();
       }
     };
@@ -188,17 +225,17 @@ export const introduceDay =
         clock.setAttribute("data-time", time);
         const period = document.createElement("small");
         period.textContent = t(hour < 12 ? "day.am" : "day.pm");
-        clock.replaceChildren(time, period);
+        fill(clock, time, period);
       }
       const now = WORDS.find(({ from, to }) => seconds >= from && seconds < to);
       if (now && word.getAttribute("data-day-word") !== now.title) {
         word.setAttribute("data-day-word", now.title);
         const title = document.createElement("b");
         title.textContent = t(now.title);
-        word.replaceChildren(title, t(now.text));
+        fill(word, title, t(now.text));
       }
-      word.toggleAttribute("data-shown", now !== undefined);
-      hail.toggleAttribute("data-shown", seconds >= HAIL_AT);
+      mark(word, now !== undefined);
+      mark(hail, seconds >= HAIL_AT);
     };
     /** The night stands, the welcome is up; Home is built behind it. */
     const stand = () => {
@@ -206,13 +243,14 @@ export const introduceDay =
         return;
       }
       state = "standing";
-      seen();
       window.clearInterval(ticking);
+      timers.forEach((id) => window.clearTimeout(id));
+      // First of all the way out: whatever fails below, Home comes.
+      timers.push(window.setTimeout(land, HAIL_MS), window.setTimeout(leave, STAND_MS));
       // Over whatever still moves: the night, the moon high.
       const last = dayMoment(hourAt(DAY_SECONDS));
       parts.forEach(([element, frame]) => element.animate([frame(last), frame(last)], { duration: 1, fill: "both" }));
       show(DAY_SECONDS);
-      timers.push(window.setTimeout(land, HAIL_MS), window.setTimeout(leave, STAND_MS));
     };
     const press = () => {
       if (state === "standing") {
@@ -224,11 +262,11 @@ export const introduceDay =
     function onKey(event: KeyboardEvent) {
       event.stopImmediatePropagation();
       event.preventDefault();
-      if (state !== "standing" || ARROWS.indexOf(event.keyCode) < 0) {
+      // A key that is held down hurries the film, and not the welcome after it as well.
+      if (state !== "standing" || (!event.repeat && ARROWS.indexOf(event.keyCode) < 0)) {
         press();
       }
     }
-    window.addEventListener("keydown", onKey, true);
 
     const roll = () => {
       if (over || state !== "waiting") {
@@ -282,5 +320,7 @@ export const introduceDay =
     if (!held) {
       play();
     }
+    // Last, so that a page that could not be made leaves no deaf remote behind.
+    window.addEventListener("keydown", onKey, true);
     return { end, play };
   };

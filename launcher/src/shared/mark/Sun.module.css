@@ -90,6 +90,7 @@
 .sun[data-from-screen] .small > i,
 .sun[data-from-screen] > .dot {
   animation-delay: 2.66s;
+  animation-fill-mode: backwards;
 }
 
 @keyframes sun-late {

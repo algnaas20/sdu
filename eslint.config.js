@@ -154,7 +154,15 @@ module.exports = [
     ignores: ["launcher/src/{dev,service,test}/**", "launcher/src/**/*.test.{ts,tsx}"],
     plugins: { compat },
     settings: { targets: ["chrome " + chromiumMajor], lintAllEsApis: true },
-    rules: { "compat/compat": "error" },
+    rules: {
+      "compat/compat": "error",
+      // compat does not see methods of the page's elements: these two left a new TV before a dark page on Chromium 79.
+      "no-restricted-properties": [
+        "error",
+        { property: "replaceChildren", message: "Chromium 86: empty it with textContent and append." },
+        { property: "toggleAttribute", message: "Chromium 69: use setAttribute and removeAttribute." },
+      ],
+    },
   },
   {
     files: ["launcher/src/**/*.{ts,tsx}", "vite.config.mts", "tools/*.mjs"],
