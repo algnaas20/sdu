@@ -8,9 +8,12 @@ test("a part is on while any of its apps is, and a change counts only once the T
   let there: Record<string, boolean> = { "com.google.android.katniss": true, "com.tcl.smartalexa": false };
   let obeys = true;
   const setPackages = vi.fn((change: string, id: number) => {
-    const { off } = JSON.parse(change) as { off: string[] };
+    const { off } = JSON.parse(change) as { off: string[][] };
     if (obeys) {
-      there = Object.keys(there).reduce((all, name) => ({ ...all, [name]: !off.includes(name) }), {});
+      there = Object.keys(there).reduce(
+        (all, name) => ({ ...all, [name]: !off.some((part) => part.includes(name)) }),
+        {},
+      );
     }
     window.dispatchEvent(new CustomEvent("sdu-parts", { detail: { id, ok: true } }));
   });

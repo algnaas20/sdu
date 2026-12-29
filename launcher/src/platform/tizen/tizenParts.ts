@@ -11,18 +11,15 @@ const both = (...names: readonly string[]) =>
   names.reduce<string[]>((all, name) => [...all, name + ".service", name + ".path"], []);
 
 /**
- * By part, as they were turned off on the maintainer's S90C (SAMSUNG-TUNING.md, C). What a TV does not have is left out; the
- * protected list of B1 is never here (tizenParts.test.ts).
+ * By part. Most were turned off on the maintainer's S90C one group after the other (SAMSUNG-TUNING.md, C); Gaming Hub, the work
+ * computer, the survey and the log sender came with 2.1.0. What a TV does not have is left out; the protected list of B1 is
+ * never here (tizenParts.test.ts).
  */
 export const TIZEN_PARTS: Readonly<Partial<Record<PartId, Names>>> = {
   ads: {
     apps: [
       "com.samsung.tv.adagent-service",
       "com.samsung.tv.preview-updater",
-      "com.samsung.tv.slive-daemon",
-      "com.samsung.tv.contentservicemanager",
-      "com.samsung.tv.vd-sc-client-service",
-      "com.samsung.tv.aoc-enabler",
       "org.tizen.rm-survey",
     ],
     units: [
@@ -30,10 +27,6 @@ export const TIZEN_PARTS: Readonly<Partial<Record<PartId, Names>>> = {
       "pisa-service.service",
       "pisa-service.path",
       "pisa-service.socket",
-      "bms.service",
-      "bms.path",
-      "slive-provider-daemon.path",
-      "slive-provider-daemon.service",
       "contents-recognition-service.service",
       "org.tizen.tv.sp-kpi.service",
       "issue_report_agent.service",
@@ -117,6 +110,15 @@ export const TIZEN_PARTS: Readonly<Partial<Record<PartId, Names>>> = {
       "com.samsung.tv.content-tiles-provider",
       "com.samsung.tv.waapp-contents-provider",
     ],
+  },
+  tvplus: {
+    apps: [
+      "com.samsung.tv.slive-daemon",
+      "com.samsung.tv.contentservicemanager",
+      "com.samsung.tv.vd-sc-client-service",
+      "com.samsung.tv.aoc-enabler",
+    ],
+    units: ["bms.service", "bms.path", "slive-provider-daemon.path", "slive-provider-daemon.service"],
   },
   games: { apps: ["com.samsung.tv.ghdaemon", "com.samsung.tv.gaminghub"], units: both("com.samsung.tv.ghdaemon") },
   computer: {

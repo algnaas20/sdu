@@ -1,5 +1,6 @@
 // What a maker puts on a TV beside what makes it a TV. SDU turns these off itself, by name, so that nobody has to do it with
-// a computer; each can be turned on again in the gear. Every name was tried on the maintainer's TVs (SAMSUNG-TUNING.md, ANDROID.md D).
+// a computer; each can be turned on again in the gear. The names are in platform/android/androidParts.ts and
+// platform/tizen/tizenParts.ts, with what may never be there.
 
 export const PART_IDS = [
   /** Advertising, what is watched and how the TV is used: nobody loses anything he can see. */
@@ -13,6 +14,8 @@ export const PART_IDS = [
   "extras",
   "channels",
   "things",
+  /** Samsung TV Plus and the offers of its Home. */
+  "tvplus",
   "games",
   /** Working on a computer or a phone's camera through the TV. */
   "computer",
@@ -34,20 +37,22 @@ export interface TvParts {
   readonly startsUndo?: boolean;
 }
 
-/** Goes off without a question at the first start. */
-export const ALWAYS_OFF: readonly PartId[] = ["ads"];
-/** Goes off as well when he wants the TV as light as it gets; the phone as a remote stays, few know what it was. */
-export const LIGHT: readonly PartId[] = [
-  "ads",
-  "voice",
-  "phone",
-  "iphone",
-  "extras",
-  "channels",
-  "things",
-  "games",
-  "computer",
-];
+export const PART_NAMES = {
+  ads: "parts.ads",
+  channels: "parts.channels",
+  computer: "parts.computer",
+  control: "parts.control",
+  extras: "parts.extras",
+  games: "parts.games",
+  iphone: "sadu.castIphone",
+  phone: "sadu.castPhone",
+  things: "parts.things",
+  tvplus: "parts.tvplus",
+  voice: "parts.voice",
+} as const satisfies Record<PartId, unknown>;
+
+/** Goes off when he wants the TV as light as it gets; the phone as a remote stays, few know what it was. */
+export const LIGHT: readonly PartId[] = PART_IDS.filter((id) => id !== "control");
 
 export const partsOff = (ids: readonly PartId[]): PartsState =>
   ids.reduce<PartsState>((all, id) => ({ ...all, [id]: false }), {});

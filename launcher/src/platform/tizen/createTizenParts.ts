@@ -7,8 +7,8 @@ import { TIZEN_PARTS } from "./tizenParts";
 
 const IDS = Object.keys(TIZEN_PARTS) as PartId[];
 const POLL_MS = 1500;
-/** An app takes the manager up to a second, and a part has twenty. */
-const LONGEST_MS = 90_000;
+/** An app takes the manager up to a second, and "as light as it gets" may be sixty of them. */
+const LONGEST_MS = 240_000;
 
 export interface PartsPaths {
   readonly database: string;
@@ -75,12 +75,20 @@ export const setScript = (change: PartsState, token: string, paths: PartsPaths =
     "trap 'rmdir lock' EXIT",
     'q() { sqlite3 -cmd ".timeout 5000" "$@"; }',
     "row() { q -readonly \"$1\" \"SELECT app_onboot||'|'||app_autorestart FROM package_app_info WHERE app_id='$2' AND app_disable='$3';\" 2>/dev/null; }",
-    "touch before",
+    "touch before || exit 1",
+    // How an app was before anybody turned it off: "onboot|autorestart", from the copies made when a TV was tuned by hand, the whole
+    // database or a list of rows (SAMSUNG-TUNING.md, B2).
+    "was() {",
+    '  for b in "$H"/backups/*/pkgmgr_parser.db; do [ -f "$b" ] || continue; o=$(row "$b" "$1" false); [ -z "$o" ] || { echo "$o"; return; }; done',
+    '  for b in "$H"/backups/*.json "$H"/backups/*/*.json; do [ -f "$b" ] || continue; o=$(tr -d "\\n " < "$b" | tr "}" "\\n" | grep -F "\\"app_id\\":\\"$1\\"" | grep -F "\\"app_disable\\":\\"false\\"" | sed -n "s/.*\\"app_onboot\\":\\"\\([a-z]*\\)\\".*\\"app_autorestart\\":\\"\\([a-z]*\\)\\".*/\\1|\\2/p" | head -1); [ -z "$o" ] || { echo "$o"; return; }; done',
+    "}",
     `for id in ${list(namesOf(off, "apps"))}; do`,
-    '  r=$(row "$D" "$id" false); [ -n "$r" ] || continue',
-    '  grep -q "^$id|" before || echo "$id|$r" >> before',
+    '  r=$(row "$D" "$id" false)',
+    // Off already, and nobody knows it otherwise: Samsung or he had it so, and it stays so when the rest comes back.
+    '  if [ -z "$r" ]; then [ -n "$(row "$D" "$id" true)" ] || continue; grep -q "^$id|" before || { r=$(was "$id"); echo "$id|${r:-off}" >> before || exit 1; }; continue; fi',
+    '  grep -v "^$id|" before > before.new; echo "$id|$r" >> before.new && mv before.new before || exit 1',
     '  pkgcmd -D -t app -n "$id" --global >/dev/null 2>&1',
-    "  q \"$D\" \"UPDATE package_app_info SET app_onboot='false',app_autorestart='false',app_disable='true' WHERE app_id='$id';\"",
+    '  q "$D" "UPDATE package_app_info SET app_onboot=\'false\',app_autorestart=\'false\',app_disable=\'true\' WHERE app_id=\'$id\';"',
     '  app_launcher -k "$id" >/dev/null 2>&1',
     "done",
     "n=",
@@ -88,11 +96,9 @@ export const setScript = (change: PartsState, token: string, paths: PartsPaths =
     '[ -z "$n" ] || { systemctl daemon-reload; systemctl stop --no-block $n; } >/dev/null 2>&1',
     `for id in ${list(namesOf(on, "apps"))}; do`,
     '  [ -n "$(row "$D" "$id" true)" ] || continue',
-    '  was=$(sed -n "s/^$id|//p" before | tail -1)',
-    // Turned off before SDU did it itself: the copies made then know how it was.
-    '  [ -n "$was" ] || for b in "$H"/backups/*/pkgmgr_parser.db; do [ -f "$b" ] || continue; was=$(row "$b" "$id" false); [ -z "$was" ] || break; done',
-    '  case "$was" in "true|true"|"true|false"|"false|true"|"false|false") ;; *) was="false|false";; esac',
-    "  q \"$D\" \"UPDATE package_app_info SET app_onboot='${was%|*}',app_autorestart='${was#*|}',app_disable='false' WHERE app_id='$id';\"",
+    '  r=$(sed -n "s/^$id|//p" before | tail -1); [ "$r" != off ] || continue; [ -n "$r" ] || r=$(was "$id")',
+    '  case "$r" in "true|true"|"true|false"|"false|true"|"false|false") ;; *) r="false|false";; esac',
+    '  q "$D" "UPDATE package_app_info SET app_onboot=\'${r%|*}\',app_autorestart=\'${r#*|}\',app_disable=\'false\' WHERE app_id=\'$id\';"',
     '  pkgcmd -A -t app -n "$id" --global >/dev/null 2>&1',
     "done",
     "n=",

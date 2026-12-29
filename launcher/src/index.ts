@@ -60,7 +60,17 @@ import { isMediaPlaying } from "./shared/mediaPlaying";
 import { createNavigationSound } from "./shared/navigationSound/createNavigationSound";
 import { withOwnTiles } from "./shared/ownTiles/ownTiles";
 import { SDU_VERSION } from "./shared/sduVersion";
-import { keepLight, lightenState, lookAtParts, prepareTv } from "./shared/lighten/lighten";
+import {
+  heavyParts,
+  keepLight,
+  keepSetUp,
+  lighten,
+  lightenState,
+  lookAtParts,
+  prepareTv,
+  setUp,
+} from "./shared/lighten/lighten";
+import { PART_NAMES } from "./shared/lighten/parts";
 import { setTvSystem, tvSystem } from "./shared/tvSystem";
 
 const createPlatform = <Platform>(create: () => Platform, override?: (platform: Platform) => Platform) => {
@@ -241,12 +251,22 @@ const soundQuestion = mountSoundQuestion(document, {
   fresh: newTv,
   keys: runtime.config.KEY,
   play: navigationSound.play,
-  ready: () =>
-    lightenState.getSnapshot().now && {
+  ready() {
+    if (!lightenState.getSnapshot().now) {
+      return undefined;
+    }
+    const home = newTv && (settings.getSnapshot().saduParts === null || setUp() !== "done");
+    return {
       asks: tvSystem().permission?.allowed() === false,
-      prepare: () =>
-        void prepareTv(settings).then((done) => runtime.toast(runtime.translate(done ? "parts.done" : "parts.notDone"))),
-    },
+      go: () =>
+        void (home ? prepareTv(settings) : lighten(settings)).then((done) =>
+          runtime.toast(runtime.translate(done ? "parts.done" : "parts.notDone")),
+        ),
+      home,
+      later: () => home && keepSetUp("later"),
+      names: heavyParts(settings.getSnapshot()).map((id) => runtime.translate(PART_NAMES[id])),
+    };
+  },
   settings,
   toast: (message) => runtime.toast(message),
   translate: (key, values) => runtime.translate(key, values),

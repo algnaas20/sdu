@@ -7,8 +7,10 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
 
@@ -64,20 +66,53 @@ final class Parts {
         return found.toString();
     }
 
-    /** One command for all of them; empty when the TV is so already. */
+    /**
+     * One command for all of them; empty when the TV is so already. JSON { off: [[package, …], …], on: [[…], …] }, a list for each
+     * part. What SDU turned off is written down first: the part comes back as it was, without what was off before SDU came.
+     * Where nothing is written down (turned off from a computer) all of the part comes back.
+     */
     static String command(Context context, String change) throws JSONException {
         JSONObject wanted = new JSONObject(change);
+        android.content.SharedPreferences kept = context.getSharedPreferences("sdu-parts", Context.MODE_PRIVATE);
+        Set<String> ours = new HashSet<>(kept.getStringSet("off", new HashSet<>()));
         StringBuilder all = new StringBuilder();
-        for (boolean on : new boolean[] {false, true}) {
-            JSONArray names = wanted.optJSONArray(on ? "on" : "off");
-            for (int index = 0; names != null && index < names.length(); index++) {
-                String name = names.getString(index);
-                if (!refused(name) && installed(context, name) && enabled(context, name) != on) {
-                    all.append(on ? "pm enable " : "pm disable-user --user 0 ").append(name).append("; ");
+        for (List<String> part : parts(wanted.optJSONArray("off"))) {
+            for (String name : part) {
+                if (installed(context, name) && enabled(context, name)) {
+                    ours.add(name);
+                    all.append("pm disable-user --user 0 ").append(name).append("; ");
                 }
             }
         }
+        Set<String> back = new HashSet<>();
+        for (List<String> part : parts(wanted.optJSONArray("on"))) {
+            List<String> known = new ArrayList<>(part);
+            known.retainAll(ours);
+            for (String name : known.isEmpty() ? part : known) {
+                if (installed(context, name) && !enabled(context, name)) {
+                    all.append("pm enable ").append(name).append("; ");
+                }
+            }
+            back.addAll(part);
+        }
+        ours.removeAll(back);
+        kept.edit().putStringSet("off", ours).commit();
         return all.toString();
+    }
+
+    private static List<List<String>> parts(JSONArray lists) throws JSONException {
+        List<List<String>> all = new ArrayList<>();
+        for (int part = 0; lists != null && part < lists.length(); part++) {
+            JSONArray names = lists.getJSONArray(part);
+            List<String> found = new ArrayList<>();
+            for (int index = 0; index < names.length(); index++) {
+                if (!refused(names.getString(index))) {
+                    found.add(names.getString(index));
+                }
+            }
+            all.add(found);
+        }
+        return all;
     }
 
     private Parts() {

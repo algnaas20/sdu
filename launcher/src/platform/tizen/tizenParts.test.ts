@@ -33,7 +33,7 @@ test("a part is on while anything of it is, and missing where the TV has none of
 test("writes down how an app was before it turns it off, and tells the manager before the database", () => {
   const script = setScript({ voice: false }, "7");
   const at = (text: string) => script.indexOf(text);
-  expect(at(">> before")).toBeLessThan(at("pkgcmd -D"));
+  expect(at("mv before.new before || exit 1")).toBeLessThan(at("pkgcmd -D"));
   expect(at("pkgcmd -D")).toBeLessThan(at("app_disable='true' WHERE"));
   expect(script).toContain("org.tizen.voice-app");
   expect(script).not.toContain("com.samsung.tv.airplay-app-2");
@@ -43,5 +43,7 @@ test("writes down how an app was before it turns it off, and tells the manager b
 test("a new TV gets the same watcher files as the guide gives by hand", () => {
   expect(WATCH_SCRIPT).toBe(watch.replace(/\r\n/g, "\n"));
   expect(JSON.parse(WATCHER_RUNTIME)).toEqual(JSON.parse(runtime));
-  expect(watcherInstallScript()).toContain('[ ! -e "$H/sadu-idle-watch.sh" ] || exit 0');
+  const lines = watcherInstallScript().split("\\n");
+  // Whole before it starts: the script Home looks for comes last.
+  expect(lines[lines.length - 1].endsWith('mv -f "$N/script" "$S"')).toBe(true);
 });

@@ -5,7 +5,7 @@ import { TEAM_KEYS } from "../../home/components/SaduDashboard/teamKeys";
 import { DEFAULT_SETTINGS } from "../../services/preferences/defaults";
 import { saduCities } from "../../settings/sections/home/saduCities";
 import type { Translate } from "../../shared/i18n/createTranslations";
-import { ALWAYS_OFF, LIGHT, partsOff } from "../../shared/lighten/parts";
+import { LIGHT, partsOff } from "../../shared/lighten/parts";
 import { SOUND_KEY } from "../../shared/navigationSound/createNavigationSound";
 import { SOUND_CHOICES } from "../../shared/navigationSound/tones";
 import { openCard, openSettingsAt } from "../../shared/settingsAt";
@@ -142,27 +142,49 @@ export const isNewTv = (storage: Pick<Storage, "getItem" | "setItem">, settingsK
 export interface Ready {
   /** The TV shows a question of its own first. */
   readonly asks: boolean;
-  prepare(): void;
+  /** Does what he chose. */
+  go(): void;
+  /** SDU is not yet what the TV starts with: that comes with his yes. */
+  readonly home: boolean;
+  /** He will do it from the gear. */
+  later(): void;
+  /** What the first answer turns off beside ads, as he knows it. */
+  readonly names: readonly string[];
 }
-const readyQuestion = (t: Translate, { asks, prepare }: Ready): FirstQuestion => ({
-  about: t("first.readyHint") + (asks ? " " + t("first.readyAllow") : ""),
+/** The same at the first start and from the gear. What he turned on by name stays on whatever he answers. */
+export const readyQuestion = (
+  t: Translate,
+  { asks, go, home, later, names }: Ready,
+  saduParts: SettingsSnapshot["saduParts"],
+): FirstQuestion => ({
+  about: [
+    ...(home ? [t("first.readyHint")] : []),
+    ...(names.length ? [t("first.readyNames", { names: names.join(t("first.readyAnd")) })] : []),
+    ...(asks ? [t("first.readyAllow")] : []),
+  ].join(" "),
   answers: [
+    ...(names.length
+      ? [
+          {
+            act: go,
+            change: { saduParts: { ...partsOff(LIGHT), ...saduParts, ads: false } },
+            hint: t("first.readyAllHint"),
+            key: "first-ready:all",
+            name: t("first.readyAll"),
+          },
+        ]
+      : []),
     {
-      act: prepare,
-      change: { saduParts: partsOff(LIGHT) },
-      hint: t("first.readyAllHint"),
-      key: "first-ready:all",
-      name: t("first.readyAll"),
-    },
-    {
-      act: prepare,
-      change: { saduParts: partsOff(ALWAYS_OFF) },
+      act: go,
+      change: { saduParts: { ...saduParts, ads: false } },
       hint: t("first.readySomeHint"),
       key: "first-ready:some",
       name: t("first.readySome"),
     },
     {
-      change: { saduParts: {} },
+      act: later,
+      // Asked, and nothing decided: he is not asked at every start.
+      change: { saduParts: saduParts ?? {} },
       hint: t("first.readyLaterHint"),
       key: "first-ready:later",
       name: t("first.readyLater"),
@@ -170,7 +192,7 @@ const readyQuestion = (t: Translate, { asks, prepare }: Ready): FirstQuestion =>
   ],
   foot: t("first.readyFoot"),
   id: "ready",
-  title: t("first.ready"),
+  title: t(home ? "first.ready" : "parts.ask"),
 });
 
 /** Nobody has chosen a team on this TV, nor taken teams from another one: the two it begins with stand there. */
@@ -193,7 +215,7 @@ export const firstQuestions = (
   }: { fresh: boolean; language: string; ready?: Ready; translate: Translate; zone: string },
 ): FirstQuestion[] => {
   // Also for one who answered the others before SDU could do this.
-  const last = fresh && ready && settings.saduParts === null ? [readyQuestion(t, ready)] : [];
+  const last = fresh && ready && settings.saduParts === null ? [readyQuestion(t, ready, settings.saduParts)] : [];
   if (settings.saduSound !== null) {
     return last;
   }

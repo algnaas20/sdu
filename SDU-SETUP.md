@@ -170,7 +170,8 @@ Home key opens Samhan:
 
 ## 9. Undo
 
-To go back to Samsung's own Home and remove Samhan, ask the owner first, then:
+To go back to Samsung's own Home and remove Samhan, ask the owner first. **Before anything else** turn on again what Samhan turned off (gear → «النظام» →
+«تخفيف الشاشة» → «اختر وش يبقى»): those services stay off without it. Then:
 
 1. Only if native Home was applied in step 8 (Samhan must be running for the restore):
 

@@ -21,7 +21,7 @@ for a step that did not come out, for a question of the owner, and for the way b
    when an update of the maker brings something back.
 
 If it says «ما كمل التجهيز»: network debugging is off, or the question was answered with no. Put that right, then gear → «النظام» → «تخفيف الشاشة» → the
-button beside it goes on from where it stopped. What the owner wants back is a switch under «اختر وش يبقى», on the same page.
+button beside it goes on from where it stopped, with what the owner chose and nothing more. What the owner wants back is a switch under «اختر وش يبقى», on the same page.
 
 This was tried from beginning to end on Google's Android 14 TV emulator, and the switches on the maintainer's TCL.
 
@@ -122,7 +122,8 @@ reset`; Samhan's switch gives back only what Samhan itself changed).
 The cameras' notice and the adhan over other apps (from 1.3.0) come from the same `KeyService`. It stays on while one of them is
 wanted, even with the menu's switch off. How to set them up: [CAMERAS.md](CAMERAS.md).
 
-**Before Samhan is uninstalled**, turn these switches off in Samhan and set the hours to «مطفأ», so that the
+**Before Samhan is uninstalled**, turn on again what it turned off (gear → «النظام» → «تخفيف الشاشة» → «اختر وش يبقى»: an app that is off
+stays off without Samhan; by hand `adb shell pm list packages -d` and `pm enable <package>`). Then turn these switches off in Samhan and set the hours to «مطفأ», so that the
 TV gets back its own bar, keyboard and hours. If it is gone already: read `adb shell settings get secure
 enabled_accessibility_services` and put it back without Samhan's entry (others in it, separated by `:`, stay;
 nothing left: `settings delete`), `adb shell ime reset`, `adb shell appops set com.android.systemui
@@ -325,7 +326,7 @@ Build with `npm run build:android` and `gradle assembleRelease` in `android/`. I
 first (part K, then `adb uninstall`), and from then on the owner's TV takes updates from your build only. Better for everybody: open
 an issue here with the model, its Android and what you saw, without the owner's name, addresses or pictures of the house.
 
-**12. The way back**: turn the switches of part K off in Samhan and set the hours to «مطفأ», then
+**12. The way back**: turn on again what is off under «تخفيف الشاشة», turn the switches of part K off in Samhan and set the hours to «مطفأ», then
 `adb shell settings delete global sdu_home` (and `sdu_settings_key`, `sdu_source_key` where set), then
 `adb uninstall io.github.algnaas20.sdu`. Google's Home was there all the time and is the Home again.
 

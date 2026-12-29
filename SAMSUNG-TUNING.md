@@ -212,9 +212,9 @@ Present them in this order. The words in brackets say why the maintainer turned 
 With the root shell and the watcher installed (SDU-SETUP.md, step 12: install it first if
 `/opt/usr/share/sadu-home/motion/SaduMotionIdle.dll` is not there), Samhan itself:
 
-- turns off, on the owner's yes, ads and tracking, voice, casting, antenna channels, SmartThings, Gaming Hub and the work-computer apps, each with a switch of its own
-  (`launcher/src/platform/tizen/tizenParts.ts`). How each app was is kept in `/opt/usr/share/sadu-home/lighten/before` and goes back exactly so. A TV that was
-  tuned before is not touched until the owner presses there;
+- turns off, on the owner's yes, ads and tracking, voice, casting, antenna channels, SmartThings, TV Plus, Gaming Hub and the work-computer apps, each with a switch of its own
+  (`launcher/src/platform/tizen/tizenParts.ts`). How each app was is kept in `/opt/usr/share/sadu-home/lighten/before` and goes back so, also what was turned off by hand before, where
+  the copy of B2 lies in `backups/`; an app that was off before anybody touched it stays off. A TV that was tuned before is not changed until the owner presses there;
 - stops Samsung's own Home helpers whenever Samhan's Home is shown (they start again with Samsung's
   Home), and closes the old Vetro dashboard app (`vetrotvapp.app`, 30-60 MB) when it is not on
   screen (Vetro's service and root shell stay);

@@ -33,19 +33,32 @@ child=$!
 wait "$child"
 `;
 
-/** Does nothing where a watcher is or was, where the TV has no .NET 6, and on a TV whose folder is not what it should be. */
+/**
+ * Does nothing where a watcher is, and goes on where an earlier try ended half way. The files are made in a folder only root can
+ * enter, and moved to their places when they are whole; Home starts the watcher once its script is there, which is therefore last.
+ */
 export const watcherInstallScript = (
   { bundled, home } = WATCHER_PATHS,
   runtimes = "/usr/share/dotnet/shared/Microsoft.NETCore.App",
 ) =>
   [
-    "umask 022",
-    `H=${home}; B=${bundled}`,
+    "umask 077",
+    `H=${home}; B=${bundled}; M=$H/motion; S=$H/sadu-idle-watch.sh; N=$H/watcher-new`,
+    // Without .NET 6 there is no watcher for this TV, and nothing is missing.
     `ls -d ${runtimes}/6.0.* >/dev/null 2>&1 || exit 0`,
-    '[ ! -L "$H" ] && [ -f "$B" ] && [ ! -e "$H/motion" ] && [ ! -e "$H/sadu-idle-watch.sh" ] || exit 0',
-    'mkdir -p "$H/motion" || exit 1',
-    `printf %s '${asciiBase64(WATCHER_RUNTIME)}' | base64 -d > "$H/motion/SaduMotionIdle.runtimeconfig.json" || exit 1`,
-    'cp "$B" "$H/motion/SaduMotionIdle.dll" || exit 1',
-    // Last: Home starts the watcher as soon as this one is there (saduWatcherStart.ts).
-    `printf %s '${asciiBase64(WATCH_SCRIPT)}' | base64 -d > "$H/sadu-idle-watch.new" && mv "$H/sadu-idle-watch.new" "$H/sadu-idle-watch.sh"`,
+    '[ -f "$M/SaduMotionIdle.dll" ] && [ -f "$S" ] && exit 0',
+    '[ -f "$B" ] && [ ! -L "$H" ] || exit 1',
+    '[ -d "$H" ] || mkdir "$H" || exit 1',
+    // Every app may write here: from now on none can take away or replace what is not its own.
+    'chmod 1777 "$H" || exit 1',
+    'mine() { [ ! -L "$1" ] && [ -d "$1" ] && [ "$(stat -c %u "$1")" = "$(id -u)" ]; }',
+    '[ -e "$N" ] || [ -L "$N" ] || mkdir "$N" || exit 1',
+    'mine "$N" && chmod 700 "$N" || exit 1',
+    '[ -e "$M" ] || [ -L "$M" ] || mkdir "$M" || exit 1',
+    'mine "$M" && chmod 755 "$M" || exit 1',
+    `printf %s '${asciiBase64(WATCHER_RUNTIME)}' | base64 -d > "$N/runtime" || exit 1`,
+    `printf %s '${asciiBase64(WATCH_SCRIPT)}' | base64 -d > "$N/script" || exit 1`,
+    'cp "$B" "$N/dll" && [ "$(sha256sum < "$B")" = "$(sha256sum < "$N/dll")" ] || exit 1',
+    'chmod 644 "$N/runtime" "$N/dll" "$N/script" || exit 1',
+    'mv -f "$N/runtime" "$M/SaduMotionIdle.runtimeconfig.json" && mv -f "$N/dll" "$M/SaduMotionIdle.dll" && mv -f "$N/script" "$S"',
   ].join("\n");

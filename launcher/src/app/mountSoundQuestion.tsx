@@ -3,10 +3,11 @@ import { render } from "preact";
 import type { LauncherConfig, RemoteKeyHandler } from "../contracts/launcher";
 import type { SettingsService } from "../contracts/preferences";
 import type { Translate } from "../shared/i18n/createTranslations";
+import { onAskLighten } from "../shared/lighten/lighten";
 import { greeting } from "../shared/mark/greeting";
 import { createStore } from "../shared/state/createStore";
 
-import { firstQuestions, type Ready } from "./Question/firstQuestions";
+import { firstQuestions, type Ready, readyQuestion } from "./Question/firstQuestions";
 import { Question } from "./Question/Question";
 
 /** Home first: it settles, and he sees where he is. */
@@ -48,6 +49,8 @@ export const mountSoundQuestion = (document: Document, options: Options) => {
   /** By question: where he goes for what was not on its list. */
   const elsewhere: ((() => void) | undefined)[] = [];
   const acts: ((() => void) | undefined)[] = [];
+  /** Where the remote stood when he was asked from the gear. */
+  let back: HTMLElement | undefined;
 
   const buttons = () => Array.from(host?.querySelectorAll<HTMLElement>("button") ?? []);
   const stand = () => buttons()[at]?.focus({ preventScroll: true });
@@ -67,7 +70,12 @@ export const mountSoundQuestion = (document: Document, options: Options) => {
     host.remove();
     host = undefined;
     open.set(false);
-    focusHome();
+    if (back?.isConnected) {
+      back.focus({ preventScroll: true });
+    } else {
+      focusHome();
+    }
+    back = undefined;
   };
   const ask = () => {
     if (!host) {
@@ -110,6 +118,8 @@ export const mountSoundQuestion = (document: Document, options: Options) => {
     host = document.createElement("div");
     document.body.append(host);
     step = 0;
+    elsewhere.length = 0;
+    acts.length = 0;
     open.set(true);
     document.addEventListener("focusin", keep);
     ask();
@@ -137,6 +147,15 @@ export const mountSoundQuestion = (document: Document, options: Options) => {
     }
   };
   timer = window.setTimeout(look, FIRST_LOOK_MS);
+  const stopAsking = onAskLighten(() => {
+    const tv = ready?.();
+    if (tv && !host) {
+      window.clearTimeout(timer);
+      back = document.activeElement instanceof HTMLElement ? document.activeElement : undefined;
+      asked = [readyQuestion(translate, tv, settings.getSnapshot().saduParts)];
+      show();
+    }
+  });
 
   const handler: RemoteKeyHandler = {
     isActive: () => open.getSnapshot(),
@@ -167,5 +186,11 @@ export const mountSoundQuestion = (document: Document, options: Options) => {
       }
     },
   };
-  return { dispose: close, handler };
+  return {
+    dispose() {
+      stopAsking();
+      close();
+    },
+    handler,
+  };
 };

@@ -14,7 +14,6 @@ export const ANDROID_PARTS: Readonly<Partial<Record<PartId, readonly string[]>>>
     "com.tcl.esticker",
     "com.tcl.interactive",
     "com.tcl.logkit",
-    "com.google.android.feedback",
     "android.autoinstalls.config.google.gtvpai",
   ],
   voice: ["com.google.android.katniss", "com.tcl.smartalexa"],
@@ -46,7 +45,7 @@ export interface AndroidPartsBridge {
   packages(names: string): string;
   /** Makes SDU the Home app with every right it needs; the event "sdu-parts" says { id, ok }. */
   prepare(id: number): void;
-  /** Turns packages on and off: JSON `{ on: [], off: [] }`; the event "sdu-parts" says { id, ok }. */
+  /** Turns packages on and off, part by part: JSON `{ on: [[]], off: [[]] }`; the event "sdu-parts" says { id, ok }. */
   setPackages(change: string, id: number): void;
 }
 
@@ -93,7 +92,7 @@ export const createAndroidParts = (bridge: AndroidPartsBridge): TvParts => {
     prepare: () => answer((id) => bridge.prepare(id)),
     read: () => Promise.resolve(read()),
     async set(change) {
-      const names = (on: boolean) => namesOf(IDS.filter((id) => change[id] === on));
+      const names = (on: boolean) => IDS.filter((id) => change[id] === on).map((id) => ANDROID_PARTS[id] ?? []);
       const done = await answer((id) => bridge.setPackages(JSON.stringify({ off: names(false), on: names(true) }), id));
       const now = read();
       return done && IDS.every((id) => change[id] === undefined || now[id] === undefined || now[id] === change[id]);
