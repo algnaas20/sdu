@@ -14,9 +14,26 @@ const press = (target: EventTarget, name: keyof typeof ARROWS) => {
   }
 };
 
+const placeOf = ({ screenX, screenY }: MouseEvent) => screenX + "," + screenY;
+
 export const startPointer = (document: Document, now: () => number = () => Date.now()) => {
   let last = -Infinity;
+  document.documentElement.setAttribute("data-pointer", "");
+  /** Where the pointer was left. What the arrows scroll under it there is not what he points at. */
+  let left: string | undefined;
+  const still = (event: MouseEvent) => {
+    if (placeOf(event) === left) {
+      event.stopImmediatePropagation();
+    }
+  };
+  document.addEventListener("mousemove", (event) => (left = placeOf(event)), true);
+  document.addEventListener("mouseover", still, true);
+  document.addEventListener("mouseenter", still, true);
   document.addEventListener("mouseover", ({ target }) => {
+    if (document.activeElement instanceof HTMLInputElement) {
+      // On the way from the field to the keyboard he passes other rows: he is still writing.
+      return;
+    }
     const stop = target instanceof Element ? target.closest<HTMLElement>(STOPS) : null;
     if (stop && !stop.closest("[data-home]") && stop !== document.activeElement) {
       stop.focus({ preventScroll: true });

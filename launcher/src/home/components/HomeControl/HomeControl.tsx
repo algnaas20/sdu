@@ -73,7 +73,7 @@ export const HomeControl = ({
       data-moving={moving ? "true" : undefined}
       aria-pressed={pressed}
       style={style}
-      onMouseEnter={tvSystem().pointer && registered ? () => env.select(controlKey) : undefined}
+      onMouseEnter={tvSystem().pointer && registered ? () => env.select(controlKey, false, true) : undefined}
       onClick={() => {
         if (!preserveSelection) {
           env.select(controlKey);

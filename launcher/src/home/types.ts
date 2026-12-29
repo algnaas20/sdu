@@ -46,7 +46,8 @@ export interface HomeEnvironment {
   nodes: Map<string, HTMLElement>;
   rows: RefObject<HTMLElement>;
   runtime: LauncherRuntime;
-  select(key: string): void;
+  /** `pointed`: a pointer lies on it (LG). The page does not scroll away under it. */
+  select(key: string, withinRow?: boolean, pointed?: boolean): void;
   settings: SettingsStore;
   showMoveInstructions(): void;
   showPage(page: Page): void;

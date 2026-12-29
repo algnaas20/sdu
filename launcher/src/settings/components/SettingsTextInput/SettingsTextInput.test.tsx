@@ -250,6 +250,26 @@ test("SDU's keyboard writes with the remote, rubs out, and hands the text over",
   expect(field.onCommit).toHaveBeenLastCalledWith("g");
 });
 
+test("SDU's keyboard is written on with a pointer as well, and stays open under it", () => {
+  saduKeyboard = true;
+  const field = harness({ value: "" });
+  field.focus();
+  const key = (name: string) => document.getElementById(`sdu-key-${name}`) as HTMLElement;
+  const tap = (name: string) => {
+    expect(fireEvent.mouseDown(key(name))).toBe(false);
+    fireEvent.click(key(name));
+  };
+  tap("2-f");
+  tap("2-g");
+  expect(field.input.value).toBe("fg");
+  // The arrows go on from the key the pointer pressed.
+  field.dispatch("keydown", KEY.LEFT);
+  field.dispatch("keydown", KEY.ENTER);
+  field.dispatch("keyup", KEY.ENTER);
+  expect(field.input.value).toBe("fgf");
+  expect(document.querySelector("[data-sdu-keyboard]")).toBeTruthy();
+});
+
 test("the keyboard's done is heard at once although the OK that opened the field never came up", () => {
   const h = harness();
   h.control.focus();

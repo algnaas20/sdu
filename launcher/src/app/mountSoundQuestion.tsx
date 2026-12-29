@@ -52,7 +52,10 @@ export const mountSoundQuestion = (document: Document, options: Options) => {
   const keep = (event: FocusEvent) => {
     if (host && !host.contains(event.target as Node)) {
       stand();
+      return;
     }
+    // A pointer walks here without a key (LG): OK takes what the mark stands on.
+    at = Math.max(0, buttons().indexOf(event.target as HTMLElement));
   };
   const close = () => {
     window.clearTimeout(timer);

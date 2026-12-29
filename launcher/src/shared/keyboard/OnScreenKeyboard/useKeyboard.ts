@@ -168,5 +168,18 @@ export const useKeyboard = (options: Options) => {
         return "unhandled";
     }
   };
-  return { state, receive };
+  /** A pointer lies on a key, or presses it (LG). */
+  const point = (key: KeyboardKey) => {
+    letGo();
+    show({ at: key, forms: [] });
+  };
+  const tap = (key: KeyboardKey) => {
+    point(key);
+    if (key.says === "del") {
+      latest.current.change(rubOut(latest.current.text(), false));
+    } else {
+      does(key);
+    }
+  };
+  return { point, receive, state, tap };
 };

@@ -146,4 +146,37 @@ describe("the remote of an LG", () => {
     wheel(-100);
     expect(keys).toEqual(["ArrowDown", "ArrowUp"]);
   });
+
+  it("does not take the mark back to where the pointer was left when the page scrolls under it", () => {
+    const [one, two] = ["one", "two"].map((name) => {
+      const button = document.createElement("button");
+      button.dataset.key = name;
+      document.body.append(button);
+      return button;
+    });
+    const over = vi.fn();
+    two.addEventListener("mouseenter", over);
+    startPointer(document);
+    const at = { bubbles: true, screenX: 40, screenY: 60 };
+    one.dispatchEvent(new MouseEvent("mouseover", at));
+    one.dispatchEvent(new MouseEvent("mousemove", at));
+    expect(document.activeElement).toBe(one);
+    // The arrows scroll the page: the browser says that the pointer lies on something else now.
+    two.dispatchEvent(new MouseEvent("mouseover", at));
+    two.dispatchEvent(new MouseEvent("mouseenter", { ...at, bubbles: false }));
+    expect(document.activeElement).toBe(one);
+    expect(over).not.toHaveBeenCalled();
+    two.dispatchEvent(new MouseEvent("mouseover", { ...at, screenY: 61 }));
+    expect(document.activeElement).toBe(two);
+  });
+
+  it("leaves him in the field he writes in while the pointer goes to the keyboard", () => {
+    const field = document.createElement("input");
+    const button = document.createElement("button");
+    document.body.append(field, button);
+    startPointer(document);
+    field.focus();
+    button.dispatchEvent(new MouseEvent("mouseover", { bubbles: true, screenX: 5, screenY: 5 }));
+    expect(document.activeElement).toBe(field);
+  });
 });
