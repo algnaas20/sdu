@@ -124,7 +124,15 @@ export const SettingsTextInput = ({
         }}
       />
       {own && writing && root.current
-        ? createPortal(<OnScreenKeyboard state={keyboard.state} done={enterKeyHint} />, root.current)
+        ? createPortal(
+            <OnScreenKeyboard
+              state={keyboard.state}
+              done={enterKeyHint}
+              onPoint={keyboard.point}
+              onTap={keyboard.tap}
+            />,
+            root.current,
+          )
         : null}
     </SettingsControl>
   );

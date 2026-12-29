@@ -6,6 +6,7 @@
 > - **Samsung**: [SDU-SETUP.md](SDU-SETUP.md) (install, then the watcher in step 12 and a lighter Samsung in step 13)
 > - **Android TV** (any maker, Android 8 or later): [ANDROID.md](ANDROID.md)
 > - **Sony BRAVIA**: its own walk-through in [ANDROID.md](ANDROID.md), part L
+> - **LG** (webOS TV): [LG.md](LG.md). Read its table to the owner first: an app there, not the Home screen, and never tried on a real LG yet
 > - **Cameras, prayer notice and adhan**, on both: [CAMERAS.md](CAMERAS.md)
 >
 > You need to run commands on a computer in the same network as the TV. If you cannot, say so, and tell the owner to give this
@@ -28,7 +29,9 @@ of the Arabian Peninsula. It is built on top of [AeroTizen](https://github.com/h
   football matches for one to four teams you pick (with line-ups, table, cup rounds and scorers). Each card grows into its details.
 - Few settings, each where one looks for it: four sections drop from the gear (Home, look and sound, idle and off, system), what
   few need lies under «متقدم», and what belongs to a card opens inside that card.
-- A new TV asks three things and no more: the city, the team, and the sound of the remote.
+- A new TV asks four things and no more: the city, the team, the sound of the remote, and whether Samhan may set the TV up. With a yes it becomes the
+  Home, takes its rights and turns off ads, tracking and what else the owner chose, by itself: whoever installs it only installs it. Each part is a switch
+  in the gear, says what one loses, and goes off again when an update of the maker brings it back. On Android TVs, and on Samsung TVs with a root shell.
 - Off until chosen: a notice when one of your teams scores, over any app; pages that are dimmer and warmer from ten in the
   evening until dawn; a button that plays the Quran radio from Riyadh; a button that shows the guests' Wi-Fi as a code.
 - Settings from one of your TVs to another by a short number: «النظام», «نسخ الإعدادات بين شاشاتك».
@@ -63,10 +66,11 @@ The same home runs on both TVs; the way to the maker's own Home is in the gear, 
 |---|---|---|---|---|
 | Samsung (Tizen) | `v<version>` | `sdu-<version>.wgt` | [INSTALL.md](INSTALL.md), [SDU-SETUP.md](SDU-SETUP.md) | [SAMSUNG-TUNING.md](SAMSUNG-TUNING.md) |
 | Android TV | `v<version>` | `sdu-android-<version>.apk` | [ANDROID.md](ANDROID.md) | [ANDROID.md](ANDROID.md), part D |
-| Sony BRAVIA | `v<version>` | `sdu-sony-<version>.apk` (the Android file under another name) | [ANDROID.md](ANDROID.md), part L: a walk-through for Sony | not on a Sony |
+| Sony BRAVIA | `v<version>` | `sdu-sony-<version>.apk` (the Android file under another name) | [ANDROID.md](ANDROID.md), part L: a walk-through for Sony | by itself, as on Android |
+| LG (webOS TV 5 or later) | `v<version>` | `sdu-lg-<version>.ipk`, **never tried on a real LG** | [LG.md](LG.md) | LG allows no app that |
 
-Both TV types share one version number (`SDU_VERSION` in `launcher/src/shared/sduVersion.ts`) and
-one release per version. A release is published only once it carries both files, so every TV is
+All TV types share one version number (`SDU_VERSION` in `launcher/src/shared/sduVersion.ts`) and
+one release per version. A release is published only once it carries every file, so every TV is
 offered the same version at the same moment; each installs only its own file.
 
 The whole project is free and open source under the MIT licence. Change anything you like.
@@ -79,6 +83,7 @@ Requires Node.js 20.19 or later (or 22.12 and later).
 npm ci
 npm run build                          # launcher -> dist/launcher
 npm run build:android                  # Android bundle -> dist/launcher-android
+npm run build:webos                    # LG package -> dist/webos/sdu-lg-<version>.ipk
 # Android app (JDK 17+, Android SDK): in android/, gradle assembleRelease -> app/build/outputs/apk
 node sdu/idle-app/build-global-idle.mjs  # screen-saver app -> dist/global-idle
 ```
@@ -269,9 +274,10 @@ apps mentioned in the code are trademarks of their owners. See [NOTICE.md](NOTIC
 عربية من اليمين لليسار وفيها الإنجليزي. فيه بطاقات الصلاة والطقس والمباريات، وإعدادات تنزل من
 الترس، وكاميرات البيت من مسجّل هيك فيجن مع تنبيه شخص أو سيارة، وتنبيه الصلاة والأذان، وتنبيه الهدف، وهدوء الليل، وإذاعة القرآن،
 وواي فاي الضيوف بالباركود، ونسخ الإعدادات بين شاشاتك، وشاشة سكون، ومراقب اختياري يحفظ إعدادات الصورة لكل برنامج، للعادي ولـHDR كل واحد لحاله.
-جُرّب على تلفزيون سامسونج S90C وشاشة TCL بنظام أندرويد. رقم النسخة واحد للاثنين، وكل إصدار
-`v<رقم>` فيه ملف سامسونج `sdu-<رقم>.wgt` وملف أندرويد `sdu-android-<رقم>.apk`، وكل شاشة تاخذ ملفها
-بس. تعليمات أندرويد للذكاء الاصطناعي في [ANDROID.md](ANDROID.md)، والكاميرات والأذان في [CAMERAS.md](CAMERAS.md). المشروع مفتوح المصدر برخصة MIT، وتقدر تعدّل عليه بحرية.
+ومن 2.1.0 يجهّز الشاشة بنفسه: يثبّته الذكاء الاصطناعي وبس، والباقي يسويه سمحان بعد ما توافق، وكل شي قفله له زر يرجّعه.
+جُرّب على تلفزيون سامسونج S90C وشاشة TCL بنظام أندرويد. رقم النسخة واحد للكل، وكل إصدار
+`v<رقم>` فيه ملف سامسونج `sdu-<رقم>.wgt` وملف أندرويد `sdu-android-<رقم>.apk` وملف سوني `sdu-sony-<رقم>.apk` وملف LG `sdu-lg-<رقم>.ipk`، وكل شاشة تاخذ ملفها
+بس. ملف LG ما انجرّب على شاشة LG حقيقية للحين، ويشتغل كبرنامج عادي مو كواجهة رئيسية ([LG.md](LG.md)). تعليمات أندرويد للذكاء الاصطناعي في [ANDROID.md](ANDROID.md)، والكاميرات والأذان في [CAMERAS.md](CAMERAS.md). المشروع مفتوح المصدر برخصة MIT، وتقدر تعدّل عليه بحرية.
 
 شعارات البرامج في `launcher/assets/dock/` ملك أصحابها، وما تدخل في رخصة MIT. نستخدم كل
 شعار بس على خانة برنامجه نفسه في الرئيسية، عشان يتحسن شكلها.

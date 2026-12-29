@@ -3,7 +3,7 @@ import type { JSX } from "preact";
 
 import { Icon } from "../../icons/Icon/Icon";
 import { GlassSurface } from "../../turaif/GlassSurface/GlassSurface";
-import { type DoneKind, nameOf } from "../keyboardModel";
+import { type DoneKind, type KeyboardKey, nameOf } from "../keyboardModel";
 
 import styles from "./OnScreenKeyboard.module.css";
 import type { KeyboardState } from "./useKeyboard";
@@ -11,11 +11,22 @@ import type { KeyboardState } from "./useKeyboard";
 const place = (x: number, wide: number) => ({ "--x": x, "--wide": wide }) as JSX.CSSProperties;
 
 /** SDU's keyboard over its own pages, in the same glass and with the same keys as on Android (GlassKeys.java). */
-export const OnScreenKeyboard = ({ state, done }: { state: KeyboardState; done: DoneKind }) => {
+export const OnScreenKeyboard = ({
+  done,
+  onPoint,
+  onTap,
+  state,
+}: {
+  done: DoneKind;
+  onPoint(key: KeyboardKey): void;
+  onTap(key: KeyboardKey): void;
+  state: KeyboardState;
+}) => {
   const { at, choice, forms, keys, layer } = state;
   const leftward = layer.language === "ar" && !layer.signs;
   return (
-    <div class={styles.keyboard} data-sdu-keyboard role="group">
+    // A pointer on the keys leaves the focus in the field: without it the keyboard would close.
+    <div class={styles.keyboard} data-sdu-keyboard role="group" onMouseDown={(event) => event.preventDefault()}>
       <GlassSurface depth={0.16} />
       <div class={styles.keys} key={layer.language + String(layer.signs)}>
         {keys.map((key) => (
@@ -32,6 +43,8 @@ export const OnScreenKeyboard = ({ state, done }: { state: KeyboardState; done: 
                 : undefined
             }
             data-word={key.says.length > 1 ? "true" : undefined}
+            onMouseEnter={() => onPoint(key)}
+            onClick={() => onTap(key)}
           >
             {key.says === "del" && <Icon icon={Delete} class={leftward ? styles.turned : undefined} />}
             {key.says === "shift" && <Icon icon={ArrowBigUp} />}

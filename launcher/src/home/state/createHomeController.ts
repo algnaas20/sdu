@@ -226,7 +226,7 @@ export const createHomeController = (
     }
     return { allRows, scroll: layout.scroll };
   };
-  const focus = (withinRow = false) => {
+  const focus = (withinRow = false, pointed = false) => {
     if (document.hidden || runtime.settingsUi?.isOpen()) {
       update({ active: false });
       return;
@@ -277,6 +277,13 @@ export const createHomeController = (
         document.documentElement.dir === "rtl",
       );
       update({ [scroller.offset]: offset });
+    }
+    if (pointed) {
+      const { bottom, top } = node.getBoundingClientRect();
+      const sight = env.viewport.current?.getBoundingClientRect();
+      if (sight && top >= sight.top && bottom <= sight.bottom) {
+        return;
+      }
     }
     if (scrollMode === "native") {
       const viewport = env.viewport.current;
@@ -336,13 +343,13 @@ export const createHomeController = (
     });
     update({ appsEndOffset, scroll });
   };
-  const select = (selected: string, withinRow = false) => {
+  const select = (selected: string, withinRow = false, pointed = false) => {
     navigated = true;
     if (state.getSnapshot().selected !== selected) {
       cancelPress();
     }
     update({ selected });
-    focus(withinRow);
+    focus(withinRow, pointed);
   };
   const endMove = () => {
     const draft = state.getSnapshot().draft;
@@ -578,6 +585,8 @@ export const createHomeController = (
       if (code === K.BACK || code === K.ESC) {
         if (current.page !== "home") {
           showPage("home");
+        } else {
+          tvSystem().leave?.();
         }
         return;
       }

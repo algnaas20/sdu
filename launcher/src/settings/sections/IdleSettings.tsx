@@ -32,6 +32,8 @@ export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
     ...SADU_SLEEP_MINUTES.map((minutes) => ({ value: String(minutes), labelKey: `sadu.sleep${minutes}` as const })),
   ];
   const samsung = tvSystem().samsungFeatures;
+  // An ordinary app, as on LG, cannot turn the TV off.
+  const ends = samsung || tvSystem().configureRemote !== undefined;
   return (
     <>
       <SettingsGroup>
@@ -57,42 +59,44 @@ export const IdleSettings = ({ settings, actions }: SettingsSectionProps) => {
       </SettingsGroup>
       {/* Turning it off needs the same permission as long as SDU's card is still the TV's screen saver. */}
       {(settings.saduIdleEnabled || tvSystem().systemIdle?.()) && <IdlePermission />}
-      <SettingsGroup>
-        <SettingsField
-          title={t("sadu.away")}
-          description={t(samsung ? "sadu.awayHintSamsung" : "sadu.awayHint")}
-          icon={Armchair}
-        >
-          <ChoiceGroup
-            id="sadu-away-hours"
-            label={t("sadu.away")}
-            value={String(settings.saduAwayHours)}
-            options={AWAY}
-            onSelect={(hours) => environment.settings.update({ saduAwayHours: Number(hours) })}
-          />
-        </SettingsField>
-        {samsung && (
+      {ends && (
+        <SettingsGroup>
           <SettingsField
-            title={t("sadu.sleepTimer")}
-            description={t("sadu.sleepTimerHint")}
-            icon={Timer}
-            status={sleep ? t("sadu.sleepAt", { time: formatTime(sleep.at) }) : undefined}
+            title={t("sadu.away")}
+            description={t(samsung ? "sadu.awayHintSamsung" : "sadu.awayHint")}
+            icon={Armchair}
           >
             <ChoiceGroup
-              id="sadu-sleep-timer"
-              label={t("sadu.sleepTimer")}
-              value={sleep ? String(sleep.minutes) : "0"}
-              options={sleepOptions}
-              onSelect={(value) => {
-                const minutes = Number(value);
-                environment.settings.update({
-                  saduSleep: minutes ? { at: Date.now() + minutes * 60000, minutes } : null,
-                });
-              }}
+              id="sadu-away-hours"
+              label={t("sadu.away")}
+              value={String(settings.saduAwayHours)}
+              options={AWAY}
+              onSelect={(hours) => environment.settings.update({ saduAwayHours: Number(hours) })}
             />
           </SettingsField>
-        )}
-      </SettingsGroup>
+          {samsung && (
+            <SettingsField
+              title={t("sadu.sleepTimer")}
+              description={t("sadu.sleepTimerHint")}
+              icon={Timer}
+              status={sleep ? t("sadu.sleepAt", { time: formatTime(sleep.at) }) : undefined}
+            >
+              <ChoiceGroup
+                id="sadu-sleep-timer"
+                label={t("sadu.sleepTimer")}
+                value={sleep ? String(sleep.minutes) : "0"}
+                options={sleepOptions}
+                onSelect={(value) => {
+                  const minutes = Number(value);
+                  environment.settings.update({
+                    saduSleep: minutes ? { at: Date.now() + minutes * 60000, minutes } : null,
+                  });
+                }}
+              />
+            </SettingsField>
+          )}
+        </SettingsGroup>
+      )}
     </>
   );
 };

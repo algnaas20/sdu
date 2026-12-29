@@ -8,6 +8,11 @@
   border-radius: 26px;
   transition: background-color var(--motion-duration-feedback) linear;
 
+  /* A pointer stands on the row before it presses: the row must not rise over the very choice it lies on. */
+  [data-pointer] & {
+    --settings-control-focus-z-index: auto;
+  }
+
   &[data-focused="true"] {
     background: var(--choice-focused-surface);
   }

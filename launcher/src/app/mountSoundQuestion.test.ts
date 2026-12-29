@@ -69,6 +69,16 @@ test("asks once: up and down go through the sounds, OK keeps the one he stands o
   expect(dialog()).toBeNull();
 });
 
+test("OK takes what a pointer stands on, and the arrows go on from there", () => {
+  start();
+  document.querySelector<HTMLElement>('[data-key="sadu-sound:harp"]')?.focus();
+  press(KEYS.DOWN);
+  expect(standsOn()).toBe("sadu-sound:crystal");
+  document.querySelector<HTMLElement>('[data-key="sadu-sound:star"]')?.focus();
+  press(KEYS.ENTER);
+  expect(chosen).toBe("star");
+});
+
 test("none is a choice as well", () => {
   start();
   [1, 2, 3, 4, 5, 6].forEach(() => press(KEYS.DOWN));

@@ -1,0 +1,17 @@
+{
+  "id": "io.github.algnaas20.samhan",
+  "type": "web",
+  "main": "index.html",
+  "title": "Samhan",
+  "vendor": "algnaas20",
+  "appDescription": "Samhan, a TV home screen in the Sadu style, Arabic first",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "splashBackground": "splash.png",
+  "bgColor": "#120b07",
+  "iconColor": "#24160d",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "handlesRelaunch": false,
+  "requiredACG": ["application.launcher", "application.query"]
+}

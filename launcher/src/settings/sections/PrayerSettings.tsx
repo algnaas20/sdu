@@ -63,6 +63,7 @@ export const PrayerSettings = ({
   const sounds = settings.saduAdhan !== "none";
   const kept = useKept(settings.saduAdhan, active && on);
   const homeOnly = tvSystem().prayers?.everywhere() === false && !tvSystem().samsungFeatures;
+  const where = tvSystem().ordinaryApp ? "prayer.alertsWhileOpen" : "prayer.alertsHomeOnly";
   const status = () => {
     if (kept === undefined) {
       return t("prayer.fetching");
@@ -74,7 +75,7 @@ export const PrayerSettings = ({
       <AlertsField
         id="prayer-alerts"
         title={t("prayer.alerts")}
-        description={t(homeOnly ? "prayer.alertsHomeOnly" : "prayer.alertsHint")}
+        description={t(homeOnly ? where : "prayer.alertsHint")}
         value={settings.saduPrayerAlerts}
         quiet={settings.saduPrayerExcept}
         apps={apps}

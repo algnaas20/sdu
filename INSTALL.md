@@ -64,6 +64,7 @@ add the Android file to it.
 3. Rename the APK to `sdu-android-<version>.apk`, write its `sdu-android-<version>.apk.sha256`, and
    attach both to the release `v<version>` (Edit release on GitHub). Android TVs look among the
    repository's last 100 releases for the newest one that has the APK.
+4. The LG file from `npm run build:webos` (`dist/webos/sdu-lg-<version>.ipk` and its `.sha256`) goes to the same release.
 
 ## بالعربي
 

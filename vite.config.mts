@@ -18,9 +18,15 @@ const outputNames: Readonly<Record<string, string>> = {
   demo: "demo",
   "tv-dev": "launcher-dev",
   android: "launcher-android",
+  webos: "launcher-webos",
 };
-// Entry per build mode; the Android TV shell loads `dist/launcher-android` from its assets.
-const entries: Readonly<Record<string, string>> = { demo: "src/dev.ts", android: "src/android.ts" };
+// Entry per build mode; the Android TV shell loads `dist/launcher-android` from its assets, and `tools/package-webos.mjs`
+// makes the LG file out of `dist/launcher-webos`.
+const entries: Readonly<Record<string, string>> = {
+  demo: "src/dev.ts",
+  android: "src/android.ts",
+  webos: "src/webos.ts",
+};
 const TV_CHROMIUM_MAJOR = launcherBrowser.chromiumMajor;
 const TV_BROWSER_TARGET = "chrome" + TV_CHROMIUM_MAJOR;
 const TV_LOGICAL_MARGIN = /^-webkit-margin-(start|end)$/;
