@@ -5,7 +5,9 @@ before anything else**, because an LG gives an app less than a Samsung or an And
 
 Until 1.4.0 its name was SDU; the files and this repository keep that name.
 
-State: Samhan 2.1.0, tried in a browser with a made-up TV behind it. **Never tried on a real LG yet.**
+State: tried in LG's own simulators of webOS TV 6.0, 22, 23, 24, 25 and 26 (2021 to 2026): the first questions, Home, the cards, the
+gear and the list of apps work in all of them. **Never tried on a real LG yet.** Samhan 2.1.0 does not work on webOS TV 6.0 (2021);
+the version after it does.
 
 ## What it is on an LG, and what it is not
 
